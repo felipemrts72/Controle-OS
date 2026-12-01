@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getStoredUser, logout } from '../../services/api.js';
 import './Header.css';
+import { CalendarBell } from '../../calendar/Notifications.jsx';
 
 export function Header() {
   const navigate = useNavigate();
@@ -26,6 +27,7 @@ export function Header() {
         <strong>{user?.name || 'Usuário'}</strong>
         <span className="header__role">{user?.role_name || user?.role_slug || user?.role || ''}</span>
       </div>
+      <CalendarBell />
       <button className="header__button" type="button" onClick={toggleTheme} title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'} aria-label={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}>
         {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
       </button>

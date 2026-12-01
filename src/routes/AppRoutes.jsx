@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { NotificationsPage } from '../calendar/Notifications.jsx';
+const CalendarPage = lazy(() => import('../calendar/CalendarPage.jsx'));
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../components/AppLayout/AppLayout.jsx';
 import { api, clearSession, getStoredToken, getStoredUser, onSessionCleared, setSession } from '../services/api.js';
@@ -136,6 +138,8 @@ export function AppRoutes() {
           </ProtectedRoute>
         )}
       >
+        <Route path="/calendario" element={<Suspense fallback={<p>Carregando calendário…</p>}><CalendarPage /></Suspense>} />
+        <Route path="/notificacoes" element={<NotificationsPage />} />
         <Route path="/dashboard" element={<RoleRoute permission="dashboard.view"><DashboardPage /></RoleRoute>} />
         <Route path="/comercial/clientes" element={<RoleRoute permission="commercial.customers.view"><CustomersPage /></RoleRoute>} />
         <Route path="/comercial/clientes/novo" element={<RoleRoute permission="commercial.customers.create"><CustomerFormPage mode="create" /></RoleRoute>} />

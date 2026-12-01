@@ -29,6 +29,7 @@ export const NAVIGATION_ENTRIES = [
     type: 'link', id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard,
     to: '/dashboard', permission: 'dashboard.view',
   },
+  { type: 'link', id: 'calendar', label: 'Calendário', icon: CalendarDays, to: '/calendario' },
   {
     type: 'module', id: 'production', label: 'Produção', icon: ClipboardList,
     items: [
@@ -107,7 +108,7 @@ export function getNavigationItemsInOrder() {
 
 export function getVisibleNavigation(user, canAccess) {
   return NAVIGATION_ENTRIES.flatMap((entry) => {
-    if (entry.type === 'link') return canAccess(user, entry.permission) ? [entry] : [];
+    if (entry.type === 'link') return (entry.permission ? canAccess(user, entry.permission) : Boolean(user)) ? [entry] : [];
     const items = entry.items.filter((item) => canAccess(user, item.permission));
     return items.length > 0 ? [{ ...entry, items }] : [];
   });

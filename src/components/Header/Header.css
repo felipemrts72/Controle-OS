@@ -42,7 +42,7 @@
 @media (max-width: 760px) {
   .header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     min-height: 58px;
     padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(66px, calc(env(safe-area-inset-left) + 56px));
     gap: 8px;
