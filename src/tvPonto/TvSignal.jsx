@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom';
 import { BellRing, Volume2, X } from 'lucide-react';
 import { api } from '../services/api.js';
 import { activeWindow, builtInIds } from '../../shared/tvPonto.js';
-import { audioStates, makeAudio } from './chime.js';
+import { resolvePeriod, testWindow, soundActive } from '../../shared/tvPontoDefaults.js';
+import { usePlayback } from './usePlayback.js';
+import { SignalFace } from './SignalFace.jsx';
+import { audioStates } from './chime.js';
 import './signal.css';
 
 function readPreference() {
@@ -37,20 +40,8 @@ function Signal() {
     [test, testing] = useState(null),
     [sample, sampling] = useState(null),
     [wanted, want] = useState(readPreference),
-    [audioState, status] = useState(audioStates.blocked),
     [offline, connection] = useState(false);
-  const audio = useRef(null),
-    cadence = useRef(null),
-    button = useRef(null);
-  useEffect(() => {
-    const engine = makeAudio(status);
-    audio.current = engine;
-    if (readPreference()) engine.initialize(false);
-    return () => {
-      engine.dispose();
-      audio.current = null;
-    };
-  }, []);
+  const button = useRef(null);
   useEffect(() => {
     let alive = true,
       pending = false;
@@ -60,7 +51,10 @@ function Signal() {
       pending = true;
       const before = performance.now();
       try {
-        const { data } = await api.get('/tv-ponto/display', { signal: controller.signal, timeout: 10000 });
+        const { data } = await api.get('/tv-ponto/display?version=2', {
+          signal: controller.signal,
+          timeout: 10000,
+        });
         if (!alive) return;
         const received = performance.now();
         if (!Number.isFinite(data.serverTime) || !Array.isArray(data.windows) || !data.periods?.length)
@@ -78,7 +72,9 @@ function Signal() {
     const syncTimer = setInterval(sync, 60000),
       clockTimer = setInterval(() => setTick(performance.now()), 250);
     window.addEventListener('online', sync);
-    const onVisible=()=>{if(!document.hidden)sync();};
+    const onVisible = () => {
+      if (!document.hidden) sync();
+    };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('pageshow', sync);
     return () => {
@@ -96,75 +92,58 @@ function Signal() {
   const manual = !real && test && tick < test.end ? test : null;
   const active = real || manual;
   const period = active && config?.periods.find((p) => p.id === active.id);
-  const key = real
-    ? 'real:' + real.id + real.start
+  const selectedPeriod = config?.periods.find((p) => p.id === selected);
+  const options = resolvePeriod(config || {}, period || selectedPeriod || {});
+  const sounding = real
+    ? soundActive(real, now)
     : manual
-      ? 'test:' + manual.start
-      : sample && tick < sample.end
-        ? 'sample:' + sample.end
-        : '';
-  const remaining = real
-    ? (real.end - now) / 1000
-    : manual
-      ? (manual.end - tick) / 1000
-      : sample
-        ? (sample.end - tick) / 1000
-        : 0;
-  const effective = config?.audio && wanted ? audioState : audioStates.off;
-  const formatter = useMemo(
-    () =>
-      new Intl.DateTimeFormat('pt-BR', {
-        timeZone: config?.zone || 'America/Cuiaba',
-        hourCycle: 'h23',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      }),
-    [config?.zone],
-  );
+      ? soundActive(manual, tick)
+      : sample && tick < sample.end;
+  const key =
+    sounding && (active ? options.audible : true)
+      ? real
+        ? 'real:' + real.start
+        : manual
+          ? 'test:' + manual.start
+          : 'sample:' + sample.end
+      : '';
+  const deadline = real ? config.anchor + real.soundEnd - config.serverTime : manual?.end || sample?.end || 0;
+  const player = usePlayback({
+    key,
+    deadline,
+    options,
+    sounds: config?.sounds,
+    defaultId: config?.soundId,
+    tick,
+    enabled: config?.audio && wanted,
+    auto: readPreference(),
+  });
+  const effective = player.status;
   useEffect(() => {
     if (real || (test && tick >= test.end)) testing(null);
-    if ((active || (sample && tick >= sample.end)) && sample) sampling(null);
-  }, [Boolean(real), test, tick, sample, Boolean(active)]);
-  useEffect(() => {
-    const engine = audio.current;
-    if (!engine) return;
-    if (!key || effective !== audioStates.ready) {
-      engine.stop();
-      cadence.current = null;
-      return;
-    }
-    if (cadence.current?.key !== key) {
-      engine.stop();
-      cadence.current = { key, last: -Infinity };
-    }
-    const rhythm = cadence.current;
-    if (tick - rhythm.last >= config.interval * 1000 && remaining > 0) {
-      rhythm.last = tick;
-      engine.play(config.volume, config.duration, remaining);
-    }
-  }, [key, tick, remaining, effective, config]);
+    if (sample && (active || tick >= sample.end)) sampling(null);
+  }, [real, test, sample, active, tick]);
   function preference(value) {
     want(value);
     try {
       localStorage.setItem('olimen-tv-ponto-audio', value ? 'on' : 'off');
     } catch {}
-    if (value) audio.current?.initialize(true);
-    else audio.current?.stop();
+    if (value) player.initialize();
+    else player.stop();
   }
   function startTest() {
     if (!config) return;
-    if (config.audio && wanted) audio.current?.initialize(true);
-    if (real) return;
+    if (config.audio && wanted) player.initialize();
+    if (real || manual) return;
     const time = performance.now();
     setTick(time);
     sampling(null);
-    testing({ id: selected, start: time, end: time + config.testDuration * 1000 });
+    testing(testWindow(selected, time, config));
     menu(false);
   }
   function endTest() {
     if (!real) {
-      audio.current?.stop();
+      player.stop();
       testing(null);
       sampling(null);
     }
@@ -199,13 +178,13 @@ function Signal() {
   }, [config, selected, Boolean(real), Boolean(manual), open, wanted, Boolean(sample)]);
   useEffect(() => {
     const panel = button.current?.closest('main');
-    if (!panel || !active) return;
+    if (!panel || !active || !options.visual) return;
     const previous = panel.inert;
     panel.inert = true;
     return () => {
       panel.inert = previous;
     };
-  }, [Boolean(active)]);
+  }, [Boolean(active), options.visual]);
   const controls = (
     <section className="ponto-controls" aria-label="Controles desta TV">
       <header>
@@ -224,6 +203,7 @@ function Signal() {
       {effective === audioStates.blocked && (
         <small>Use Ativar áudio nesta sessão. O navegador pode pedir nova ativação após recarregar.</small>
       )}
+      {player.warning && <small>{player.warning}</small>}
       {offline && (
         <small>
           {config
@@ -242,10 +222,13 @@ function Signal() {
             preference(true);
             const t = performance.now();
             setTick(t);
-            sampling({ end: t + config.duration * 1000 });
+            if (sample) {
+              sampling(null);
+              player.stop();
+            } else sampling({ end: t + config.testDuration * 1000 });
           }}
         >
-          Testar áudio
+          {sample ? 'Parar áudio' : 'Testar áudio'}
         </button>
       </div>
       <label>
@@ -278,25 +261,21 @@ function Signal() {
       </button>
       {createPortal(
         <>
-          {active && period && (
-            <section
-              className={'ponto-screen ' + (config.alternate ? 'ponto-alternate' : '')}
-              aria-label="Sinalização de ponto"
+          {active && period && options.visual && (
+            <SignalFace
+              options={options}
+              period={period}
+              company={config.company}
+              now={now}
+              zone={config.zone}
             >
-              <div className="ponto-brand">{config.company}</div>
-              <div className="ponto-message">
-                <div className="ponto-period">{period.name}</div>
-                <h1>BATA O SEU PONTO</h1>
-                <p>{period.message}</p>
-              </div>
-              <time className="ponto-clock">{formatter.format(new Date(now))}</time>
               <div className="ponto-overlay-tools">
                 {manual && <button onClick={endTest}>Encerrar teste</button>}
                 <button aria-label="Abrir controles da sinalização" onClick={() => menu(!open)}>
                   <Volume2 size={20} />
                 </button>
               </div>
-            </section>
+            </SignalFace>
           )}
           {open && controls}
         </>,

@@ -1,3 +1,108 @@
+.ponto-design-fields {
+  display: grid;
+  gap: 14px;
+}
+.ponto-design {
+  display: grid;
+  gap: 18px;
+}
+.ponto-preview-tools > label {
+  display: grid;
+  gap: 4px;
+}
+@media (min-width: 1200px) {
+  .ponto-design {
+    grid-template-columns: minmax(280px, 1fr) minmax(330px, 1fr);
+    align-items: start;
+  }
+  .ponto-design > .ponto-preview-tools {
+    position: sticky;
+    top: 12px;
+  }
+}
+.ponto-swatch {
+  position: relative;
+  border: 1px solid var(--color-border);
+  height: 36px;
+  border-radius: 6px;
+}
+.ponto-swatch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ponto-swatch:focus-within {
+  outline: 2px solid var(--color-primary);
+}
+.ponto-admin select {
+  appearance: none;
+  line-height: 1.4 !important;
+  height: auto !important;
+  min-height: 36px;
+}
+.ponto-navigation {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.ponto-navigation button[aria-pressed='true'] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-weight: 700;
+}
+.ponto-admin fieldset > section {
+  display: grid;
+  gap: 14px;
+}
+.ponto-admin select {
+  background: var(--color-surface);
+  color: inherit;
+  border: 1px solid var(--color-border);
+  padding: 7px;
+  border-radius: 6px;
+  max-width: 100%;
+}
+.ponto-preview-tools {
+  display: grid;
+  gap: 12px;
+}
+.ponto-preview-shell {
+  background: var(--color-white);
+}
+.ponto-preview-shell.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 992;
+  display: grid;
+  align-content: center;
+}
+.ponto-preview-shell.expanded > button {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+}
+.ponto-library-item {
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid var(--color-border);
+  padding: 10px 0;
+}
+.ponto-library-item small {
+  overflow-wrap: anywhere;
+}
+.ponto-library-item audio {
+  max-width: 100%;
+}
+.ponto-admin input[type='color'] {
+  width: 100%;
+  min-height: 40px;
+}
+.ponto-admin .ponto-fields input,
+.ponto-admin .ponto-fields select {
+  width: 100%;
+}
 .ponto-admin {
   max-width: 1100px;
   margin: auto;

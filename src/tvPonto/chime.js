@@ -60,11 +60,17 @@ export function makeAudio(report) {
     voice = null,
     disposed = false,
     failed = false;
+  let generation = 0,
+    cached = null,
+    controller = null;
   const status = () => {
     if (!disposed)
       report(failed ? audioStates.error : ctx?.state === 'running' ? audioStates.ready : audioStates.blocked);
   };
   function stop() {
+    generation++;
+    controller?.abort();
+    controller = null;
     voice?.stop();
     voice = null;
   }
@@ -78,6 +84,9 @@ export function makeAudio(report) {
         ctx.onstatechange = status;
       }
       failed = false;
+      let generation = 0,
+        cached = null,
+        controller = null;
       status();
       if (gesture && ctx.state !== 'running')
         ctx.resume().then(status, () => {
@@ -88,21 +97,76 @@ export function makeAudio(report) {
       status();
     }
   }
-  function play(volume, duration, remaining) {
+  async function start(options, done) {
+    stop();
+    const gen = generation;
     if (!ctx || ctx.state !== 'running') {
       status();
-      return false;
+      done();
+      return;
     }
-    try {
-      stop();
-      voice = playChime(ctx, volume, duration, remaining);
-      return true;
-    } catch {
-      failed = true;
-      status();
-      stop();
-      return false;
+    for (const url of options.sources) {
+      try {
+        if (!url) {
+          const remaining = (options.deadline - performance.now()) / 1000;
+          if (remaining <= 0) break;
+          const length = Math.min(3, options.limit || 3, remaining);
+          const chime = playChime(ctx, options.volume, 3, length);
+          const timer = setTimeout(done, length * 1000);
+          voice = {
+            stop() {
+              clearTimeout(timer);
+              chime.stop();
+            },
+          };
+          return;
+        }
+        if (!cached || cached.url !== url) {
+          controller = new AbortController();
+          const response = await fetch(url, { signal: controller.signal });
+          if (!response.ok) throw new Error();
+          const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+          if (gen !== generation) return;
+          cached = { url, buffer };
+        }
+        if (gen !== generation) return;
+        const length = Math.min(
+          cached.buffer.duration,
+          options.limit || Infinity,
+          (options.deadline - performance.now()) / 1000,
+        );
+        if (length <= 0) break;
+        const node = ctx.createBufferSource(),
+          gain = ctx.createGain();
+        node.buffer = cached.buffer;
+        gain.gain.value = options.volume / 100;
+        node.connect(gain);
+        gain.connect(ctx.destination);
+        const cleanup = () => {
+          node.onended = null;
+          node.disconnect();
+          gain.disconnect();
+        };
+        voice = {
+          stop() {
+            cleanup();
+            try {
+              node.stop();
+            } catch {}
+          },
+        };
+        node.onended = () => {
+          cleanup();
+          done();
+        };
+        node.start(0, 0, length);
+        return;
+      } catch {
+        if (gen !== generation) return;
+        options.onFallback?.();
+      }
     }
+    if (gen === generation) done();
   }
   function dispose() {
     disposed = true;
@@ -112,5 +176,5 @@ export function makeAudio(report) {
       ctx.close().catch(() => {});
     }
   }
-  return { initialize, stop, play, dispose };
+  return { initialize, stop, start, dispose };
 }

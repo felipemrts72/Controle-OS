@@ -63,21 +63,70 @@ export function mediaChime(report, states) {
       element.pause();
     }
   }
-  function play(volume, duration, remaining) {
-    if (!ready) return false;
-    try {
-      stop();
-      const limit = Math.min(duration, remaining);
-      source(String(duration));
-      element.volume = volume / 100;
-      element.currentTime = 0;
-      begin(false);
-      timer = setTimeout(stop, limit * 1000);
-      return true;
-    } catch {
-      report(states.error);
-      return false;
+  function start(options, done) {
+    stop();
+    if (!ready) {
+      done();
+      return;
     }
+    const request = ++generation;
+    let index = 0;
+    function next() {
+      if (request !== generation || disposed) return;
+      const remaining = (options.deadline - performance.now()) / 1000;
+      if (remaining <= 0 || index >= options.sources.length) {
+        stop();
+        done();
+        return;
+      }
+      const url = options.sources[index++] || '/tv-audio/3.wav';
+      signature = '';
+      element.src = url;
+      element.volume = options.volume / 100;
+      playing = true;
+      const finish = () => {
+        if (request === generation) {
+          stop();
+          done();
+        }
+      };
+      element.onplaying = () => {
+        clearTimeout(timer);
+        timer = setTimeout(
+          finish,
+          Math.min(options.deadline - performance.now(), (options.limit || Infinity) * 1000),
+        );
+      };
+      element.onended = () => {
+        if (request === generation) {
+          stop();
+          done();
+        }
+      };
+      let handled = false;
+      const failed = (e) => {
+        if (request !== generation || handled) return;
+        handled = true;
+        if (e?.name === 'NotAllowedError') {
+          ready = false;
+          stop();
+          report(states.blocked);
+          done();
+          return;
+        }
+        options.onFallback?.();
+        next();
+      };
+      element.onerror = failed;
+      try {
+        element.play()?.catch(failed);
+      } catch (e) {
+        failed(e);
+      }
+      clearTimeout(timer);
+      timer = setTimeout(finish, remaining * 1000);
+    }
+    next();
   }
   function dispose() {
     disposed = true;
@@ -92,5 +141,5 @@ export function mediaChime(report, states) {
       element.load();
     }
   }
-  return { initialize, play, stop, dispose };
+  return { initialize, start, stop, dispose };
 }

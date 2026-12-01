@@ -5,14 +5,14 @@ export function settingsError(s) {
     return 'Opções de sinalização inválidas.';
   for (const [key, label, min, max] of [
     ['volume', 'Volume', 0, 100],
-    ['interval', 'Intervalo sonoro', 5, 3600],
+    ['interval', 'Intervalo sonoro', 1, 3600],
     ['duration', 'Duração do sinal', 1, 15],
     ['testDuration', 'Duração do teste', 5, 300],
   ]) {
     if (!Number.isInteger(s[key]) || s[key] < min || s[key] > max)
       return label + ' deve estar entre ' + min + ' e ' + max + '.';
   }
-  if (s.duration >= s.interval) return 'A duração do som deve ser menor que o intervalo entre chamadas.';
+
   if (!Array.isArray(s.periods) || s.periods.length > 64) return 'Use até 64 horários.';
   const ids = new Set(),
     slots = [];
