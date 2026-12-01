@@ -1,4 +1,5 @@
 import express from 'express';
+import {tvPontoRoutes} from './routes/tvPontoRoutes.js';
 import { calendarRoutes } from './routes/calendarRoutes.js';
 import cors from 'cors';
 import { authRoutes } from './routes/authRoutes.js';
@@ -37,6 +38,7 @@ app.use(express.json());
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.get('/api/ping', (_req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRoutes);
+app.use('/api/tv-ponto', tvPontoRoutes);
 app.use('/api/calendar', calendarRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/roles', roleRoutes);

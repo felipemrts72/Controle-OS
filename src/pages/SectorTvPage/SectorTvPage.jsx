@@ -4,6 +4,7 @@ import { Moon, Pin, Sun } from 'lucide-react';
 import { api, logout } from '../../services/api.js';
 import { useToast } from '../../components/ToastProvider/ToastProvider.jsx';
 import './SectorTvPage.css';
+import { TvSignal } from '../../tvPonto/TvSignal.jsx';
 
 function formatDate(date) {
   if (!date) return 'Sem prazo';
@@ -162,6 +163,7 @@ export function SectorTvPage() {
           )}
         </div>
         <div className="sector-tv-page__header-actions">
+          <TvSignal />
           <span>Rotação automática a cada 7 segundos</span>
           <button className="sector-tv-page__theme-button" type="button" onClick={toggleTheme} title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}>
             {theme === 'dark' ? <Sun size={22} /> : <Moon size={22} />}

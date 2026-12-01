@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { tvPontoAssets } from './scripts/tvPontoAssets.js';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tvPontoAssets()],
 
   server: {
     host: '0.0.0.0',

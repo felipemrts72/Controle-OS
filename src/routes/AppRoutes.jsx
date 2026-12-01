@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { NotificationsPage } from '../calendar/Notifications.jsx';
 const CalendarPage = lazy(() => import('../calendar/CalendarPage.jsx'));
+const PontoSettings = lazy(() => import('../tvPonto/Settings.jsx'));
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../components/AppLayout/AppLayout.jsx';
 import { api, clearSession, getStoredToken, getStoredUser, onSessionCleared, setSession } from '../services/api.js';
@@ -172,6 +173,7 @@ export function AppRoutes() {
         <Route path="/usuarios" element={<RoleRoute permission="users.view"><UsersPage /></RoleRoute>} />
         <Route path="/roles" element={<RoleRoute permission="roles.view"><RolesPage /></RoleRoute>} />
         <Route path="/configuracoes/empresa" element={<RoleRoute permission="company_settings.view"><CompanySettingsPage /></RoleRoute>} />
+        <Route path="/configuracoes/ponto-tvs" element={<RoleRoute permission="company_settings.edit"><Suspense fallback={<p>Carregando programação…</p>}><PontoSettings /></Suspense></RoleRoute>} />
         <Route path="/premios" element={<RoleRoute permission="awards.view"><AwardsPage /></RoleRoute>} />
         <Route path="/funcionarios" element={<RoleRoute permission="employees.view"><EmployeesPage /></RoleRoute>} />
         <Route path="/funcionarios/novo" element={<RoleRoute permission="employees.create"><EmployeeCreatePage /></RoleRoute>} />

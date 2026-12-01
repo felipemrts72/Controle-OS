@@ -1,0 +1,122 @@
+.ponto-admin {
+  max-width: 1100px;
+  margin: auto;
+  color: var(--color-text);
+}
+.ponto-admin h1 {
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  letter-spacing: -0.035em;
+}
+.ponto-admin fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+.ponto-admin fieldset > section {
+  padding: clamp(14px, 2vw, 24px);
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+.ponto-admin h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+.ponto-options,
+.ponto-days,
+.ponto-row,
+.ponto-admin footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ponto-row {
+  justify-content: space-between;
+}
+.ponto-options {
+  margin: 15px 0;
+  gap: 12px 22px;
+}
+.ponto-admin .ponto-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ponto-check input {
+  width: auto;
+  accent-color: var(--color-primary);
+}
+.ponto-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 12px;
+}
+.ponto-fields label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.85rem;
+}
+.ponto-fields input,
+.ponto-admin button {
+  color: inherit;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-surface);
+  padding: 8px;
+  font: inherit;
+  min-width: 0;
+}
+.ponto-admin button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.ponto-admin details {
+  border-top: 1px solid var(--color-border);
+  margin-top: 12px;
+}
+.ponto-admin summary {
+  display: list-item;
+  cursor: pointer;
+  padding: 14px 0;
+}
+.ponto-admin summary span,
+.ponto-admin summary small {
+  margin-left: 18px;
+  color: var(--color-text-muted);
+}
+.ponto-edit {
+  display: grid;
+  gap: 13px;
+}
+.ponto-days button[aria-pressed='true'] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+}
+.ponto-admin footer {
+  justify-content: flex-end;
+}
+.ponto-admin .ponto-save {
+  background: #245ac2;
+  color: white;
+  padding: 10px 16px;
+}
+.ponto-admin [role='alert'] {
+  border-left: 3px solid #ae3333;
+  padding: 10px;
+  background: var(--color-white);
+}
+@media (max-width: 600px) {
+  .ponto-admin summary small {
+    display: block;
+    margin: 4px 0;
+  }
+  .ponto-days {
+    gap: 4px;
+  }
+}
