@@ -14,7 +14,15 @@ import {
   savePrefs,
   validId,
 } from '../services/calendarService.js';
-import { daysBetween, validDate } from '../../../shared/calendar.js';
+import { holidaysForYear } from '../services/holidayService.js';
+import {
+  addDays,
+  businessDate,
+  daysBetween,
+  nominalDates,
+  weekday,
+  validDate,
+} from '../../../shared/calendar.js';
 
 import { personalSummary, summaryLabels } from '../services/calendarSummary.js';
 
@@ -46,6 +54,81 @@ route('get', '/settings', async (db, u, req, preferences) => ({
 route('patch', '/settings', (db, u, r) => savePrefs(db, u, r.body));
 route('post', '/categories', (db, u, r) => category(db, u, null, r.body));
 route('put', '/categories/:id', (db, u, r) => category(db, u, r.params.id, r.body));
+// Read-only projection of the draft. Only the selected rule and dates are sent.
+calendarRoutes.post('/repetition-preview', (req, res, next) =>
+  transaction(async (db) => {
+    const { date, rule, seriesId, original, scope } = req.body;
+    let start = date,
+      lower = date,
+      end = '2199-12-31',
+      draft = rule;
+    const exceptions = new Map();
+    if (seriesId) {
+      const { series, item } = await currentOccurrence(db, req.user.id, seriesId, original);
+      ensure(validDate(date), 'Confira a data do registro.');
+      if ((scope === 'one' && series.payload.rule) || scope === 'all') {
+        start =
+          scope === 'one' ? series.payload.date : addDays(series.payload.date, daysBetween(item.date, date));
+        lower = scope === 'one' ? original : addDays(original, daysBetween(item.date, date));
+      }
+      if (scope === 'one' && series.payload.rule) draft = series.payload.rule;
+      if (scope === 'future' && draft?.count && draft.count === series.payload.rule?.count) {
+        let prior = 0;
+        for (const _ of nominalDates(
+          series.payload.date,
+          series.payload.date,
+          addDays(original, -1),
+          series.payload.rule,
+        ))
+          prior++;
+        draft = { ...draft, count: Math.max(1, draft.count - prior) };
+      }
+      if (series.split_before) end = addDays(series.split_before, -1);
+      const rows = (
+        await db.query(
+          'SELECT original::text, payload, cancelled FROM calendar_exceptions WHERE owner_id=$1 AND series_id=$2 AND original >= $3',
+          [req.user.id, seriesId, lower],
+        )
+      ).rows;
+      for (const row of rows) exceptions.set(row.original, row);
+      if (scope === 'one' && series.payload.rule && date !== item.date) exceptions.set(original, { payload: { date } });
+    }
+    await eventData(db, req.user.id, { title: 'Prévia', date: start, rule: draft });
+    ensure(draft, 'Escolha uma repetição.');
+    const adjusted = ['before', 'after'].includes(draft.business);
+    const rules = adjusted ? (await db.query('SELECT * FROM holiday_rules WHERE active')).rows : [];
+    const years = new Map();
+    const holidays = {
+      has(day) {
+        const year = Number(day.slice(0, 4));
+        if (!years.has(year)) years.set(year, new Set(holidaysForYear(rules, year).map((h) => h.date)));
+        return years.get(year).has(day);
+      },
+    };
+    const result = [];
+    for (const day of nominalDates(start, lower, [end, draft.until || end].sort()[0], draft)) {
+      const exception = exceptions.get(day);
+      if (exception?.cancelled) continue;
+      const effective = exception?.payload?.date || businessDate(day, draft.business, holidays);
+      const reason =
+        effective === day
+          ? ''
+          : exception?.payload
+            ? 'alteração individual'
+            : (effective < day ? 'antecipado' : 'adiado') +
+              (weekday(day) === 6
+                ? ' por cair no sábado'
+                : weekday(day) === 0
+                  ? ' por cair no domingo'
+                  : ' por cair em feriado');
+      result.push({ original: day, date: effective, reason });
+      if (result.length === 6) break;
+    }
+    return result;
+  })
+    .then((data) => res.json(data))
+    .catch(next),
+);
 route('get', '/summary', (db, u, r, p) => {
   const { filter = '', page = '0' } = r.query;
   ensure((!filter || summaryLabels.includes(filter)) && /^\d{1,6}$/.test(page), 'Filtro inválido.');

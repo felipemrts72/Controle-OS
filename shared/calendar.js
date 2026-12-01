@@ -133,6 +133,12 @@ export function* nominalDates(start, from, to, rule) {
 export function occurrences(...args) {
   return Array.from(iterateOccurrences(...args));
 }
+export function businessDate(day, policy, holidays) {
+  if (!policy || policy === 'keep') return day;
+  const direction = policy === 'before' ? -1 : 1;
+  while ([0, 6].includes(weekday(day)) || holidays.has(day)) day = addDays(day, direction);
+  return day;
+}
 export function* iterateOccurrences(series, from, to, exceptions = [], holidays = new Set()) {
   const p = series.payload,
     rule = p.rule;
@@ -165,13 +171,7 @@ export function* iterateOccurrences(series, from, to, exceptions = [], holidays 
   for (const day of nominalDates(p.date, first, last, rule)) {
     const e = byDate.get(day);
     if (e?.payload || e?.cancelled) continue;
-    let effective = day;
-    if (adjusted) {
-      const direction = rule.business === 'before' ? -1 : 1;
-      while ([0, 6].includes(weekday(effective)) || holidays.has(effective))
-        effective = addDays(effective, direction);
-    }
-    const item = put(day, effective, e);
+    const item = put(day, businessDate(day, rule?.business, holidays), e);
     if (item) yield item;
   }
 }

@@ -27,6 +27,7 @@ try {
     (await fs.readFile('database/schema.sql', 'utf8')).split('CREATE TABLE IF NOT EXISTS sectors')[0],
   );
   await pool.query(await fs.readFile('database/migrations/20261130_personal_calendar.sql', 'utf8'));
+  await pool.query(await fs.readFile('database/migrations/20261023_holiday_rules.sql', 'utf8'));
   const users = (
     await pool.query(
       "INSERT INTO users(name,username,password_hash,role) VALUES('Teste pessoal','qa','fake','viewer'),('Administrador fictício','admin','fake','admin') RETURNING *",
@@ -68,6 +69,28 @@ try {
   }
   const { categories } = await req('/settings');
   assert.equal(categories.length, 10);
+  const preview = (date, rule, user = 0, status = 200) =>
+    req('/repetition-preview', 'POST', { date, rule }, user, status);
+  const monthly = { unit: 'month', interval: 1, business: 'before' };
+  const sample = await preview('2026-12-16', monthly);
+  assert.equal(sample.length, 6);
+  assert.deepEqual(sample[1], {
+    original: '2027-01-16',
+    date: '2027-01-15',
+    reason: 'antecipado por cair no sábado',
+  });
+  assert.equal(
+    (await preview('2026-12-25', { unit: 'day', interval: 1, count: 1, business: 'after' }))[0].date,
+    '2026-12-28',
+  );
+  assert.deepEqual(
+    (await preview('2028-02-01', { unit: 'month', interval: 1, monthdays: [5, 20, -1], count: 3 })).map(
+      (d) => d.date,
+    ),
+    ['2028-02-05', '2028-02-20', '2028-02-29'],
+  );
+  await preview('2026-12-16', { unit: 'week', interval: 0 }, 0, 400);
+  await preview('2026-12-16', monthly, 3, 401);
   await req('/settings', 'GET', null, 3, 401);
   await req('/settings', 'PATCH', { zone: 'America/Cuiaba', view: 'Agenda' });
   assert.equal((await req('/settings')).preferences.view, 'Agenda');
@@ -223,10 +246,42 @@ try {
         }
         await page.getByRole('button', { name: 'Novo evento', exact: true }).click();
         await shot('rapido');
-        await page.getByRole('button', { name: 'Mais detalhes' }).click();
+        await page.getByText('Mais detalhes', { exact: true }).click();
         await page.locator('.cal-rule select').first().selectOption('custom');
+        const dialog = page.locator('dialog[open]');
+        const title = 'Repetição de teste ' + width + ' ' + theme;
+        await dialog.getByPlaceholder('Nome do compromisso').fill(title);
+        await dialog.getByLabel('Unidade').selectOption('month');
+        await dialog.getByRole('button', { name: 'Último dia do mês', exact: true }).click();
+        await dialog.locator('.cal-preview li').nth(5).waitFor();
+        const before = await dialog.locator('.cal-preview ol').innerText();
+        await dialog.getByText('Lembretes', { exact: true }).first().click();
+        await dialog.getByLabel('Adicionar lembrete').selectOption('2880');
+        await dialog.getByText('Aparência', { exact: true }).click();
+        await dialog.getByRole('button', { name: 'Verde', exact: true }).click();
+        await dialog.locator('.cal-editor-body').evaluate((el) => (el.scrollTop = 0));
         await shot('recorrencia');
-        await page.keyboard.press('Escape');
+        assert.equal(await dialog.getByLabel('Aplicar alteração a').count(), 0);
+        await dialog.getByRole('button', { name: 'Salvar', exact: true }).click();
+        await dialog.waitFor({ state: 'hidden' });
+        await page.locator('.cal-main').getByRole('button', { name: new RegExp(title) }).first().click();
+        await page.getByRole('button', { name: 'Editar', exact: true }).click();
+        await dialog.getByLabel('Aplicar alteração a').selectOption('all');
+        await dialog.locator('.cal-preview li').nth(5).waitFor();
+        assert.equal(await dialog.locator('.cal-preview ol').innerText(), before);
+        await dialog.getByText('Mais detalhes', { exact: true }).click();
+        await shot('edicao');
+        await dialog.getByText('Aparência', { exact: true }).click();
+        assert.equal(
+          await dialog.getByRole('button', { name: 'Verde', exact: true }).getAttribute('aria-pressed'),
+          'true',
+        );
+        await dialog.getByRole('button', { name: 'Utilizar cor da categoria' }).click();
+        await dialog.locator('summary').filter({ hasText: 'Lembretes' }).click();
+        await dialog.getByRole('button', { name: /Remover lembrete: 2 dias antes/ }).waitFor();
+        const footer = await dialog.locator('footer').boundingBox();
+        assert.ok(footer.y >= 0 && footer.y + footer.height <= page.viewportSize().height + 1);
+        await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
         await page.getByRole('button', { name: 'Configurações do calendário' }).click();
         await shot('preferencias');
         await page.keyboard.press('Escape');

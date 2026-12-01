@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { X, Repeat2 } from 'lucide-react';
+import { X } from 'lucide-react';
 import { api, apiErrorMessage } from '../services/api.js';
-import { describeRule, weekdays, addDays } from '../../shared/calendar.js';
+import { describeRule, weekdays, addDays, validDate, weekday } from '../../shared/calendar.js';
 
-export function Dialog({ title, children, close }) {
+export function Dialog({ title, children, close, editor = false }) {
   const ref = useRef(null),
     id = useId();
   useEffect(() => {
@@ -13,7 +13,7 @@ export function Dialog({ title, children, close }) {
   }, []);
   return (
     <dialog
-      className="cal-dialog cal-ui"
+      className={'cal-dialog cal-ui' + (editor ? ' cal-editor' : '')}
       aria-labelledby={id}
       ref={ref}
       onCancel={(e) => {
@@ -43,10 +43,32 @@ const presets = [
   ['Anualmente', 'year', 1],
 ];
 const ruleFor = ([, unit, interval, weekdays]) => ({ unit, interval, weekdays });
-export function ReminderInput({ value, onChange }) {
+function reminderLabel(minutes, time, type) {
+  if (!time) return minutes ? minutes + ' min antes' : 'No horário do registro';
+  const [h, m] = time.split(':').map(Number);
+  const total = h * 60 + m - minutes,
+    days = -Math.floor(total / 1440);
+  const clock = ((total % 1440) + 1440) % 1440;
+  const day =
+    days === 0
+      ? type === 'Tarefa'
+        ? 'No dia do prazo'
+        : 'No dia do compromisso'
+      : days === 1
+        ? 'Um dia antes'
+        : days + ' dias antes';
+  return (
+    day +
+    ', às ' +
+    String(Math.floor(clock / 60)).padStart(2, '0') +
+    'h' +
+    String(clock % 60).padStart(2, '0')
+  );
+}
+export function ReminderInput({ value, onChange, time, type }) {
   const [custom, setCustom] = useState('');
   const list = [
-    [0, 'No horário'],
+    [0, 'No horário do registro'],
     [5, '5 min'],
     [15, '15 min'],
     [30, '30 min'],
@@ -66,10 +88,10 @@ export function ReminderInput({ value, onChange }) {
           <button
             key={n}
             type="button"
-            aria-label={'Remover lembrete de ' + n + ' minutos'}
+            aria-label={'Remover lembrete: ' + reminderLabel(n, time, type)}
             onClick={() => onChange(value.filter((x) => x !== n))}
           >
-            {list.find((x) => x[0] === n)?.[1] || n + ' min'} ×
+            {reminderLabel(n, time, type)} ×
           </button>
         ))}
       </div>
@@ -85,7 +107,7 @@ export function ReminderInput({ value, onChange }) {
           .filter(([n]) => !value.includes(n))
           .map(([n, label]) => (
             <option key={n} value={n}>
-              {label}
+              {time ? reminderLabel(n, time, type) : label}
             </option>
           ))}
         <option value="custom">Personalizado</option>
@@ -116,40 +138,118 @@ export function ReminderInput({ value, onChange }) {
     </div>
   );
 }
-function RuleInput({ rule, onChange }) {
-  const [advanced, show] = useState(Boolean(rule)),
-    [choice, choose] = useState(rule ? 'custom' : '');
+function PreviewDates({ date, rule, seriesId, original, scope }) {
+  const [state, set] = useState({});
+  const body = JSON.stringify({ date, rule, seriesId, original, scope });
+  useEffect(() => {
+    if (!validDate(date) || !rule?.interval) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await api.post('/calendar/repetition-preview', JSON.parse(body), {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) set({ body, data });
+      } catch (e) {
+        if (!controller.signal.aborted) set({ body, error: apiErrorMessage(e) });
+      }
+    }, 220);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [body, date, rule?.interval]);
+  return (
+    <div className="cal-preview" aria-live="polite">
+      <strong>Próximas ocorrências</strong>
+      {state.body !== body ? (
+        <p>{validDate(date) && rule?.interval ? 'Calculando datas…' : 'Confira a data e o intervalo.'}</p>
+      ) : state.error ? (
+        <p>{state.error}</p>
+      ) : state.data.length ? (
+        <ol>
+          {state.data.map((d) => (
+            <li key={d.original}>
+              <time dateTime={d.date}>{d.date.split('-').reverse().join('/')}</time>
+              {d.reason && (
+                <small>
+                  {d.reason} · originalmente {d.original.split('-').reverse().join('/')}
+                </small>
+              )}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p>Nenhuma ocorrência no período configurado.</p>
+      )}
+    </div>
+  );
+}
+function RuleInput({ rule, date, onChange }) {
+  const [custom, setCustom] = useState(false);
+  const base = validDate(date) ? new Date(date + 'T12:00:00Z') : null;
+  const dayName = base?.toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'UTC' });
+  const labels = [
+    'Todos os dias',
+    'Todos os dias úteis',
+    base ? (weekday(date) % 6 ? 'Toda ' : 'Todo ') + dayName : 'Toda semana',
+    'A cada duas semanas',
+    base ? 'Todo mês, no dia ' + base.getUTCDate() : 'Todo mês',
+    'A cada dois meses',
+    'A cada três meses',
+    'A cada seis meses',
+    base
+      ? 'Todo ano, em ' + base.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+      : 'Todo ano',
+  ];
+  const index =
+    rule && !rule.ordinal && !rule.monthdays?.length
+      ? presets.findIndex(
+          ([, unit, n, days]) =>
+            rule.unit === unit &&
+            rule.interval === n &&
+            JSON.stringify([...(rule.weekdays || [])].sort()) === JSON.stringify(days || []),
+        )
+      : -1;
+  const choice = !rule ? '' : custom || index < 0 ? 'custom' : String(index);
+  const advanced = choice === 'custom';
   const update = (patch) => onChange({ ...rule, ...patch });
   return (
     <section className="cal-rule">
       <label>
-        Repetição
+        Frequência
         <select
           value={choice}
           onChange={(e) => {
             const v = e.target.value;
-            choose(v);
-            show(v === 'custom');
+            setCustom(v === 'custom');
             onChange(
-              !v ? null : v === 'custom' ? rule || { unit: 'week', interval: 1 } : ruleFor(presets[+v]),
+              !v
+                ? null
+                : v === 'custom'
+                  ? rule || { unit: 'week', interval: 1 }
+                  : {
+                      ...ruleFor(presets[+v]),
+                      business: rule?.business,
+                      missing: rule?.missing,
+                      count: rule?.count,
+                      until: rule?.until,
+                    },
             );
           }}
         >
           <option value="">Não repetir</option>
           {presets.map(([label], i) => (
             <option key={label} value={i}>
-              {label}
+              {labels[i]}
             </option>
           ))}
-          <option value="custom">Personalizado</option>
+          <option value="custom">Personalizar repetição</option>
         </select>
       </label>
       {rule && (
         <>
-          <button type="button" className="cal-rule-label" onClick={() => show(!advanced)}>
-            <Repeat2 size={15} />
-            {describeRule(rule)}
-          </button>
+          <p className="cal-rule-label">{describeRule(rule)}</p>
           {advanced && (
             <div className="cal-fields">
               <label>
@@ -167,7 +267,16 @@ function RuleInput({ rule, onChange }) {
                 Unidade
                 <select
                   value={rule.unit}
-                  onChange={(e) => onChange({ unit: e.target.value, interval: rule.interval })}
+                  onChange={(e) =>
+                    onChange({
+                      ...rule,
+                      unit: e.target.value,
+                      weekdays: undefined,
+                      monthdays: undefined,
+                      ordinal: undefined,
+                      weekday: undefined,
+                    })
+                  }
                 >
                   {Object.entries({ day: 'Dias', week: 'Semanas', month: 'Meses', year: 'Anos' }).map(
                     ([v, n]) => (
@@ -184,9 +293,14 @@ function RuleInput({ rule, onChange }) {
                     <button
                       type="button"
                       key={name}
-                      aria-pressed={Boolean(rule.weekdays?.includes(i))}
+                      aria-pressed={(rule.weekdays?.length
+                        ? rule.weekdays
+                        : base
+                          ? [weekday(date)]
+                          : []
+                      ).includes(i)}
                       onClick={() => {
-                        const days = rule.weekdays || [];
+                        const days = rule.weekdays?.length ? rule.weekdays : base ? [weekday(date)] : [];
                         update({ weekdays: days.includes(i) ? days.filter((n) => n !== i) : [...days, i] });
                       }}
                     >
@@ -198,16 +312,23 @@ function RuleInput({ rule, onChange }) {
               {['month', 'year'].includes(rule.unit) && (
                 <>
                   <label>
-                    Posição
+                    Quando repetir
                     <select
                       value={rule.ordinal || 0}
-                      onChange={(e) => update({ ordinal: +e.target.value, weekday: rule.weekday || 0 })}
+                      onChange={(e) =>
+                        update({
+                          ordinal: +e.target.value,
+                          weekday: rule.weekday ?? (base ? weekday(date) : 0),
+                        })
+                      }
                     >
-                      {['Dias do mês', 'Primeira', 'Segunda', 'Terceira', 'Quarta', 'Última'].map((n, i) => (
-                        <option key={n} value={i === 5 ? -1 : i}>
-                          {n}
-                        </option>
-                      ))}
+                      {['Dias do mês', 'Primeira', 'Segunda', 'Terceira', 'Quarta', 'Quinta', 'Última'].map(
+                        (n, i) => (
+                          <option key={n} value={i === 6 ? -1 : i}>
+                            {n}
+                          </option>
+                        ),
+                      )}
                     </select>
                   </label>
                   {rule.ordinal ? (
@@ -222,85 +343,99 @@ function RuleInput({ rule, onChange }) {
                       </select>
                     </label>
                   ) : (
-                    <label>
-                      Dias (ex. 5, 20 ou -1 para último)
-                      <input
-                        defaultValue={rule.monthdays?.join(', ')}
-                        onBlur={(e) =>
-                          update({
-                            monthdays: e.target.value.trim() ? e.target.value.split(',').map(Number) : [],
-                          })
-                        }
-                      />
-                    </label>
+                    <fieldset className="cal-monthdays cal-wide">
+                      <legend>Dias do mês</legend>
+                      {[...Array.from({ length: 31 }, (_, i) => i + 1), -1].map((n) => {
+                        const selected = rule.monthdays?.length
+                          ? rule.monthdays
+                          : base
+                            ? [base.getUTCDate()]
+                            : [];
+                        return (
+                          <button
+                            key={n}
+                            type="button"
+                            aria-pressed={selected.includes(n)}
+                            onClick={() =>
+                              update({
+                                monthdays: selected.includes(n)
+                                  ? selected.filter((x) => x !== n)
+                                  : [...selected, n],
+                              })
+                            }
+                          >
+                            {n === -1 ? 'Último dia do mês' : n}
+                          </button>
+                        );
+                      })}
+                    </fieldset>
                   )}
-                  <label>
-                    Se o dia não existir
-                    <select
-                      value={rule.missing || 'skip'}
-                      onChange={(e) => update({ missing: e.target.value })}
-                    >
-                      <option value="skip">Ignorar mês</option>
-                      <option value="last">Último dia disponível</option>
-                    </select>
-                  </label>
                 </>
-              )}
-              <label>
-                Fim de semana ou feriado
-                <select
-                  value={rule.business || 'keep'}
-                  onChange={(e) => update({ business: e.target.value })}
-                >
-                  <option value="keep">Manter data</option>
-                  <option value="before">Antecipar para dia útil</option>
-                  <option value="after">Postergar para dia útil</option>
-                </select>
-              </label>
-              <label>
-                Encerramento
-                <select
-                  value={rule.count ? 'count' : rule.until ? 'until' : 'never'}
-                  onChange={(e) =>
-                    update({
-                      count: e.target.value === 'count' ? 10 : null,
-                      until:
-                        e.target.value === 'until'
-                          ? addDays(new Date().toISOString().slice(0, 10), 365)
-                          : null,
-                    })
-                  }
-                >
-                  <option value="never">Nunca</option>
-                  <option value="until">Em uma data</option>
-                  <option value="count">Após N ocorrências</option>
-                </select>
-              </label>
-              {rule.until && (
-                <label>
-                  Até
-                  <input
-                    type="date"
-                    required
-                    value={rule.until}
-                    onChange={(e) => update({ until: e.target.value })}
-                  />
-                </label>
-              )}
-              {rule.count != null && (
-                <label>
-                  Ocorrências
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    value={rule.count}
-                    onChange={(e) => update({ count: +e.target.value })}
-                  />
-                </label>
               )}
             </div>
           )}
+          <div className="cal-fields">
+            {['month', 'year'].includes(rule.unit) && !rule.ordinal && (
+              <label>
+                Se o dia não existir
+                <select value={rule.missing || 'skip'} onChange={(e) => update({ missing: e.target.value })}>
+                  <option value="skip">Ignorar mês</option>
+                  <option value="last">Último dia disponível</option>
+                </select>
+              </label>
+            )}
+            <label>
+              Finais de semana e feriados
+              <select value={rule.business || 'keep'} onChange={(e) => update({ business: e.target.value })}>
+                <option value="keep">Manter a data original</option>
+                <option value="before">Antecipar para o dia útil anterior</option>
+                <option value="after">Adiar para o próximo dia útil</option>
+              </select>
+            </label>
+            <label>
+              Encerramento
+              <select
+                value={rule.count ? 'count' : rule.until ? 'until' : 'never'}
+                onChange={(e) =>
+                  update({
+                    count: e.target.value === 'count' ? 10 : null,
+                    until:
+                      e.target.value === 'until'
+                        ? addDays(validDate(date) ? date : new Date().toISOString().slice(0, 10), 365)
+                        : null,
+                  })
+                }
+              >
+                <option value="never">Nunca</option>
+                <option value="until">Em uma data</option>
+                <option value="count">Após N ocorrências</option>
+              </select>
+            </label>
+            {rule.until && (
+              <label>
+                Até
+                <input
+                  type="date"
+                  required
+                  value={rule.until}
+                  onChange={(e) => update({ until: e.target.value })}
+                />
+              </label>
+            )}
+            {rule.count != null && (
+              <label>
+                Ocorrências
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  max="100000"
+                  value={rule.count}
+                  onChange={(e) => update({ count: +e.target.value })}
+                />
+              </label>
+            )}
+          </div>
         </>
       )}
     </section>
@@ -381,7 +516,6 @@ export function CategoryEditor({ item = {}, saved, close }) {
 }
 export function EventForm({ initial, prefs, categories, onCategory, close, saved }) {
   const [v, set] = useState(initial),
-    [full, expand] = useState(Boolean(initial.seriesId)),
     [scope, setScope] = useState('one'),
     [err, error] = useState(''),
     [busy, wait] = useState(false),
@@ -420,95 +554,179 @@ export function EventForm({ initial, prefs, categories, onCategory, close, saved
     }
   }
   return (
-    <Dialog title={v.seriesId ? 'Editar registro' : 'Novo evento'} close={close}>
+    <Dialog editor title={v.seriesId ? 'Editar registro' : 'Novo evento'} close={close}>
       <form onSubmit={submit}>
-        <div className="cal-switch">
-          {['Compromisso', 'Tarefa'].map((n) => (
-            <button key={n} type="button" aria-pressed={v.type === n} onClick={() => patch({ type: n })}>
-              {n}
-            </button>
-          ))}
-        </div>
-        <label>
-          Título
-          {input('title', 'text', {
-            autoFocus: true,
-            required: true,
-            maxLength: 240,
-            placeholder: v.type === 'Tarefa' ? 'O que precisa ser feito?' : 'Nome do compromisso',
-          })}
-        </label>
-        <div className="cal-fields">
-          <label>
-            {v.type === 'Tarefa' ? 'Prazo' : 'Data'}
-            {input('date', 'date', { required: true })}
-          </label>
-          <label className="cal-check">
-            <input
-              type="checkbox"
-              checked={!v.time}
-              onChange={(e) => patch({ time: e.target.checked ? '' : prefs.workStart, endTime: '' })}
-            />
-            Dia inteiro
-          </label>
-          {v.time && <label>Início{input('time', 'time', { required: true })}</label>}
-          {full && <label>Término{input('endDate', 'date', { min: v.date })}</label>}
-          {full && v.time && <label>Horário de término{input('endTime', 'time')}</label>}
-        </div>
-        <label>
-          Categoria
-          <select
-            value={v.category}
-            onChange={(e) => (e.target.value === 'new' ? newCat(true) : patch({ category: e.target.value }))}
-          >
-            <option value="">Sem categoria</option>
-            {categories
-              .filter((c) => !c.archived || c.id === v.category)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
+        <div className="cal-editor-body">
+          <section className="cal-editor-section">
+            <h3>Informações gerais</h3>
+            <div className="cal-switch">
+              {['Compromisso', 'Tarefa'].map((n) => (
+                <button key={n} type="button" aria-pressed={v.type === n} onClick={() => patch({ type: n })}>
+                  {n}
+                </button>
               ))}
-            <option value="new">＋ Criar categoria</option>
-          </select>
-        </label>
-        <RuleInput
-          rule={v.rule}
-          onChange={(rule) => {
-            patch({ rule });
-            if (initial.seriesId && initial.rule && scope === 'one') setScope('future');
-          }}
-        />
-        <ReminderInput value={v.reminders} onChange={(reminders) => patch({ reminders })} />
-        {full && (
-          <>
+            </div>
             <label>
-              Descrição
-              <textarea
-                maxLength="12000"
-                value={v.description || ''}
-                onChange={(e) => patch({ description: e.target.value })}
-              />
+              Título
+              {input('title', 'text', {
+                autoFocus: true,
+                required: true,
+                maxLength: 240,
+                placeholder: v.type === 'Tarefa' ? 'O que precisa ser feito?' : 'Nome do compromisso',
+              })}
             </label>
             <div className="cal-fields">
               <label>
-                Prioridade
-                <select value={v.priority} onChange={(e) => patch({ priority: e.target.value })}>
-                  {['Baixa', 'Normal', 'Alta', 'Urgente'].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
+                {v.type === 'Tarefa' ? 'Prazo' : 'Data'}
+                {input('date', 'date', { required: true })}
               </label>
-              <label>Cor personalizada{input('color', 'color')}</label>
-              {!v.time && <label>Horário do lembrete{input('reminderTime', 'time')}</label>}
+              <label className="cal-check">
+                <input
+                  type="checkbox"
+                  checked={!v.time}
+                  onChange={(e) => patch({ time: e.target.checked ? '' : prefs.workStart, endTime: '' })}
+                />
+                Dia inteiro
+              </label>
+              {v.time && <label>Início{input('time', 'time', { required: true })}</label>}
             </div>
-          </>
-        )}
-        {initial.rule && initial.seriesId && <Scope value={scope} onChange={setScope} />}
-        {err && <p role="alert">{err}</p>}
+            <label>
+              Categoria
+              <select
+                value={v.category}
+                onChange={(e) =>
+                  e.target.value === 'new' ? newCat(true) : patch({ category: e.target.value })
+                }
+              >
+                <option value="">Sem categoria</option>
+                {categories
+                  .filter((c) => !c.archived || c.id === v.category)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                <option value="new">＋ Criar categoria</option>
+              </select>
+            </label>
+            <details className="cal-extra-fields">
+              <summary>Mais detalhes</summary>
+              <div className="cal-fields">
+                <label>Data de término{input('endDate', 'date', { min: v.date })}</label>
+                {v.time && <label>Horário de término{input('endTime', 'time')}</label>}
+                <label>
+                  Prioridade
+                  <select value={v.priority} onChange={(e) => patch({ priority: e.target.value })}>
+                    {['Baixa', 'Normal', 'Alta', 'Urgente'].map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="cal-wide">
+                  Descrição
+                  <textarea
+                    maxLength={12000}
+                    value={v.description || ''}
+                    onChange={(e) => patch({ description: e.target.value })}
+                  />
+                </label>
+              </div>
+            </details>
+          </section>
+          <section className="cal-editor-section">
+            <h3>Repetição</h3>
+            {initial.rule && initial.seriesId && (
+              <Scope
+                value={scope}
+                onChange={(s) => {
+                  setScope(s);
+                  if (s === 'one') patch({ rule: initial.rule });
+                }}
+              />
+            )}
+            <RuleInput
+              date={v.date}
+              rule={v.rule}
+              onChange={(rule) => {
+                patch({ rule });
+                if (initial.seriesId && initial.rule && scope === 'one') setScope('future');
+              }}
+            />
+            {v.rule && (
+              <PreviewDates
+                date={v.date}
+                rule={v.rule}
+                seriesId={v.seriesId}
+                original={v.original}
+                scope={scope}
+              />
+            )}
+          </section>
+          <details className="cal-editor-section">
+            <summary>Lembretes{v.reminders.length ? ' (' + v.reminders.length + ')' : ''}</summary>
+            {!v.time && (
+              <label>
+                Horário de referência dos lembretes
+                <input
+                  type="time"
+                  required
+                  value={v.reminderTime || prefs.allDayTime}
+                  onChange={(e) => patch({ reminderTime: e.target.value })}
+                />
+              </label>
+            )}
+            <ReminderInput
+              value={v.reminders}
+              time={v.time || v.reminderTime || prefs.allDayTime}
+              type={v.type}
+              onChange={(reminders) => patch({ reminders })}
+            />
+          </details>
+          <details className="cal-editor-section">
+            <summary>Aparência</summary>
+            <div className="cal-palette">
+              <button type="button" aria-pressed={!v.color} onClick={() => patch({ color: '' })}>
+                <i
+                  style={{
+                    background: categories.find((c) => c.id === v.category)?.color || 'var(--color-primary)',
+                  }}
+                />
+                Utilizar cor da categoria
+              </button>
+              {Object.entries({
+                Azul: '#3976ba',
+                Verde: '#32806b',
+                Violeta: '#835bbc',
+                Terracota: '#b75b45',
+                Dourado: '#a57c22',
+                Rosa: '#b54c80',
+              }).map(([name, color]) => (
+                <button
+                  type="button"
+                  key={color}
+                  title={name}
+                  aria-label={name}
+                  aria-pressed={v.color === color}
+                  onClick={() => patch({ color })}
+                >
+                  <i style={{ background: color }} />
+                </button>
+              ))}
+            </div>
+            <label className="cal-custom-color">
+              Cor personalizada
+              <input
+                type="color"
+                value={v.color || categories.find((c) => c.id === v.category)?.color || '#3976ba'}
+                onChange={(e) => patch({ color: e.target.value })}
+              />
+            </label>
+          </details>
+        </div>
         <footer>
-          <button type="button" aria-expanded={full} onClick={() => expand(!full)}>
-            {full ? 'Menos detalhes' : 'Mais detalhes'}
+          {err && <p role="alert">{err}</p>}
+          <button type="button" onClick={close}>
+            Cancelar
           </button>
           <button disabled={busy} className="cal-primary">
             {busy ? 'Salvando…' : 'Salvar'}
