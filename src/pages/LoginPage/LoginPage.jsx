@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, setSession } from '../../services/api.js';
 import { useToast } from '../../components/ToastProvider/ToastProvider.jsx';
 import { getDefaultRoute } from '../../utils/permissions.js';
 import './LoginPage.css';
 
 export function LoginPage() {
+  const { state } = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
   const [form, setForm] = useState({ username: '', password: '' });
@@ -17,7 +18,8 @@ export function LoginPage() {
       const response = await api.post('/auth/login', form);
       setSession(response.data.token, response.data.user);
       toast.success('Login realizado com sucesso.');
-      navigate(getDefaultRoute(response.data.user));
+      const target = state?.returnTo;
+      navigate(typeof target === 'string' && /^\/(?![\/\\])/.test(target) && target !== '/' ? target : getDefaultRoute(response.data.user), {replace:true});
     } catch {
       toast.error('Usuário ou senha inválidos.');
       setMessage('Usuário ou senha inválidos.');

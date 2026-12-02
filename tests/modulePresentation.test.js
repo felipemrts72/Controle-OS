@@ -14,9 +14,9 @@ import { PERMISSIONS } from '../backend/src/services/permissionService.js';
 const userWith = (...permissions) => ({ role_slug: 'synthetic', permissions });
 
 test('apresentação central inclui Clientes, Orçamentos, Vendas e Catálogo no Comercial', () => {
-  assert.equal(Object.keys(PERMISSION_PRESENTATION).length, 126);
+  assert.equal(Object.keys(PERMISSION_PRESENTATION).length, 131);
   assert.deepEqual(NAVIGATION_ENTRIES.map((entry) => entry.label), [
-    'Dashboard', 'Produção', 'Estoque', 'Comercial', 'Compras', 'Expedição', 'Administrativo', 'Configurações',
+    'Dashboard', 'Calendário', 'Produção', 'Estoque', 'Comercial', 'Compras', 'Expedição', 'Administrativo', 'Configurações',
   ]);
   assert.equal(NAVIGATION_ENTRIES.some((entry) => entry.label === 'Financeiro'), false);
   assert.deepEqual(NAVIGATION_ENTRIES.find((entry) => entry.id === 'commercial').items.map((item) => item.label), ['Clientes', 'Orçamentos', 'Vendas', 'Catálogo']);
@@ -34,7 +34,7 @@ test('nomes visuais preservam os códigos técnicos', () => {
 });
 
 test('catálogo técnico e apresentação compartilham nomes, descrições e módulos', () => {
-  assert.equal(PERMISSIONS.length, 126);
+  assert.equal(PERMISSIONS.length, 131);
   PERMISSIONS.forEach((item) => {
     assert.equal(item.name, PERMISSION_PRESENTATION[item.code].name, item.code);
     assert.equal(item.group_name, PERMISSION_PRESENTATION[item.code].module, item.code);
@@ -44,23 +44,23 @@ test('catálogo técnico e apresentação compartilham nomes, descrições e mó
 
 test('sidebar oculta itens e módulos sem permissão', () => {
   const commercial = getVisibleNavigation(userWith('commercial.customers.view'), canAccessPermission);
-  assert.deepEqual(commercial.map((entry) => entry.label), ['Comercial']);
-  assert.deepEqual(commercial[0].items.map((item) => item.label), ['Clientes']);
+  assert.deepEqual(commercial.map((entry) => entry.label), ['Calendário', 'Comercial']);
+  assert.deepEqual(commercial[1].items.map((item) => item.label), ['Clientes']);
   const receiver = getVisibleNavigation(userWith('purchases.receive'), canAccessPermission);
-  assert.deepEqual(receiver.map((entry) => entry.label), ['Compras']);
-  assert.deepEqual(receiver[0].items.map((item) => item.label), ['Recebimentos']);
+  assert.deepEqual(receiver.map((entry) => entry.label), ['Calendário', 'Compras']);
+  assert.deepEqual(receiver[1].items.map((item) => item.label), ['Recebimentos']);
 
   const noPermissions = getVisibleNavigation(userWith(), canAccessPermission);
-  assert.deepEqual(noPermissions, []);
+  assert.deepEqual(noPermissions.map(e=>e.label), ['Calendário']);
 
   const buyer = getVisibleNavigation(userWith('purchases.view'), canAccessPermission);
-  assert.deepEqual(buyer.map((entry) => entry.label), ['Compras']);
-  assert.equal(buyer[0].items.some((item) => item.label === 'Recebimentos'), false);
-  assert.equal(buyer[0].items.some((item) => item.label === 'Aprovações'), false);
+  assert.deepEqual(buyer.map((entry) => entry.label), ['Calendário', 'Compras']);
+  assert.equal(buyer[1].items.some((item) => item.label === 'Recebimentos'), false);
+  assert.equal(buyer[1].items.some((item) => item.label === 'Aprovações'), false);
 
   const stockkeeper = getVisibleNavigation(userWith('products.view'), canAccessPermission);
-  assert.deepEqual(stockkeeper.map((entry) => entry.label), ['Estoque']);
-  assert.deepEqual(stockkeeper[0].items.map((item) => item.label), ['Produtos']);
+  assert.deepEqual(stockkeeper.map((entry) => entry.label), ['Calendário', 'Estoque']);
+  assert.deepEqual(stockkeeper[1].items.map((item) => item.label), ['Produtos']);
 
   const warehouseProfile = getVisibleNavigation(userWith(
     'products.view', 'products.create', 'products.edit', 'purchases.view',
@@ -72,7 +72,7 @@ test('sidebar oculta itens e módulos sem permissão', () => {
   assert.equal(warehouseProfile.some((entry) => entry.items?.some((item) => item.label === 'Setores')), false);
 });
 
-test('rota padrão usa dashboard ou a primeira rota realmente acessível', () => {
+test('rota padrão prioriza Orçamentos e respeita os demais acessos', () => {
   assert.equal(getDefaultRoute(userWith('dashboard.view', 'purchases.view')), '/dashboard');
   assert.equal(getDefaultRoute(userWith('commercial.customers.view')), '/comercial/clientes');
   assert.equal(getDefaultRoute(userWith('commercial.quotes.view')), '/comercial/orcamentos');
@@ -85,11 +85,11 @@ test('rota padrão usa dashboard ou a primeira rota realmente acessível', () =>
   assert.equal(getDefaultRoute(userWith('tv.view')), '/tv');
   assert.equal(getDefaultRoute(userWith('labels.view')), '/fila-etiquetas');
   assert.equal(getDefaultRoute(userWith('advances.reports.view')), '/vales/relatorios');
-  assert.equal(getDefaultRoute(userWith()), '/acesso-negado');
+  assert.equal(getDefaultRoute(userWith()), '/calendario');
   assert.equal(getDefaultRoute({ role_slug: 'manager', permissions: ['dashboard.view', 'commercial.quotes.view'] }), '/comercial/orcamentos');
   assert.equal(getDefaultRoute({ role: 'manager', permissions: ['dashboard.view', 'commercial.quotes.view'] }), '/comercial/orcamentos');
   assert.equal(getDefaultRoute({ role_slug: 'manager', permissions: ['dashboard.view'] }), '/dashboard');
-  assert.equal(getDefaultRoute({ role_slug: 'admin', permissions: ['dashboard.view', 'commercial.quotes.view'] }), '/dashboard');
+  assert.equal(getDefaultRoute({ role_slug: 'admin', permissions: ['dashboard.view', 'commercial.quotes.view'] }), '/comercial/orcamentos');
 });
 
 test('rotas dinâmicas ativam os subitens corretos', () => {

@@ -1,0 +1,422 @@
+import { useState } from 'react';
+import { api, apiErrorMessage } from '../../services/api.js';
+import { localDay } from '../../../shared/calendar.js';
+import { PAYMENT_TYPES } from '../CommercialQuotesPage/quoteUi.js';
+import { allowed, date, money } from './SalesPage.jsx';
+const forms = ['Pix', 'Transferência bancária', 'Dinheiro', 'Cartão', 'Boleto', 'Cheque', 'Outra'];
+export async function download(url, name) {
+  const { data } = await api.get(url, { responseType: 'blob' });
+  const href = URL.createObjectURL(data),
+    a = document.createElement('a');
+  a.href = href;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(href), 60000);
+}
+async function upload(path, file, financial, receipt) {
+  if (!file || file.size > 10 * 1024 * 1024) throw new Error('Escolha um PDF, JPG ou PNG de até 10 MB.');
+  await api.post(path + '/documents', file, {
+    headers: {
+      'Content-Type': file.type,
+      'x-name': encodeURIComponent(file.name),
+      'x-financial': financial ? '1' : '0',
+      ...(receipt ? { 'x-receipt': receipt } : {}),
+    },
+  });
+}
+const fileTypes = '.pdf,.jpg,.jpeg,.png';
+export function Finance({ h, data, path, refresh, opened, setOpen }) {
+  const [draft, set] = useState(() => ({
+      amount: '',
+      date: localDay('America/Cuiaba'),
+      method: 'Pix',
+      installment: '',
+      note: '',
+      reviewed: false,
+      distribute: false,
+      key: crypto.randomUUID(),
+    })),
+    [file, pick] = useState(null),
+    [stored, saveId] = useState(null),
+    [error, fail] = useState(''),
+    [busy, wait] = useState(false),
+    [correction, correct] = useState(null),
+    [reason, why] = useState('');
+  const patch = (v) => set((d) => ({ ...d, ...v }));
+  const available = data.schedule.filter((x) => Number(x.remaining) > 0);
+  async function run(fn) {
+    if (busy) return;
+    wait(true);
+    fail('');
+    try {
+      await fn();
+    } catch (e) {
+      fail(e.response?.data?.message || e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <>
+      <div className="sh-summary">
+        {[
+          ['Total', money(h.total)],
+          ['Recebido registrado', money(h.received)],
+          ['Saldo', money(h.balance)],
+          ['Próximo vencimento', date(h.next_due)],
+        ].map(([k, v]) => (
+          <div key={k}>
+            <small>{k}</small>
+            <strong>{v}</strong>
+          </div>
+        ))}
+      </div>
+      {!h.tracked && (
+        <p>
+          Venda anterior ao controle de recebimentos. Confira os registros anteriores antes de iniciar o
+          acompanhamento.
+        </p>
+      )}
+      <h3>Condições de pagamento</h3>
+      {data.schedule.map((s) => (
+        <div className="sh-line" key={s.installment}>
+          <div>
+            <strong>
+              {s.description}
+              {s.number ? ' · Parcela ' + s.number : ''}
+            </strong>
+            <small>
+              {PAYMENT_TYPES.find(([k]) => k === s.method)?.[1]}{' '}
+              {s.percentage ? Number(s.percentage) + '%' : ''} {s.notes}
+            </small>
+          </div>
+          <span>Vencimento {date(s.due)}</span>
+          <strong>{money(s.amount)}</strong>
+        </div>
+      ))}
+      <div className="sh-bar">
+        <h3>Recebimentos</h3>
+        {!opened &&
+          allowed('receive') &&
+          h.status === 'confirmed' &&
+          (!h.tracked || Number(h.balance) > 0) && (
+            <button onClick={() => setOpen(true)}>Registrar recebimento</button>
+          )}
+      </div>
+      {opened && allowed('receive') && (
+        <form
+          className="sh-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(async () => {
+              let receipt = stored;
+              if (!receipt) {
+                receipt = (await api.post(path + '/receipts', draft)).data.id;
+                saveId(receipt);
+              }
+              if (file) await upload(path, file, true, receipt);
+              setOpen(false);
+              refresh();
+            });
+          }}
+        >
+          <fieldset disabled={!!stored || busy}>
+            <div className="sh-fields">
+              <label>
+                Valor recebido (R$)
+                <input
+                    autoFocus
+                    required
+                  type="number"
+                  min=".01"
+                  step=".01"
+                  value={draft.amount}
+                  onChange={(e) => patch({ amount: e.target.value })}
+                />
+              </label>
+              <label>
+                Data do recebimento
+                <input
+                  required
+                  type="date"
+                  max={localDay('America/Cuiaba')}
+                  value={draft.date}
+                  onChange={(e) => patch({ date: e.target.value })}
+                />
+              </label>
+              <label>
+                Forma de pagamento
+                <select value={draft.method} onChange={(e) => patch({ method: e.target.value })}>
+                  {forms.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Parcela
+                <select value={draft.installment} onChange={(e) => patch({ installment: e.target.value })}>
+                  <option value="">
+                    {available.length > 1 ? 'Distribuir por vencimento' : 'Parcela disponível'}
+                  </option>
+                  {available.map((s) => (
+                    <option key={s.installment} value={s.installment}>
+                      {s.description} {s.number} · {money(s.remaining)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {!draft.installment && available.length > 1 && (
+              <label className="sh-check">
+                <input
+                  required
+                  type="checkbox"
+                  checked={draft.distribute}
+                  onChange={(e) => patch({ distribute: e.target.checked })}
+                />
+                Confirmo a distribuição por ordem de vencimento.
+              </label>
+            )}
+            {!h.tracked && (
+              <label className="sh-check">
+                <input
+                  type="checkbox"
+                  required
+                  checked={draft.reviewed}
+                  onChange={(e) => patch({ reviewed: e.target.checked })}
+                />
+                Conferi os registros anteriores e vou lançar os recebimentos conhecidos.
+              </label>
+            )}
+            <label>
+              Observação
+              <textarea
+                maxLength={2000}
+                value={draft.note}
+                onChange={(e) => patch({ note: e.target.value })}
+              />
+            </label>
+          </fieldset>
+          {allowed('attach') && (
+            <label>
+              Comprovante opcional
+              <input type="file" accept={fileTypes} onChange={(e) => pick(e.target.files[0])} />
+            </label>
+          )}
+          {stored && <p>Recebimento registrado. O comprovante pode ser anexado agora ou em Documentos.</p>}
+          <div className="sh-actions">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setOpen(false);
+                if (stored) refresh();
+              }}
+            >
+              Fechar
+            </button>
+            <button className="button_primary" disabled={busy}>
+              {stored ? 'Concluir anexo' : 'Confirmar recebimento'}
+            </button>
+          </div>
+        </form>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {!data.receipts.length && <p className="sh-empty">Nenhum recebimento registrado.</p>}
+      {data.receipts.map((r) => (
+        <div className="sh-record" key={r.id}>
+          <div className="sh-line">
+            <div>
+              <strong>
+                {money(r.amount)} · {r.method}
+              </strong>
+              <small>
+                {date(r.received_on)} · {r.actor} · {r.allocation}
+              </small>
+            </div>
+            {r.reversed_at ? (
+              <span>Estornado</span>
+            ) : (
+              allowed('reverse') && (
+                <button
+                  onClick={() => {
+                    correct(r.id);
+                    why('');
+                  }}
+                >
+                  Estornar
+                </button>
+              )
+            )}
+          </div>
+          {r.note && <p>{r.note}</p>}
+          {r.reversed_at && (
+            <small>
+              {date(r.reversed_at)} · {r.reversed_by} · {r.reason}
+            </small>
+          )}
+          {correction === r.id && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                run(async () => {
+                  await api.post(path + '/receipts/' + r.id + '/reverse', { reason });
+                  correct(null);
+                  refresh();
+                });
+              }}
+            >
+              <label>
+                Motivo do estorno
+                <input required maxLength={2000} value={reason} onChange={(e) => why(e.target.value)} />
+              </label>
+              <button type="button" onClick={() => correct(null)}>
+                Cancelar
+              </button>{' '}
+              <button disabled={busy}>Confirmar estorno</button>
+            </form>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+export function Documents({ path, h, data, refresh }) {
+  const [error, fail] = useState(''),
+    [busy, wait] = useState(false),
+    [financial, setFinancial] = useState(false);
+  async function act(fn) {
+    fail('');
+    wait(true);
+    try {
+      await fn();
+    } catch (e) {
+      fail(e.response?.data?.message || e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <>
+      {allowed('commercial.quotes.view') && allowed('finance') && (
+        <div className="sh-line">
+          <strong>Orçamento #{h.commercial_number}</strong>
+          <button
+            onClick={() =>
+              act(() =>
+                download(
+                  '/commercial/quotes/' + h.commercial_quote_id + '/pdf',
+                  'Orçamento ' + h.commercial_number + '.pdf',
+                ),
+              )
+            }
+          >
+            Baixar PDF
+          </button>
+        </div>
+      )}
+      {allowed('attach') && (
+        <form
+          className="sh-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const file = e.currentTarget.elements.file.files[0];
+            act(async () => {
+              await upload(path, file, financial);
+              refresh();
+            });
+          }}
+        >
+          <h3>Anexar documento</h3>
+          <label>
+            PDF, JPG ou PNG · Até 10 MB
+            <input required type="file" name="file" accept={fileTypes} />
+          </label>
+          {allowed('finance') && (
+            <label className="sh-check">
+              <input type="checkbox" checked={financial} onChange={(e) => setFinancial(e.target.checked)} />
+              Comprovante financeiro · acesso restrito
+            </label>
+          )}
+          <button disabled={busy}>Anexar arquivo</button>
+        </form>
+      )}
+      {data.map((d) => (
+        <div className="sh-line" key={d.id}>
+          <div>
+            <strong>{d.name}</strong>
+            <small>
+              {date(d.created_at)} · {d.financial ? 'Financeiro' : 'Documento da venda'}
+            </small>
+          </div>
+          <button
+            onClick={() =>
+              act(() => download(d.label ? '/labels/' + d.id + '/pdf' : path + '/documents/' + d.id, d.name))
+            }
+          >
+            Baixar
+          </button>
+        </div>
+      ))}
+      {!data.length && <p className="sh-empty">Nenhum anexo disponível para esta venda.</p>}
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
+export function History({ path, data, page, setPage, refresh }) {
+  const [body, set] = useState(''),
+    [error, fail] = useState(''),
+    [busy, wait] = useState(false);
+  return (
+    <>
+      {allowed('edit') && (
+        <form
+          className="sh-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            wait(true);
+            try {
+              await api.post(path + '/notes', { body });
+              set('');
+              setPage(1);
+              refresh();
+            } catch (x) {
+              fail(apiErrorMessage(x));
+            } finally {
+              wait(false);
+            }
+          }}
+        >
+          <label>
+            Observação interna
+            <textarea required maxLength={3000} value={body} onChange={(e) => set(e.target.value)} />
+          </label>
+          <button disabled={busy}>Adicionar observação</button>
+          {error && <p role="alert">{error}</p>}
+        </form>
+      )}
+      <ol className="sh-timeline">
+        {data.slice(0, 50).map((x, i) => (
+          <li key={i}>
+            <small>
+              {new Date(x.stamp).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' })} ·{' '}
+              {x.actor || 'Responsável não informado'}
+            </small>
+            <strong>{x.title}</strong>
+            {x.detail && <p>{x.detail}</p>}
+          </li>
+        ))}
+      </ol>
+      {(page > 1 || data.length > 50) && (
+        <footer>
+          <button disabled={page === 1} onClick={() => setPage(page - 1)}>
+            Anterior
+          </button>{' '}
+          <button disabled={data.length <= 50} onClick={() => setPage(page + 1)}>
+            Próxima
+          </button>
+        </footer>
+      )}
+    </>
+  );
+}

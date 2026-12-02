@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { NotificationsPage } from '../calendar/Notifications.jsx';
 const CalendarPage = lazy(() => import('../calendar/CalendarPage.jsx'));
 const PontoSettings = lazy(() => import('../tvPonto/Settings.jsx'));
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppLayout } from '../components/AppLayout/AppLayout.jsx';
 import { api, clearSession, getStoredToken, getStoredUser, onSessionCleared, setSession } from '../services/api.js';
 import { LoginPage } from '../pages/LoginPage/LoginPage.jsx';
@@ -49,13 +49,17 @@ import { SalesPage } from '../pages/CommercialSalesPage/SalesPage.jsx';
 import { SaleDetailPage } from '../pages/CommercialSalesPage/SaleDetailPage.jsx';
 import { canAccessPermission, getDefaultRoute } from '../utils/permissions.js';
 
+function SignInRedirect() {
+  const {pathname, search, hash} = useLocation();
+  return <Navigate to="/entrar" state={{returnTo: pathname + search + hash}} replace />;
+}
 function ProtectedRoute({ children }) {
-  return getStoredUser() ? children : <Navigate to="/entrar" replace />;
+  return getStoredUser() ? children : <SignInRedirect />;
 }
 
 function RoleRoute({ permission, children }) {
   const user = getStoredUser();
-  if (!user) return <Navigate to="/entrar" replace />;
+  if (!user) return <SignInRedirect />;
   if (canAccessPermission(user, permission)) return children;
   return <AccessDenied />;
 }

@@ -110,6 +110,15 @@ export function ShippingPage() {
     }
   }, [canViewReadyOrders, toast]);
 
+  useEffect(() => {
+    const sale = new URLSearchParams(window.location.search).get('venda');
+    if (!sale) return;
+    const controller = new AbortController();
+    api.get('/shipping/sale/' + encodeURIComponent(sale), {signal: controller.signal})
+      .then(({data}) => {if (!controller.signal.aborted) applyLookup(data)})
+      .catch(() => {if (!controller.signal.aborted) setMessage('Não foi possível consultar a expedição desta venda.')});
+    return () => controller.abort();
+  }, []);
   // Prevents duplicated processing when the same QR/code stays in front of the reader.
   function shouldIgnoreDuplicateCode(code) {
     const now = Date.now();
