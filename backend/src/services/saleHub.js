@@ -97,19 +97,19 @@ export async function salesList(q, user) {
   );
   const page = Number(q.page || 1);
   check(Number.isInteger(page) && page >= 1 && page <= 100000, 'Página inválida.');
-  const sums = ['count(*)::int count'];
+  const sums = ['count(*)::int count', "count(*) FILTER(WHERE status='confirmed')::int active_count"];
   if (can(user, 'finance'))
     sums.push(
-      'sum(total) total',
+      "sum(total) FILTER(WHERE status='confirmed') total",
       'sum(received) FILTER(WHERE tracked) received',
-      'sum(balance) FILTER(WHERE tracked) balance',
+      "sum(balance) FILTER(WHERE tracked AND status='confirmed') balance",
       'count(*) FILTER(WHERE NOT tracked)::int unknown',
     );
-  if (can(user, 'orders.view')) sums.push("count(*) FILTER(WHERE production='Em fabricação')::int making");
+  if (can(user, 'orders.view')) sums.push("count(*) FILTER(WHERE status='confirmed' AND production='Em fabricação')::int making");
   if (can(user, 'shipping.view'))
     sums.push(
-      "count(*) FILTER(WHERE shipping='Aguardando expedição')::int waiting",
-      'count(*) FILTER(WHERE ' + late + ')::int late',
+      "count(*) FILTER(WHERE status='confirmed' AND shipping='Aguardando expedição')::int waiting",
+      "count(*) FILTER(WHERE status='confirmed' AND " + late + ')::int late',
     );
   return (
     await query(
@@ -120,7 +120,7 @@ export async function salesList(q, user) {
 }
 export async function header(id, user) {
   check(uuid(id), 'Venda inválida.');
-  const row = (await query('SELECT ' + columns(user) + ' FROM sale_hub WHERE id=$1', [id])).rows[0];
+  const row = (await query('SELECT ' + columns(user) + ",(SELECT closed_snapshot->>'document' FROM commercial_sales WHERE id=h.id) archived_document, EXISTS(SELECT 1 FROM commercial_sales prior WHERE prior.commercial_quote_id=h.commercial_quote_id AND prior.status='reverted' AND prior.created_at<h.approved_at) revised FROM sale_hub h WHERE h.id=$1", [id])).rows[0];
   check(row, 'Venda não encontrada.', 404);
   return row;
 }
@@ -202,16 +202,17 @@ export async function receive(id, b, actor) {
     return { id: b.key };
   });
 }
-export async function reverse(id, key, reason, actor) {
+export async function reverse(id, key, reason, actor,type='other') {
   check(
     uuid(key) && typeof reason === 'string' && reason.trim() && reason.length <= 2000,
     'Informe o motivo do estorno.',
   );
+  check(['error','duplicate','amount','refund','other'].includes(type),'Tipo de estorno inválido.');
   return transaction(async (db) => {
     await db.query('SELECT id FROM commercial_sales WHERE id=$1 FOR UPDATE', [id]);
     const result = await db.query(
-      'UPDATE sale_receipts SET reversed_at=now(),reversed_by=$3,reason=$4 WHERE sale_id=$1 AND id=$2 AND reversed_at IS NULL RETURNING id',
-      [id, key, actor, reason.trim()],
+      'UPDATE sale_receipts SET reversed_at=now(),reversed_by=$3,reason=$4,reversal_type=$5 WHERE sale_id=$1 AND id=$2 AND reversed_at IS NULL RETURNING id',
+      [id, key, actor, reason.trim(),type],
     );
     check(result.rowCount, 'Recebimento indisponível ou já estornado.', 409);
     return result.rows[0];

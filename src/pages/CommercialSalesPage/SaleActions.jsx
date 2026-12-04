@@ -13,19 +13,20 @@ export async function download(url, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(href), 60000);
 }
-async function upload(path, file, financial, receipt) {
+export async function upload(path, file, financial, receipt, replace=false) {
   if (!file || file.size > 10 * 1024 * 1024) throw new Error('Escolha um PDF, JPG ou PNG de até 10 MB.');
   await api.post(path + '/documents', file, {
     headers: {
       'Content-Type': file.type,
       'x-name': encodeURIComponent(file.name),
+      'x-replace-proof':replace?'1':'0',
       'x-financial': financial ? '1' : '0',
       ...(receipt ? { 'x-receipt': receipt } : {}),
     },
   });
 }
 const fileTypes = '.pdf,.jpg,.jpeg,.png';
-export function Finance({ h, data, path, refresh, opened, setOpen }) {
+export function Finance({ h, data, path, refresh, opened, setOpen,start }) {
   const [draft, set] = useState(() => ({
       amount: '',
       date: localDay('America/Cuiaba'),
@@ -41,7 +42,7 @@ export function Finance({ h, data, path, refresh, opened, setOpen }) {
     [error, fail] = useState(''),
     [busy, wait] = useState(false),
     [correction, correct] = useState(null),
-    [reason, why] = useState('');
+    [reason, why] = useState(''),[reverseType,setReverseType]=useState('');
   const patch = (v) => set((d) => ({ ...d, ...v }));
   const available = data.schedule.filter((x) => Number(x.remaining) > 0);
   async function run(fn) {
@@ -77,7 +78,7 @@ export function Finance({ h, data, path, refresh, opened, setOpen }) {
           acompanhamento.
         </p>
       )}
-      <h3>Condições de pagamento</h3>
+      <div className="sh-bar"><h3>Condições de pagamento</h3>{allowed('terms')&&h.status==='confirmed'&&<button onClick={()=>start('terms')}>Editar condições de pagamento</button>}</div>
       {data.schedule.map((s) => (
         <div className="sh-line" key={s.installment}>
           <div>
@@ -234,14 +235,15 @@ export function Finance({ h, data, path, refresh, opened, setOpen }) {
                 {date(r.received_on)} · {r.actor} · {r.allocation}
               </small>
             </div>
+            {!r.reversed_at&&allowed('correct')&&h.status==='confirmed'&&<button onClick={()=>start('receipt',r.id)}>Editar recebimento</button>}
             {r.reversed_at ? (
-              <span>Estornado</span>
+              <span>{r.reversal_type==='refund'?'Devolução registrada':'Estornado'}</span>
             ) : (
               allowed('reverse') && (
                 <button
                   onClick={() => {
                     correct(r.id);
-                    why('');
+                    why('');setReverseType('');
                   }}
                 >
                   Estornar
@@ -260,7 +262,7 @@ export function Finance({ h, data, path, refresh, opened, setOpen }) {
               onSubmit={(e) => {
                 e.preventDefault();
                 run(async () => {
-                  await api.post(path + '/receipts/' + r.id + '/reverse', { reason });
+                  await api.post(path + '/receipts/' + r.id + '/reverse', { reason,type:reverseType });
                   correct(null);
                   refresh();
                 });
@@ -268,7 +270,7 @@ export function Finance({ h, data, path, refresh, opened, setOpen }) {
             >
               <label>
                 Motivo do estorno
-                <input required maxLength={2000} value={reason} onChange={(e) => why(e.target.value)} />
+                <select required value={reverseType} onChange={e=>{setReverseType(e.target.value);why(e.target.selectedOptions[0].text)}}><option value="">Selecione</option>{[['error','Erro de lançamento'],['duplicate','Recebimento duplicado'],['amount','Valor incorreto'],['refund','Devolução efetivamente realizada'],['other','Outro motivo']].map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label><label>Justificativa<input required maxLength={2000} value={reason} onChange={(e) => why(e.target.value)} />
               </label>
               <button type="button" onClick={() => correct(null)}>
                 Cancelar
@@ -298,14 +300,14 @@ export function Documents({ path, h, data, refresh }) {
   }
   return (
     <>
-      {allowed('commercial.quotes.view') && allowed('finance') && (
+      {allowed('commercial.quotes.view') && allowed('finance') && (h.status==='confirmed'||h.archived_document) && (
         <div className="sh-line">
           <strong>Orçamento #{h.commercial_number}</strong>
           <button
             onClick={() =>
               act(() =>
                 download(
-                  '/commercial/quotes/' + h.commercial_quote_id + '/pdf',
+                  h.status==='confirmed'?'/commercial/quotes/' + h.commercial_quote_id + '/pdf':path+'/archived-pdf',
                   'Orçamento ' + h.commercial_number + '.pdf',
                 ),
               )
@@ -346,7 +348,7 @@ export function Documents({ path, h, data, refresh }) {
           <div>
             <strong>{d.name}</strong>
             <small>
-              {date(d.created_at)} · {d.financial ? 'Financeiro' : 'Documento da venda'}
+              {date(d.created_at)} · {d.superseded_by?'Comprovante anterior':d.financial ? 'Financeiro' : 'Documento da venda'}
             </small>
           </div>
           <button
@@ -363,6 +365,7 @@ export function Documents({ path, h, data, refresh }) {
     </>
   );
 }
+function ChangeDetails({path}){const [data,set]=useState(null);return <details onToggle={async e=>{if(e.currentTarget.open&&!data)try{set((await api.get(path)).data)}catch{set({erro:'Não foi possível carregar a revisão.'})}}}><summary>Conferir alterações</summary>{data&&<div className="sh-change"><small>Antes</small><pre>{JSON.stringify(data.before_data,null,2)}</pre><small>Depois</small><pre>{JSON.stringify(data.after_data,null,2)}</pre>{data.erro}</div>}</details>}
 export function History({ path, data, page, setPage, refresh }) {
   const [body, set] = useState(''),
     [error, fail] = useState(''),
@@ -403,7 +406,7 @@ export function History({ path, data, page, setPage, refresh }) {
               {x.actor || 'Responsável não informado'}
             </small>
             <strong>{x.title}</strong>
-            {x.detail && <p>{x.detail}</p>}
+            {x.detail && <p>{x.detail}</p>}{x.change_id&&<ChangeDetails path={path+'/changes/'+x.change_id}/>}
           </li>
         ))}
       </ol>

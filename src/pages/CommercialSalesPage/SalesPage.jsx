@@ -77,7 +77,7 @@ export function SalesPage() {
     prod = allowed('orders.view'),
     ship = allowed('shipping.view');
   const metrics = [
-    ['Vendas no período', 'count', {}],
+    ['Vendas confirmadas', 'active_count', {status:'confirmed'}],
     ...(finance
       ? [
           ['Valor total vendido', 'total', {}],
@@ -233,7 +233,7 @@ export function SalesPage() {
                 {field('responsible', 'Responsável comercial', 'search')}
                 {options('status', 'Comercial', [
                   ['confirmed', 'Confirmada'],
-                  ['cancelled', 'Cancelada'],
+                  ['cancelled', 'Cancelada'],['reverted','Conversão revertida'],
                 ])}
                 {[
                   [
@@ -320,7 +320,7 @@ export function SalesPage() {
                     Venda #{row.sale_number} · {date(row.approved_at)}
                   </small>
                   <strong>{row.customer_name_snapshot}</strong>
-                  <small>Orçamento #{row.commercial_number}</small>
+                  <small>Orçamento #{row.commercial_number}{row.status==='confirmed'?'':row.status==='reverted'?' · Revertida':' · Cancelada'}</small>
                 </div>
                 <div>
                   <small>Previsão de entrega</small>

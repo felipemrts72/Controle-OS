@@ -1,3 +1,4 @@
+import {reviewContext,reviseSale} from '../services/saleRevisions.js';
 import express from 'express';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -9,7 +10,7 @@ const privateRoot = path.resolve(
 );
 const documentPath = (id) => path.join(privateRoot, id + '.bin');
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
-import { query } from '../database/pool.js';
+import { query,transaction } from '../database/pool.js';
 import { requirePermission } from '../middlewares/authMiddleware.js';
 import { verifyVacationFile } from '../services/vacationDocumentService.js';
 import { can, check, uuid, header, salesList, installments, receive, reverse } from '../services/saleHub.js';
@@ -25,6 +26,9 @@ export function mountHub(r) {
     '/hub',
     json((req) => salesList(req.query, req.user)),
   );
+  r.get('/:id/revision',json(req=>reviewContext(req.params.id,req.user)));
+  r.get('/:id/responsibles',salesPerm('edit'),json(async()=> (await query('SELECT id,name FROM users WHERE is_active ORDER BY name')).rows));
+  r.post('/:id/revision/:operation',json(req=>reviseSale(req.params.id,req.params.operation,req.body,req.user)));
   r.param('id', (req, res, next, id) => {
     try {
       check(uuid(id), 'Venda inválida.');
@@ -43,7 +47,7 @@ export function mountHub(r) {
       const id = req.params.id,
         money = can(req.user, 'finance');
       const [s] = await rows(
-        'SELECT customer_snapshot,notes' +
+        'SELECT customer_snapshot,notes,customer_reference,delivery_notes' +
           (money ? ',subtotal,discount_amount,freight_amount' : '') +
           ' FROM commercial_sales WHERE id=$1',
         id,
@@ -64,7 +68,7 @@ export function mountHub(r) {
     json(async (req) => ({
       schedule: await installments({ query }, req.params.id),
       receipts: await rows(
-        `SELECT r.id,r.amount,r.received_on::text,r.method,r.note,r.reason,r.created_at,r.reversed_at,u.name actor,v.name reversed_by, (SELECT string_agg(i.description||COALESCE(' · '||i.number,'' )||' ('||a.amount||')',', ') FROM sale_allocations a JOIN sale_installments i ON i.sale_id=r.sale_id AND i.installment=a.installment WHERE a.receipt_id=r.id) allocation FROM sale_receipts r LEFT JOIN users u ON u.id=r.actor LEFT JOIN users v ON v.id=r.reversed_by WHERE r.sale_id=$1 ORDER BY received_on DESC,r.created_at DESC`,
+        `SELECT r.id,r.amount,r.received_on::text,r.method,r.note,r.reason,r.reversal_type,r.created_at,r.reversed_at,u.name actor,v.name reversed_by, (SELECT string_agg(i.description||COALESCE(' · '||i.number,'' )||' ('||a.amount||')',', ') FROM sale_allocations a JOIN sale_installments i ON i.sale_id=r.sale_id AND i.installment=a.installment WHERE a.receipt_id=r.id) allocation FROM sale_receipts r LEFT JOIN users u ON u.id=r.actor LEFT JOIN users v ON v.id=r.reversed_by WHERE r.sale_id=$1 ORDER BY received_on DESC,r.created_at DESC`,
         req.params.id,
       ),
     })),
@@ -79,7 +83,7 @@ export function mountHub(r) {
     '/:id/receipts/:receipt/reverse',
     salesPerm('finance'),
     salesPerm('reverse'),
-    json((req) => reverse(req.params.id, req.params.receipt, req.body.reason, req.user.id)),
+    json((req) => reverse(req.params.id, req.params.receipt, req.body.reason, req.user.id,req.body.type)),
   );
   const tasks = (id, purchases) =>
     rows(
@@ -94,7 +98,7 @@ export function mountHub(r) {
     json(async (req) => ({
       tasks: await tasks(req.params.id, false),
       plans: await rows(
-        `SELECT i.id,i.product_name_snapshot name,q.manufacturing_plan plan FROM commercial_sale_items i JOIN commercial_quote_items q ON q.id=i.commercial_quote_item_id WHERE i.commercial_sale_id=$1 ORDER BY i.line_order`,
+        `SELECT i.id,i.product_name_snapshot name,COALESCE(a->'manufacturing_plan',q.manufacturing_plan) plan FROM commercial_sale_items i JOIN commercial_sales s ON s.id=i.commercial_sale_id LEFT JOIN LATERAL jsonb_array_elements(s.closed_snapshot->'items') a ON a->>'id'=i.id::text LEFT JOIN commercial_quote_items q ON q.id=i.commercial_quote_item_id WHERE i.commercial_sale_id=$1 ORDER BY i.line_order`,
         req.params.id,
       ),
       order: (
@@ -128,7 +132,7 @@ export function mountHub(r) {
     json(async (req) => {
       const files = (
         await query(
-          'SELECT id,name,mime,created_at,financial,receipt_id FROM sale_documents WHERE sale_id=$1 AND (NOT financial OR $2) ORDER BY created_at DESC',
+          'SELECT id,name,mime,created_at,financial,receipt_id,superseded_by FROM sale_documents WHERE sale_id=$1 AND (NOT financial OR $2) ORDER BY created_at DESC',
           [req.params.id, can(req.user, 'finance')],
         )
       ).rows;
@@ -166,8 +170,11 @@ export function mountHub(r) {
       await fs.mkdir(privateRoot, { recursive: true, mode: 0o700 });
       await fs.writeFile(documentPath(id), req.body, { flag: 'wx', mode: 0o600 });
       try {
-        return (
-          await query(
+        return await transaction(async db=>{
+          const lockedSale=(await db.query('SELECT status FROM commercial_sales WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];
+          if(receipt)check((await db.query('SELECT 1 FROM sale_receipts WHERE id=$1 AND sale_id=$2',[receipt,req.params.id])).rowCount,'O recebimento mudou de venda.',409);
+          const inserted=(
+          await db.query(
             'INSERT INTO sale_documents(id,sale_id,receipt_id,financial,name,mime,sha256,actor) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
             [
               id,
@@ -180,13 +187,14 @@ export function mountHub(r) {
               req.user.id,
             ],
           )
-        ).rows[0];
+        ).rows[0];if(req.header('x-replace-proof')==='1'){check(receipt&&can(req.user,'correct'),'Sem permissão para substituir o comprovante.',403);check(lockedSale?.status==='confirmed'&&(await db.query('SELECT id FROM sale_receipts WHERE id=$1 AND reversed_at IS NULL FOR UPDATE',[receipt])).rowCount,'Para substituir o comprovante, o recebimento e a venda devem estar ativos.',409);await db.query('UPDATE sale_documents SET superseded_by=$1 WHERE receipt_id=$2 AND id<>$1 AND superseded_by IS NULL',[id,receipt]);}return inserted;});
       } catch (e) {
-        if (e.code && /^23/.test(e.code)) await fs.unlink(documentPath(id));
+        await fs.unlink(documentPath(id)).catch(() => {});
         throw e;
       }
     }),
   );
+  r.get('/:id/archived-pdf',salesPerm('finance'),requirePermission('commercial.quotes.view'),async(req,res,next)=>{try{const [d]=await rows("SELECT d.pdf_data FROM commercial_sales s JOIN commercial_quote_documents d ON d.id=(s.closed_snapshot->>'document')::uuid AND d.commercial_quote_id=s.commercial_quote_id WHERE s.id=$1",req.params.id);check(d,'PDF arquivado indisponível.',404);res.type('application/pdf').send(d.pdf_data)}catch(e){next(e)}});
   r.get('/:id/documents/:doc', async (req, res, next) => {
     try {
       check(uuid(req.params.doc), 'Documento inválido.');
@@ -226,10 +234,11 @@ export function mountHub(r) {
       ).rows[0];
     }),
   );
+  r.get('/:id/changes/:change',json(async req=>{check(uuid(req.params.change),'Revisão inválida.');const {rows:[v]}=await query('SELECT before_data,after_data FROM sale_changes WHERE sale_id=$1 AND id=$2 AND (NOT financial OR $3)',[req.params.id,req.params.change,can(req.user,'finance')]);check(v,'Revisão indisponível.',404);return v}));
   r.get(
     '/:id/history',
     json(async (req) => {
-      const events = [
+      const events = ["SELECT created_at stamp,kind title,concat_ws(' · ',nullif(reason,''),CASE WHEN kind='Recebimento corrigido' THEN 'R$ '||(before_data->>'amount')||' → R$ '||(after_data->>'amount') WHEN kind='Previsão de entrega alterada' THEN COALESCE(before_data->>'date','Sem previsão')||' → '||COALESCE(after_data->>'date','Sem previsão') END) detail,actor FROM sale_changes WHERE sale_id=$1 AND (NOT financial OR $2)",
         "SELECT s.approved_at stamp,'Venda confirmada' title,NULL::text detail,s.approved_by actor FROM commercial_sales s WHERE s.id=$1",
         "SELECT q.created_at,'Orçamento criado',q.quote_number,q.created_by FROM commercial_quotes q JOIN commercial_sales s ON s.commercial_quote_id=q.id WHERE s.id=$1",
         "SELECT created_at,'Observação interna',body,actor FROM sale_notes WHERE sale_id=$1",
@@ -238,7 +247,7 @@ export function mountHub(r) {
       if (can(req.user, 'finance'))
         events.push(
           "SELECT created_at,'Recebimento registrado',method||' · R$ '||amount,actor FROM sale_receipts WHERE sale_id=$1",
-          "SELECT reversed_at,'Recebimento estornado',reason||' · R$ '||amount,reversed_by FROM sale_receipts WHERE sale_id=$1 AND reversed_at IS NOT NULL",
+          "SELECT reversed_at,CASE WHEN reversal_type='refund' THEN 'Devolução registrada' ELSE 'Recebimento estornado' END,reason||' · R$ '||amount,reversed_by FROM sale_receipts WHERE sale_id=$1 AND reversed_at IS NOT NULL",
         );
       if (can(req.user, 'orders.view'))
         events.push(
@@ -254,7 +263,7 @@ export function mountHub(r) {
       check(Number.isInteger(page) && page > 0 && page < 100000, 'Página inválida.');
       return (
         await query(
-          'SELECT e.stamp,e.title,e.detail,u.name actor FROM (' +
+          "SELECT e.stamp,e.title,e.detail,u.name actor,(SELECT id FROM sale_changes c WHERE c.sale_id=$1 AND c.created_at=e.stamp AND c.kind=e.title AND (NOT c.financial OR $2) ORDER BY id LIMIT 1) change_id FROM (" +
             events.join(' UNION ALL ') +
             ') e LEFT JOIN users u ON u.id=e.actor ORDER BY e.stamp DESC,e.title,e.detail LIMIT 51 OFFSET $3',
           [req.params.id, can(req.user, 'finance'), (page - 1) * 50],

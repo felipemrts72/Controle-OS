@@ -121,6 +121,7 @@ try {
       })
     ).sale;
   }
+  if(!(await db.query("SELECT to_regclass('sale_changes') v")).rows[0].v && (await db.query("SELECT to_regclass('sale_hub') v")).rows[0].v)await db.query(fs.readFileSync('database/migrations/20261204_sale_revisions.sql','utf8'));
   const old = await sell('Oficina Aurora QA', false, [
     { method_type: 'cash', calculation_type: 'percentage', percentage: '100', installment_count: 1 },
   ]);
@@ -128,6 +129,7 @@ try {
   if (!(await db.query("SELECT to_regclass('sale_hub') v")).rows[0].v)
     await db.query(fs.readFileSync('database/migrations/20261203_sale_management.sql', 'utf8'));
   else await db.query('INSERT INTO sale_ledger_start VALUES(true,now())');
+  if(!(await db.query("SELECT to_regclass('sale_changes') v")).rows[0].v)await db.query(fs.readFileSync('database/migrations/20261204_sale_revisions.sql','utf8'));
   const sale = await sell('Metalúrgica Horizonte QA', true, [
     {
       method_type: 'pix',
@@ -243,13 +245,14 @@ try {
   console.log(
     'PASS migração, vendas antigas, parcelas, filtros, recebimentos concorrentes, saldo, vencimentos, estorno, documentos, permissões, compras, produção e volumes.',
   );
+  await (await import('./check-sale-revisions.mjs')).checkRevisions({db,sell,req,actor,token,restricted,product,plan,activeId:id});
   if (process.env.PLAYWRIGHT_MODULE) {
     const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE);
     browser = process.env.SALES_WEBKIT ? await webkit.launch() : await chromium.launch({ channel: 'msedge' });
     const out = process.env.SALES_IMAGES;
     fs.mkdirSync(out, { recursive: true });
-    for (const width of [1440, 768, 390]) {
-      const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 960 } });
+    for (const width of [1440, 1024, 768, 390]) {
+      const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : width === 1024 ? 768 : 960 } });
       await page.addInitScript(
         ({ token, actor }) => {
           localStorage.setItem('token', token);
@@ -294,6 +297,16 @@ try {
         await page.getByRole('button', { name: 'Registrar recebimento', exact: true }).click();
         await page.getByLabel('Valor recebido (R$)').fill('50.00');
         await shot('formulario');
+        await page.getByRole('button',{name:'Editar condições de pagamento',exact:true}).click();
+        const dialog=page.getByRole('dialog');
+        await dialog.getByRole('button',{name:'Dividir saldo'}).click();
+        await shot('renegociacao');
+        await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();
+        await page.locator('.sh-action-menu summary').click();
+        await page.getByRole('button',{name:'Reverter para orçamento',exact:true}).click();
+        await dialog.getByLabel('Motivo',{exact:true}).selectOption('Alteração do pedido');
+        await shot('reversao');
+        await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();
       }
       await page.close();
     }

@@ -109,7 +109,7 @@ export async function manufacturingReview(client, quoteId, planned = false, pers
   const quote=(await client.query('SELECT id,status,updated_at,promised_date,manufacturing_enabled,manufacturing_choice,manufacturing_issued_at FROM commercial_quotes WHERE id=$1',[id(quoteId)])).rows[0];
   if(!quote) throw httpError(404,'Orçamento não encontrado.');
   quote.promised_date=productionDate(quote.promised_date);
-  const order=(await client.query('SELECT id,promised_date,updated_at FROM internal_orders WHERE commercial_quote_id=$1',[quoteId])).rows[0];
+  const order=(await client.query('SELECT id,promised_date,updated_at FROM internal_orders WHERE commercial_quote_id=$1 AND status<>\'deleted\'',[quoteId])).rows[0];
   if (order && !planned) {
     const snapshots=(await client.query(`SELECT it.manufacturing_snapshot,it.status,it.is_released,it.completed_quantity FROM internal_tasks it
       JOIN sold_items si ON si.id=it.sold_item_id WHERE si.internal_order_id=$1 AND it.manufacturing_snapshot IS NOT NULL
@@ -166,8 +166,9 @@ export async function saveApprovedQuotePlanning(quoteId, body, user) {
     if (!quote || quote.status!=='approved') {
       throw httpError(409,'Somente orçamentos aprovados podem ter sua revisão interna salva por esta ação.');
     }
+    if((await client.query("SELECT 1 FROM commercial_sales WHERE commercial_quote_id=$1 AND status='cancelled'",[quoteId])).rowCount)throw httpError(409,'A venda está cancelada.');
     if (!body.expected_updated_at || new Date(body.expected_updated_at).getTime()!==new Date(quote.updated_at).getTime()) throw httpError(409,'O orçamento foi atualizado. Reabra o planejamento antes de salvar.');
-    let order=(await client.query('SELECT * FROM internal_orders WHERE commercial_quote_id=$1',[quoteId])).rows[0];
+    let order=(await client.query('SELECT * FROM internal_orders WHERE commercial_quote_id=$1 AND status<>\'deleted\'',[quoteId])).rows[0];
     if(order) {
       // Task completion locks sold items before updating the order; use the same lock order.
       await client.query('SELECT id FROM sold_items WHERE internal_order_id=$1 ORDER BY id FOR UPDATE',[order.id]);

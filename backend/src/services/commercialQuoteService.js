@@ -1,3 +1,4 @@
+import {carryCredit} from './saleRevisions.js';
 import { recoverPlanningUnits } from './quoteManufacturingUnitService.js';
 import { productionDate } from '../utils/productionDate.js';
 import { prepareQuoteManufacturing, issueQuoteManufacturing } from './quoteManufacturingService.js';
@@ -636,7 +637,7 @@ export async function getCommercialQuote(id, database = pool) {
      FROM commercial_sales cs
      LEFT JOIN commercial_sale_items csi ON csi.commercial_sale_id=cs.id
      LEFT JOIN internal_orders io ON io.commercial_sale_id=cs.id
-     WHERE cs.commercial_quote_id=$1
+     WHERE cs.commercial_quote_id=$1 AND cs.status<>'reverted'
      GROUP BY cs.id,io.id`, [id],
   );
   const methodIds = paymentsResult.rows.map((row) => row.id);
@@ -701,6 +702,10 @@ export async function updateCommercialQuote(id, body, user) {
     await insertHistory(client, id, 'edited', user.id, current.status, current.status, {
       previous_total: current.total, new_total: result.rows[0].total, outside_sop_items: calculation.items.filter((item) => item.is_outside_sop).length,
     });
+    await client.query(`INSERT INTO sale_changes(sale_id,kind,reason,actor,before_data,after_data,financial)
+      SELECT id,'Orçamento revisado','Edição do orçamento original',$2,$3,$4,true FROM commercial_sales
+      WHERE commercial_quote_id=$1 AND status='reverted' ORDER BY created_at DESC LIMIT 1`,
+      [id,user.id,JSON.stringify({total:current.total}),JSON.stringify({total:result.rows[0].total,orcamento:id})]);
     await logAudit(client, {
       entityType: 'commercial_quote', entityId: id, action: 'edit',
       previousValue: { customer_id: current.customer_id, total: current.total, updated_at: current.updated_at },
@@ -720,9 +725,9 @@ export async function emitCommercialQuote(id, user) {
       throw httpError(409, 'Somente orçamentos abertos podem ser emitidos.', { code: 'QUOTE_NOT_EMITTABLE' });
     }
     const paymentTotal = (await client.query(
-      'SELECT COALESCE(SUM(amount), 0)::numeric AS total FROM commercial_quote_payment_methods WHERE commercial_quote_id = $1', [id],
-    )).rows[0].total;
-    if (decimalToUnits(paymentTotal, 2, 'payment_total') !== decimalToUnits(current.total, 2, 'total')) {
+      'SELECT count(*)::int n,COALESCE(SUM(amount), 0)::numeric AS total FROM commercial_quote_payment_methods WHERE commercial_quote_id = $1', [id],
+    )).rows[0];
+    if (paymentTotal.n && decimalToUnits(paymentTotal.total, 2, 'payment_total') !== decimalToUnits(current.total, 2, 'total')) {
       throw httpError(409, 'Defina condições de pagamento que fechem o total antes de emitir.', { code: 'QUOTE_PAYMENT_INCOMPLETE' });
     }
     if (current.status === 'draft') {
@@ -764,7 +769,7 @@ export async function changeCommercialQuoteStatus(id, newStatus, user, options =
     if (current.status === newStatus) {
       if (newStatus === 'approved') {
         await createSaleForApprovedQuote(client, current, user.id);
-        if (options.manufacture === true && !(await client.query('SELECT 1 FROM internal_orders WHERE commercial_quote_id=$1',[id])).rowCount) throw httpError(409,'Venda já confirmada sem produção. Utilize Gerar ordem de produção para recuperar o planejamento.');
+        if (options.manufacture === true && !(await client.query('SELECT 1 FROM internal_orders WHERE commercial_quote_id=$1 AND status<>\'deleted\'',[id])).rowCount) throw httpError(409,'Venda já confirmada sem produção. Utilize Gerar ordem de produção para recuperar o planejamento.');
       }
       return getCommercialQuote(id, client);
     }
@@ -773,9 +778,9 @@ export async function changeCommercialQuoteStatus(id, newStatus, user, options =
     }
     if (newStatus === 'sent' || newStatus === 'approved') {
       const paymentTotal = await client.query(
-        'SELECT COALESCE(SUM(amount), 0)::numeric AS total FROM commercial_quote_payment_methods WHERE commercial_quote_id = $1', [id],
+        'SELECT count(*)::int n,COALESCE(SUM(amount), 0)::numeric AS total FROM commercial_quote_payment_methods WHERE commercial_quote_id = $1', [id],
       );
-      if (decimalToUnits(paymentTotal.rows[0].total, 2, 'payment_total') !== decimalToUnits(current.total, 2, 'total')) {
+      if (paymentTotal.rows[0].n && decimalToUnits(paymentTotal.rows[0].total, 2, 'payment_total') !== decimalToUnits(current.total, 2, 'total')) {
         throw httpError(409, 'Defina condições de pagamento que fechem o total antes de enviar.', { code: 'QUOTE_PAYMENT_INCOMPLETE' });
       }
     }
@@ -796,6 +801,7 @@ export async function changeCommercialQuoteStatus(id, newStatus, user, options =
     if (newStatus === 'approved') {
       if(options.promised_date!==undefined) await client.query('UPDATE commercial_quotes SET promised_date=$1 WHERE id=$2',[productionDate(options.promised_date),id]);
       sale = await createSaleForApprovedQuote(client, updated.rows[0], user.id);
+      await carryCredit(client,sale,options,user);
       await issueQuoteManufacturing(id, options, user, client);
     }
     await insertHistory(client, id, action, user.id, current.status, newStatus, {

@@ -1,3 +1,4 @@
+import {SaleRevisionDialog,titles} from './SaleRevisionDialog.jsx';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, FileText, ClipboardList } from 'lucide-react';
@@ -86,7 +87,7 @@ function General({ h, data }) {
           ]}
         />
       )}
-      {data.notes && <p>{data.notes}</p>}
+      {data.customer_reference&&<p>Pedido do cliente · {data.customer_reference}</p>}{data.delivery_notes&&<p>Entrega · {data.delivery_notes}</p>}{data.notes && <p>{data.notes}</p>}
       {f && (
         <>
           <h3>Financeiro</h3>
@@ -255,6 +256,8 @@ export function SaleDetailPage() {
     part = useSaleData(path + '/' + tab + (tab === 'history' ? '?page=' + page : ''), v),
     h = header.data,
     data = part.data;
+  const [edit,setEdit]=useState(null),[notice,message]=useState('');
+  const start=(action,receipt)=>setEdit({action,receipt});
   const refresh = () => setV((n) => n + 1);
   function go(key) {
     setOpen(false);
@@ -274,9 +277,9 @@ export function SaleDetailPage() {
           <header className="sh-title">
             <div>
               <small>
-                Venda #{h.sale_number} · {h.status === 'confirmed' ? 'Confirmada' : 'Cancelada'}
+                Venda #{h.sale_number} · {h.status === 'confirmed' ? 'Confirmada' : h.status==='reverted'?'Conversão revertida':'Cancelada'}
               </small>
-              <h1>{h.customer_name_snapshot}</h1>
+              <h1>{h.customer_name_snapshot}</h1>{h.revised&&<small>Nova conversão de orçamento revisado</small>}
             </div>
             <div className="sh-actions">
               {allowed('commercial.quotes.view') && (
@@ -285,6 +288,9 @@ export function SaleDetailPage() {
                   Orçamento #{h.commercial_number}
                 </Link>
               )}
+              {h.status==='confirmed'&&<details className="sh-action-menu"><summary>Ações</summary><div>
+              {Object.entries({info:allowed('edit'),terms:allowed('terms')&&allowed('finance'),date:allowed('edit')&&(h.order_id?allowed('orders.edit'):allowed('commercial.quotes.edit')),revert:allowed('revert'),cancel:allowed('cancel')}).filter(([,ok])=>ok).map(([key])=><button key={key} className={['cancel','revert'].includes(key)?'sh-critical':''} onClick={e=>{e.currentTarget.closest('details').open=false;start(key)}}>{titles[key]}</button>)}
+              {allowed('commercial.quotes.view')&&allowed('commercial.quotes.edit')&&(!h.order_id||allowed('orders.edit'))&&<Link to={'/comercial/orcamentos/'+h.commercial_quote_id+'?planejamento=1'}>Revisar planejamento de fabricação</Link>}</div></details>}
               {h.order_id && (
                 <Link className="button" to={'/os/' + h.order_id}>
                   <ClipboardList size={16} />
@@ -323,17 +329,10 @@ export function SaleDetailPage() {
                   Registrar recebimento
                 </button>
               )}
-            {h.order_id && allowed('orders.edit') && (
-              <Link className="button" to={'/os/' + h.order_id + '/editar'}>
-                Editar previsão na ordem
-              </Link>
-            )}
-            {!h.order_id && allowed('commercial.quotes.edit') && allowed('commercial.quotes.view') && (
-              <Link className="button" to={'/comercial/orcamentos/' + h.commercial_quote_id}>
-                Revisar previsão no orçamento
-              </Link>
-            )}
+            {h.status==='reverted'&&allowed('commercial.quotes.edit')&&<Link className="button button_primary" to={'/comercial/orcamentos/'+h.commercial_quote_id+'/editar'}>Editar orçamento</Link>}
+            {notice&&<p role="status">{notice}</p>}
           </div>
+          {edit&&<SaleRevisionDialog {...{h,path,...edit}} close={()=>setEdit(null)} saved={a=>{setEdit(null);message(a==='revert'?'Orçamento revertido com sucesso.':a==='receipt'?'Recebimento atualizado com sucesso.':'Alteração registrada.');refresh()}}/>}
           <nav className="sh-tabs" aria-label="Seções da venda">
             {choices.map(([k, n]) => (
               <button key={k} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}>
@@ -352,7 +351,7 @@ export function SaleDetailPage() {
             ) : tab === 'overview' ? (
               <General h={h} data={data} />
             ) : tab === 'finance' ? (
-              <Finance {...{ h, data, path, refresh, opened, setOpen }} />
+              <Finance {...{ h, data, path, refresh, opened, setOpen,start }} />
             ) : tab === 'production' ? (
               <Production h={h} data={data} />
             ) : tab === 'purchases' ? (

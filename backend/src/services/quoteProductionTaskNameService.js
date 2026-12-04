@@ -19,7 +19,7 @@ export async function correctQuoteProductionNames(quoteId, body, user) {
     const quote=(await client.query('SELECT id,updated_at FROM commercial_quotes WHERE id=$1 FOR UPDATE',[quoteId])).rows[0];
     if(!quote) throw httpError(404,'Orçamento não encontrado.');
     if(!body.expected_updated_at || new Date(body.expected_updated_at).getTime()!==new Date(quote.updated_at).getTime()) throw httpError(409,'O orçamento foi atualizado. Reabra a conferência.');
-    let order=(await client.query('SELECT * FROM internal_orders WHERE commercial_quote_id=$1',[quoteId])).rows[0];
+    let order=(await client.query('SELECT * FROM internal_orders WHERE commercial_quote_id=$1 AND status<>\'deleted\'',[quoteId])).rows[0];
     if(!order || order.status==='deleted') throw httpError(409,'Nenhuma ordem ativa vinculada a este orçamento.');
     await client.query('SELECT id FROM sold_items WHERE internal_order_id=$1 ORDER BY id FOR UPDATE',[order.id]);
     order=(await client.query('SELECT * FROM internal_orders WHERE id=$1 FOR UPDATE',[order.id])).rows[0];

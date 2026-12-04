@@ -140,7 +140,7 @@ async function createProductionOrder(client, sale, quote, saleItems, products, u
 
 export async function createSaleForApprovedQuote(client, quote, userId) {
   const existing = (await client.query(
-    'SELECT * FROM commercial_sales WHERE commercial_quote_id=$1', [quote.id],
+    'SELECT * FROM commercial_sales WHERE commercial_quote_id=$1 AND status<>\'reverted\'', [quote.id],
   )).rows[0];
   if (existing) return existing;
 
@@ -153,13 +153,13 @@ export async function createSaleForApprovedQuote(client, quote, userId) {
       customer_snapshot,quote_date,valid_until,items_gross_total,items_discount_total,subtotal,
       discount_amount,freight_amount,total,payment_methods_snapshot,notes,internal_notes,approved_by
      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
-     ON CONFLICT (commercial_quote_id) DO NOTHING RETURNING *`,
+     ON CONFLICT (commercial_quote_id) WHERE status<>'reverted' DO NOTHING RETURNING *`,
     [quote.id, quote.commercial_number, quote.quote_number, quote.customer_id, quote.customer_name_snapshot,
       quote.customer_snapshot, quote.quote_date, quote.valid_until, quote.items_gross_total,
       quote.items_discount_total, quote.subtotal, quote.discount_amount, quote.freight_amount, quote.total,
       JSON.stringify(paymentSnapshot), quote.notes, quote.internal_notes, userId],
   )).rows[0];
-  if (!sale) return (await client.query('SELECT * FROM commercial_sales WHERE commercial_quote_id=$1', [quote.id])).rows[0];
+  if (!sale) return (await client.query('SELECT * FROM commercial_sales WHERE commercial_quote_id=$1 AND status<>\'reverted\'', [quote.id])).rows[0];
 
   const saleItems = [];
   for (let index = 0; index < quoteItems.length; index += 1) {
@@ -235,7 +235,7 @@ export async function getCommercialSale(id, database = { query }) {
 export async function getSaleByQuoteId(quoteId, database = { query }) {
   assertUuid(quoteId);
   const row = (await database.query(
-    'SELECT id FROM commercial_sales WHERE commercial_quote_id=$1', [quoteId],
+    'SELECT id FROM commercial_sales WHERE commercial_quote_id=$1 AND status<>\'reverted\'', [quoteId],
   )).rows[0];
   return row ? getCommercialSale(row.id, database) : null;
 }
