@@ -48,5 +48,15 @@ export async function checkFinance({db,actor,transaction,token,restricted,base})
   const xml=Buffer.from(`<nfeProc><NFe><infNFe Id="NFe${key}"><ide><mod>55</mod><nNF>1</nNF><serie>1</serie></ide><emit><CNPJ>12345678000195</CNPJ><xNome>Fornecedor QA</xNome></emit><dest><CNPJ>98765432000100</CNPJ></dest><total><ICMSTot><vNF>10.00</vNF></ICMSTot></total><det nItem="1"><prod><xProd>Insumo QA</xProd></prod></det><cobr><dup><nDup>001</nDup><dVenc>2031-01-12</dVenc><vDup>10.00</vDup></dup></cobr></infNFe></NFe><protNFe><infProt><chNFe>${key}</chNFe><cStat>100</cStat></infProt></protNFe></nfeProc>`);
   const parsed=parseInvoiceXml(xml,'98765432000100');assert.equal(parsed.installments[0].amount,'10.00');
   assert.throws(()=>parseInvoiceXml(xml,'11111111000111'),/destinatário/);
+  await db.query('INSERT INTO company_settings(singleton_key,cnpj) VALUES(true,$1) ON CONFLICT(singleton_key) DO UPDATE SET cnpj=EXCLUDED.cnpj',['98765432000100']);
+  const upload=async()=>{
+    const r=await fetch(base+'/api/finance/invoices/import',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/xml'},body:xml});
+    assert.equal(r.status,200,await r.clone().text());return r.json();
+  };
+  const imported=await upload();assert.equal(imported.duplicate,false);
+  assert.equal((await upload()).duplicate,true);
+  const review=await call('invoices/'+imported.id);assert.equal(review.document.items[0].product.xProd,'Insumo QA');
+  await call('invoices/'+imported.id+'/confirm','POST',{without_obligation:true,justification:'Nota fictícia de validação'},token,200);
+  assert.equal((await call('invoices/'+imported.id)).status,'without_obligation');
   console.log('PASS financeiro: pagamento parcial e integral, idempotência, saldo, vencimento, calendário e rejeição de XML inseguro.');
 }
