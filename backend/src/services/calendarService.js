@@ -1,3 +1,4 @@
+import {getUserPermissions} from './permissionService.js';
 import { httpError } from '../utils/httpError.js';
 import { holidaysForYear } from './holidayService.js';
 import {
@@ -246,7 +247,8 @@ export async function period(db, uid, from, to, id = null) {
     for (let year = +lo.slice(0, 4); year <= +hi.slice(0, 4); year++)
       for (const h of holidaysForYear(rules, year)) holidays.add(h.date);
   }
-  return series
+  const financeAllowed = !series.some(s=>s.payload.financePayableId) || (await getUserPermissions(uid)).includes('finance.view');
+  return series.filter(s=>!s.payload.financePayableId||financeAllowed)
     .flatMap((s) =>
       occurrences(
         s,
@@ -268,6 +270,7 @@ export async function currentOccurrence(db, uid, id, original) {
       )
     ).rows[0],
   );
+  if(series.payload.financePayableId)ensure((await getUserPermissions(uid)).includes('finance.view'),'Acesso financeiro não autorizado.');
   const exception = (
     await db.query(
       'SELECT payload,cancelled,completed_at FROM calendar_exceptions WHERE owner_id=$1 AND series_id=$2 AND original=$3',
@@ -323,6 +326,7 @@ async function protectCompleted(db, uid, oldId, newId, cutoff, series, replaceme
 }
 export async function change(db, uid, id, original, scope, action, b) {
   const { series, item } = await currentOccurrence(db, uid, id, original);
+  ensure(!series.payload.financePayableId,'Atualize ou quite esta obrigação em Financeiro → Contas a pagar.');
   ensure(['one', 'future', 'all'].includes(scope), 'Selecione o alcance da alteração.');
   if (action === 'edit' && !series.payload.rule && b.rule) scope = 'all';
   if (action === 'complete') scope = 'one';

@@ -98,6 +98,7 @@ export async function checkRevisions({ db, sell, req, actor, token, restricted, 
   assert.equal(Number(q.commercial_number), 400);
   assert.equal(q.promised_date, '2031-06-10');
   assert.equal(q.items[0].manufacturing_plan.nodes.length, plan.nodes.length);
+  const commercialProductId=(await db.query('SELECT id FROM commercial_products WHERE operational_product_id=$1 LIMIT 1',[product.product_id])).rows[0].id;
   const body = (value) => ({
     customer_id: q.customer_id,
     quote_date: '2026-12-01',
@@ -105,7 +106,7 @@ export async function checkRevisions({ db, sell, req, actor, token, restricted, 
     manufacturing_enabled: true,
     items: [
       {
-        product_id: product.product_id,
+        commercial_product_id: commercialProductId,
         quantity: '2',
         unit_price: value,
         manufacturing_plan: { ...plan, save_tree: false },

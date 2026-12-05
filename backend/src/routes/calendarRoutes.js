@@ -1,3 +1,4 @@
+import {hasPermission} from '../services/permissionService.js';
 import { Router } from 'express';
 import { authenticate } from '../middlewares/authMiddleware.js';
 import { transaction } from '../database/pool.js';
@@ -32,6 +33,7 @@ function route(method, path, fn) {
   calendarRoutes[method](path, (req, res, next) =>
     transaction(async (db) => {
       const uid = req.user.id;
+      await db.query("SELECT set_config('olimen.finance_access',$1,true)",[hasPermission(req.user,'finance.view')?'true':'false']);
       const prefs = await account(db, uid);
       if (method !== 'get' && !path.startsWith('/notifications'))
         await db.query('SELECT 1 FROM calendar_accounts WHERE owner_id=$1 FOR UPDATE', [uid]);
@@ -166,7 +168,7 @@ route('get', '/notifications', async (db, u, r, prefs) => {
   );
   const rows = (
     await db.query(
-      `SELECT n.*,n.original::text,c.name AS category_name,$6::text AS zone FROM calendar_notifications n LEFT JOIN calendar_categories c ON c.owner_id=n.owner_id AND c.id=nullif(n.snapshot->>'category','')::uuid WHERE n.owner_id=$1 AND n.archived=$2
+      `SELECT n.*,n.original::text,c.name AS category_name,$6::text AS zone FROM calendar_notifications n LEFT JOIN calendar_categories c ON c.owner_id=n.owner_id AND c.id=nullif(n.snapshot->>'category','')::uuid WHERE n.owner_id=$1 AND (NOT (n.snapshot ? 'financePayableId') OR current_setting('olimen.finance_access',true)='true') AND n.archived=$2
     AND ($3='Todas' OR $3='Arquivadas' OR (read_at IS NULL)=($3='Não lidas'))
     AND strpos(lower(snapshot->>'title'),lower($4))>0 ORDER BY scheduled DESC,n.id LIMIT 21 OFFSET $5`,
       [u, filter === 'Arquivadas', filter, search, +page * 20, prefs.zone],
@@ -177,7 +179,7 @@ route('get', '/notifications', async (db, u, r, prefs) => {
 route('post', '/notifications/pulse', async (db, u, r, p) => {
   const count = (
     await db.query(
-      'SELECT count(*)::int AS n FROM calendar_notifications WHERE owner_id=$1 AND NOT archived AND read_at IS NULL',
+      "SELECT count(*)::int AS n FROM calendar_notifications WHERE owner_id=$1 AND (NOT (snapshot ? 'financePayableId') OR current_setting('olimen.finance_access',true)='true') AND NOT archived AND read_at IS NULL",
       [u],
     )
   ).rows[0].n;
@@ -215,7 +217,7 @@ route('patch', '/notifications/:id', async (db, u, r) => {
   const { action, until } = r.body;
   const n = found(
     (
-      await db.query('SELECT *,original::text FROM calendar_notifications WHERE owner_id=$1 AND id=$2', [
+      await db.query("SELECT *,original::text FROM calendar_notifications WHERE owner_id=$1 AND id=$2 AND (NOT (snapshot ? 'financePayableId') OR current_setting('olimen.finance_access',true)='true')", [
         u,
         r.params.id,
       ])

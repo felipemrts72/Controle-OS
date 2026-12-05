@@ -1,6 +1,8 @@
+import {financePermissions} from '../../../shared/finance.js';
 import { query } from '../database/pool.js';
 
 const RAW_PERMISSIONS = [
+  ...Object.entries(financePermissions).map(([key,name])=>({code:'finance.'+key,name,group_name:'Financeiro'})),
   { code: 'dashboard.view', name: 'Ver dashboard', group_name: 'Dashboard' },
   { code: 'commercial.customers.view', name: 'Ver clientes do Comercial', group_name: 'Comercial' },
   { code: 'commercial.customers.create', name: 'Criar clientes do Comercial', group_name: 'Comercial' },

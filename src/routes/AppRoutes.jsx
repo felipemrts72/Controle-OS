@@ -1,3 +1,4 @@
+import {FinancePage} from '../pages/FinancePage.jsx';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { NotificationsPage } from '../calendar/Notifications.jsx';
 const CalendarPage = lazy(() => import('../calendar/CalendarPage.jsx'));
@@ -197,6 +198,7 @@ export function AppRoutes() {
         <Route path="/compras/recebimentos" element={<RoleRoute permission="purchases.receive"><PurchasesPage section="receipts" /></RoleRoute>} />
         <Route path="/compras/fornecedores" element={<RoleRoute permission="suppliers.view"><PurchasesPage section="suppliers" /></RoleRoute>} />
         <Route path="/compras/grupos" element={<RoleRoute permission="supplier_groups.manage"><PurchasesPage section="groups" /></RoleRoute>} />
+        <Route path="/financeiro/:section" element={<RoleRoute permission="finance.view"><FinancePage /></RoleRoute>} />
         <Route path="/acesso-negado" element={<AccessDenied />} />
       </Route>
     </Routes>

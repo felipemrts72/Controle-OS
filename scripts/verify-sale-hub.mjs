@@ -78,6 +78,7 @@ try {
     .rows[0].id;
   process.env.DATABASE_URL = testUrl.toString();
   process.env.JWT_SECRET = randomBytes(24).toString('hex');
+  if(!(await db.query("SELECT to_regclass('finance_payables') v")).rows[0].v)await db.query(fs.readFileSync('database/migrations/20261206_finance_v1.sql','utf8'));
   const { pool, transaction } = await import('../backend/src/database/pool.js');
   appPool = pool;
   const { buildAuthUser } = await import('../backend/src/services/permissionService.js');
@@ -98,6 +99,10 @@ try {
   await db.query('UPDATE products SET default_volume_quantity=2,default_total_weight_kg=10 WHERE id=$1', [
     product.product_id,
   ]);
+  const commercial=(await db.query('INSERT INTO commercial_products(name,commercial_code,operational_product_id) VALUES($1,$2,$3) RETURNING id',['Equipamento comercial QA','QA-001',product.product_id])).rows[0];
+  const catalog=(await db.query('INSERT INTO product_catalogs(commercial_product_id,reference_price) VALUES($1,50000) RETURNING id',[commercial.id])).rows[0];
+  const version=(await db.query("INSERT INTO product_catalog_versions(product_catalog_id,version_number,status,commercial_title,published_at) VALUES($1,1,'published','Equipamento comercial QA',now()) RETURNING id",[catalog.id])).rows[0];
+  await db.query('UPDATE product_catalogs SET active_version_id=$2 WHERE id=$1',[catalog.id,version.id]);
   const plan = await transaction((c) => manufacturingTemplate(c, { product_id: product.product_id }));
   async function sell(name, manufacture, payments = [], delivery={mode:"transportadora",city:"Teste",state:"MT",address:"Rua QA"},quantity="1") {
     const q = await createCommercialQuote(
@@ -107,7 +112,7 @@ try {
         manufacturing_enabled: manufacture,
         promised_date: manufacture ? '2031-05-12' : null,
         items: [
-          { product_id: product.product_id, quantity, unit_price: '50000', manufacturing_plan: plan },
+          { commercial_product_id: commercial.id, quantity, unit_price: '50000', manufacturing_plan: plan },
         ],
         payment_methods: payments,
       },
@@ -144,6 +149,8 @@ try {
   const { errorMiddleware } = await import('../backend/src/middlewares/errorMiddleware.js');
   const app = express();
   app.use(express.json());
+  app.use('/api/finance',(await import('../backend/src/routes/financeRoutes.js')).financeRoutes);
+  app.use('/api/finance-webhooks',(await import('../backend/src/routes/financeBankRoutes.js')).financeWebhookRoutes);
   app.use('/api/commercial/sales', commercialSaleRoutes);
   app.use('/api/shipping',(await import('../backend/src/routes/shippingRoutes.js')).shippingRoutes);
   app.use('/api/calendar', (await import('../backend/src/routes/calendarRoutes.js')).calendarRoutes);
@@ -249,6 +256,7 @@ try {
   );
   await (await import('./check-sale-revisions.mjs')).checkRevisions({db,sell,req,actor,token,restricted,product,plan,activeId:id});
   await (await import('./check-sale-delivery.mjs')).checkDelivery({db,sell,req,actor,token,restricted,base,transaction});
+  await (await import('./check-finance-v1.mjs')).checkFinance({db,actor,transaction,req,token,restricted,base});
   if (process.env.PLAYWRIGHT_MODULE) {
     const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE);
     browser = process.env.SALES_WEBKIT ? await webkit.launch() : await chromium.launch({ channel: 'msedge' });
@@ -281,6 +289,8 @@ try {
           await page.screenshot({ path: out + '/' + width + '-' + theme + '-' + label + '.png' });
         };
         await shot('central');
+        await page.goto(base+'/financeiro/pagar');await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);await page.getByRole('heading',{name:'Contas a pagar'}).waitFor();await shot('financeiro-pagar');await page.getByRole('button',{name:'Nova conta a pagar'}).click();await shot('financeiro-formulario');
+        await page.goto(base+'/financeiro/configuracoes');await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);await page.getByRole('heading',{name:'Preferências financeiras'}).waitFor();await shot('financeiro-configuracoes');
         await page.goto(base+'/expedicao');await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
         await page.getByRole('button',{name:'Aguardando retirada',exact:true}).click();await page.getByText('Nenhum produto nesta situação.').waitFor();await page.getByRole('button',{name:'Todas',exact:true}).click();await page.locator('.delivery-queue article').first().waitFor();await page.locator('.delivery-queue').scrollIntoViewIfNeeded();await shot('entregas');
         await page.goto(base+'/comercial/vendas');await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);

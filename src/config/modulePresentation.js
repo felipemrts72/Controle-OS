@@ -1,3 +1,4 @@
+import {financePermissions} from '../../shared/finance.js';
 import {
   Boxes,
   Briefcase,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 
 export const NAVIGATION_ENTRIES = [
+ {type:'module',id:'finance',label:'Financeiro',icon:HandCoins,items:[['resumo','Visão geral','view'],['pagar','Contas a pagar','view'],['receber','Contas a receber','receivables.view'],['notas','Notas fiscais importadas','xml.import'],['cobrancas','Cobranças emitidas','charges.issue'],['contas','Contas bancárias','accounts.manage']].map(([path,label,permission])=>({to:'/financeiro/'+path,label,icon:HandCoins,permission:'finance.'+permission}))},
   {
     type: 'link', id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard,
     to: '/dashboard', permission: 'dashboard.view',
@@ -118,6 +120,7 @@ export function getVisibleNavigation(user, canAccess) {
 const permission = (module, subdivision, name) => ({ module, subdivision, name });
 
 export const PERMISSION_PRESENTATION = {
+ ...Object.fromEntries(Object.entries(financePermissions).map(([key,name])=>['finance.'+key,{module:'Financeiro',subdivision:null,name}])),
   'dashboard.view': permission('Dashboard', null, 'Ver dashboard'),
   'commercial.customers.view': permission('Comercial', 'Clientes', 'Ver clientes'),
   'commercial.customers.create': permission('Comercial', 'Clientes', 'Criar clientes'),
@@ -261,7 +264,7 @@ export const PERMISSION_PRESENTATION = {
 };
 
 export const PERMISSION_MODULE_ORDER = [
-  'Dashboard', 'Produção', 'Estoque', 'Comercial', 'Compras', 'Expedição', 'Administrativo', 'Configurações',
+  'Dashboard', 'Produção', 'Estoque', 'Comercial', 'Financeiro', 'Compras', 'Expedição', 'Administrativo', 'Configurações',
 ];
 
 export function groupPermissionsForPresentation(permissions) {

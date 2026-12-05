@@ -171,6 +171,7 @@ async function context(db, id, lock = false) {
   );
   const shipped = volumes.filter((v) => v.shipped_at || v.label_status === 'shipped');
   const blockers = [];
+  if ((await row("SELECT 1 FROM finance_charges WHERE sale_id=$1 AND status NOT IN ('cancelled','received','confirmed') LIMIT 1")).length) blockers.push('Cancele as cobranças bancárias pendentes e aguarde a confirmação da instituição.');
   if((await row('SELECT 1 FROM sale_fulfillments f JOIN commercial_sale_items i ON i.id=f.item_id WHERE i.commercial_sale_id=$1 LIMIT 1')).length)blockers.push('Há preparações, retiradas ou envios registrados na expedição.');
   if (started.length)
     blockers.push(
@@ -317,8 +318,8 @@ export async function reviseSale(id, op, b, u) {
             ).rows[0];
             for (const [j, i] of entries.entries())
               await db.query(
-                'INSERT INTO commercial_quote_installments(payment_method_id,installment_number,amount,due_date) VALUES($1,$2,$3,$4)',
-                [method.id, j + 1, i.amount, i.due_date || null],
+                'INSERT INTO commercial_quote_installments(payment_method_id,installment_number,amount,due_date,bank_account_id,payment_type) VALUES($1,$2,$3,$4,$5,$6)',
+                [method.id, j + 1, i.amount, i.due_date || null,i.bank_account_id||null,i.payment_type||null],
               );
           }
         }
@@ -428,6 +429,7 @@ export async function reviseSale(id, op, b, u) {
         { date: b.date },
       );
     } else if (op === 'terms') {
+      check(!(await db.query("SELECT 1 FROM finance_charges WHERE sale_id=$1 AND status NOT IN ('cancelled') LIMIT 1",[id])).rowCount,'Confira os recebimentos e cancele as cobranças antes de renegociar.',409);
       permit(u, 'finance');
       check(Array.isArray(b.lines) && b.lines.length <= 120, 'Confira as parcelas.');
       const left = cents(s.total) - c.total,

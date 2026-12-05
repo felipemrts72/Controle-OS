@@ -134,7 +134,7 @@ export async function installments(db, id) {
 }
 export const methods = ['Pix', 'Transferência bancária', 'Dinheiro', 'Cartão', 'Boleto', 'Cheque', 'Outra'];
 const cents = (value) => Math.round(Number(value) * 100);
-export async function receive(id, b, actor) {
+export async function receive(id, b, actor, existingDb = null) {
   check(
     uuid(b.key) && /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/.test(String(b.amount)) && cents(b.amount) > 0,
     'Informe um valor positivo com até duas casas decimais.',
@@ -153,7 +153,7 @@ export async function receive(id, b, actor) {
     distribute: b.distribute === true,
     reviewed: b.reviewed === true,
   };
-  return transaction(async (db) => {
+  const execute = async (db) => {
     const s = (await db.query('SELECT id,status FROM commercial_sales WHERE id=$1 FOR UPDATE', [id])).rows[0];
     check(s, 'Venda não encontrada.', 404);
     const old = (
@@ -200,7 +200,8 @@ export async function receive(id, b, actor) {
       if (!left) break;
     }
     return { id: b.key };
-  });
+  };
+  return existingDb ? execute(existingDb) : transaction(execute);
 }
 export async function reverse(id, key, reason, actor,type='other') {
   check(

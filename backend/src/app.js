@@ -1,3 +1,5 @@
+import {financeWebhookRoutes} from './routes/financeBankRoutes.js';
+import {financeRoutes} from './routes/financeRoutes.js';
 import express from 'express';
 import {tvPontoRoutes} from './routes/tvPontoRoutes.js';
 import { calendarRoutes } from './routes/calendarRoutes.js';
@@ -37,6 +39,8 @@ app.use(express.json());
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.get('/api/ping', (_req, res) => res.json({ status: 'ok' }));
+app.use('/api/finance-webhooks',financeWebhookRoutes);
+app.use('/api/finance',financeRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/tv-ponto', tvPontoRoutes);
 app.use('/api/calendar', calendarRoutes);

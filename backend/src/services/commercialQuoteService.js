@@ -242,7 +242,7 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
     if (item.commercial_product_id) {
       const product = commercialProductMap.get(String(item.commercial_product_id));
       if (!product) throw httpError(400, 'Produto Comercial não encontrado.', { field: `items.${index}.commercial_product_id`, code: 'COMMERCIAL_PRODUCT_NOT_FOUND' });
-      if (product.is_active === false) throw httpError(400, 'O Produto Comercial selecionado está inativo.', { field: `items.${index}.commercial_product_id`, code: 'COMMERCIAL_PRODUCT_INACTIVE' });
+      if (product.is_active === false && (!existingQuoteId || !item.id)) throw httpError(400, 'O Produto Comercial selecionado está inativo.', { field: `items.${index}.commercial_product_id`, code: 'COMMERCIAL_PRODUCT_INACTIVE' });
       const sop = calculateSop(product.reference_price, product.sop_discount_type, product.sop_discount_value);
       resultItems.push({
         ...item,
@@ -267,6 +267,7 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
       continue;
     }
     if (item.product_id) {
+      if(!existingQuoteId || !item.id || !(await client.query('SELECT 1 FROM commercial_quote_items WHERE id=$1 AND commercial_quote_id=$2 AND product_id=$3',[item.id,existingQuoteId,item.product_id])).rowCount)throw httpError(400,'Inclua novos produtos somente pelo Catálogo Comercial.',{field:`items.${index}.product_id`});
       const product = productMap.get(String(item.product_id));
       if (!product) throw httpError(400, 'Produto não encontrado.', { field: `items.${index}.product_id`, code: 'PRODUCT_NOT_FOUND' });
       if (product.is_active === false) throw httpError(400, 'O Produto selecionado está inativo.', { field: `items.${index}.product_id`, code: 'PRODUCT_INACTIVE' });
@@ -392,6 +393,8 @@ function buildPaymentMethods(methods, totalValue) {
       installment_number: installmentIndex + 1,
       due_date: addMonths(firstDueDate, installmentIndex),
       amount: unitsToDecimal(amount, 2),
+      bank_account_id: method.installments?.[installmentIndex]?.bank_account_id || null,
+      payment_type: method.installments?.[installmentIndex]?.payment_type || methodType,
     }));
     return {
       method_type: methodType,
@@ -482,10 +485,12 @@ async function insertPaymentMethods(client, quoteId, methods) {
         method.percentage, method.amount, method.installment_count, method.first_due_date, method.notes],
     );
     for (const installment of method.installments) {
+      if(!PAYMENT_TYPES.has(installment.payment_type))throw httpError(400,'Forma de pagamento da parcela inválida.');
+      if(installment.bank_account_id && !(await client.query('SELECT 1 FROM finance_accounts WHERE id=$1 AND active',[installment.bank_account_id])).rowCount)throw httpError(400,'Conta bancária da parcela indisponível.');
       await client.query(
-        `INSERT INTO commercial_quote_installments (payment_method_id, installment_number, due_date, amount)
-         VALUES ($1,$2,$3,$4)`,
-        [result.rows[0].id, installment.installment_number, installment.due_date, installment.amount],
+        `INSERT INTO commercial_quote_installments (payment_method_id, installment_number, due_date, amount,bank_account_id,payment_type)
+         VALUES ($1,$2,$3,$4,$5,$6)`,
+        [result.rows[0].id, installment.installment_number, installment.due_date, installment.amount,installment.bank_account_id,installment.payment_type],
       );
     }
   }
@@ -891,9 +896,9 @@ export async function duplicateCommercialQuote(id, user) {
       );
       for (const installment of method.installments) {
         await client.query(
-          `INSERT INTO commercial_quote_installments (payment_method_id, installment_number, due_date, amount)
-           VALUES ($1,$2,$3,$4)`,
-          [paymentResult.rows[0].id, installment.installment_number, installment.due_date, installment.amount],
+          `INSERT INTO commercial_quote_installments (payment_method_id, installment_number, due_date, amount,bank_account_id,payment_type)
+           VALUES ($1,$2,$3,$4,$5,$6)`,
+          [paymentResult.rows[0].id, installment.installment_number, installment.due_date, installment.amount,installment.bank_account_id,installment.payment_type],
         );
       }
     }
