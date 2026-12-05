@@ -85,7 +85,7 @@ try {
   const actor = await buildAuthUser(user);
   const { saveProductTree } = await import('../backend/src/services/productTreeService.js');
   const { manufacturingTemplate } = await import('../backend/src/services/quoteManufacturingService.js');
-  const { createCommercialQuote, changeCommercialQuoteStatus } = await import(
+  const { createCommercialQuote, changeCommercialQuoteStatus, searchCommercialQuoteProducts } = await import(
     '../backend/src/services/commercialQuoteService.js'
   );
 
@@ -103,6 +103,9 @@ try {
   const catalog=(await db.query('INSERT INTO product_catalogs(commercial_product_id,reference_price) VALUES($1,50000) RETURNING id',[commercial.id])).rows[0];
   const version=(await db.query("INSERT INTO product_catalog_versions(product_catalog_id,version_number,status,commercial_title,published_at) VALUES($1,1,'published','Equipamento comercial QA',now()) RETURNING id",[catalog.id])).rows[0];
   await db.query('UPDATE product_catalogs SET active_version_id=$2 WHERE id=$1',[catalog.id,version.id]);
+  const commercialResults=await searchCommercialQuoteProducts('Equipamento',actor);
+  assert.ok(commercialResults.length>0&&commercialResults.every(x=>x.origin_type==='commercial'&&x.commercial_product_id));
+  assert.ok(!commercialResults.some(x=>x.product_id));
   const plan = await transaction((c) => manufacturingTemplate(c, { product_id: product.product_id }));
   async function sell(name, manufacture, payments = [], delivery={mode:"transportadora",city:"Teste",state:"MT",address:"Rua QA"},quantity="1") {
     const q = await createCommercialQuote(
