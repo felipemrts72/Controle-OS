@@ -223,3 +223,11 @@ test('prévia carrega assinatura atual e preserva logo e paginação', async () 
   for (const pdf of [signed, unsigned]) assert.match(pdf, /\/Width 52\s+\/Height 23/);
   assert.equal(signed.match(/\/Type \/Page\b/g).length, unsigned.match(/\/Type \/Page\b/g).length);
 });
+
+test('condição de entrega do PDF usa somente a modalidade definida', () => {
+  for(const [mode,label] of Object.entries({retirada:'Retirada pelo cliente',transportadora:'Envio por transportadora',frota_propria:'Entrega própria',a_definir:undefined})){
+    const data=buildQuoteDocumentData(quoteFixture({delivery:{mode,notes:'NOTA LOGÍSTICA INTERNA'}}));
+    assert.equal(data.delivery_label,label);
+    assert.ok(!JSON.stringify(data).includes('NOTA LOGÍSTICA INTERNA'));
+  }
+});

@@ -1,3 +1,4 @@
+import {saleDelivery,updateDelivery} from '../services/saleDelivery.js';
 import {reviewContext,reviseSale} from '../services/saleRevisions.js';
 import express from 'express';
 import { createHash, randomUUID } from 'node:crypto';
@@ -22,6 +23,8 @@ const json = (fn) => (req, res, next) =>
     .catch(next);
 const salesPerm = (key) => requirePermission('commercial.sales.' + key);
 export function mountHub(r) {
+  r.get('/:id/delivery',json(req=>saleDelivery(req.params.id)));
+  r.put('/:id/delivery',salesPerm('edit'),json(req=>updateDelivery(req.params.id,req.body,req.user)));
   r.get(
     '/hub',
     json((req) => salesList(req.query, req.user)),
@@ -117,7 +120,7 @@ export function mountHub(r) {
     json(async (req) => ({
       order: (
         await rows(
-          'SELECT id,sale_number,carrier_name,delivery_type,destination_city,destination_uf,invoice_number FROM internal_orders WHERE commercial_sale_id=$1',
+          "SELECT id,sale_number,carrier_name,coalesce((SELECT delivery->>'mode' FROM commercial_sales WHERE id=$1),'a_definir') delivery_type,destination_city,destination_uf,invoice_number FROM internal_orders WHERE commercial_sale_id=$1",
           req.params.id,
         )
       )[0],

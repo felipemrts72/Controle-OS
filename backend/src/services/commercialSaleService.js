@@ -88,10 +88,10 @@ async function createProductionOrder(client, sale, quote, saleItems, products, u
     `INSERT INTO internal_orders (
       sale_number,customer_id,customer_name,customer_phone,promised_date,delivery_type,
       destination_city,destination_uf,created_by,commercial_sale_id,commercial_quote_id
-     ) VALUES ($1,$2,$3,$4,NULL,'transportadora',$5,$6,$7,$8,$9) RETURNING *`,
+     ) VALUES ($1,$2,$3,$4,NULL,$10,$5,$6,$7,$8,$9) RETURNING *`,
     [`CV-${String(sale.sale_number).padStart(6, '0')}`, quote.customer_id,
       quote.customer_name_snapshot, customer.phone || customer.whatsapp || null,
-      address.city || null, address.state || null, userId, sale.id, quote.id],
+      sale.delivery?.city || null, sale.delivery?.state || null, userId, sale.id, quote.id,sale.delivery?.mode||"a_definir"],
   )).rows[0];
 
   for (const saleItem of eligible) {
@@ -151,13 +151,13 @@ export async function createSaleForApprovedQuote(client, quote, userId) {
     `INSERT INTO commercial_sales (
       commercial_quote_id,commercial_number,quote_number,customer_id,customer_name_snapshot,
       customer_snapshot,quote_date,valid_until,items_gross_total,items_discount_total,subtotal,
-      discount_amount,freight_amount,total,payment_methods_snapshot,notes,internal_notes,approved_by
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+      discount_amount,freight_amount,total,payment_methods_snapshot,notes,internal_notes,approved_by,delivery
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
      ON CONFLICT (commercial_quote_id) WHERE status<>'reverted' DO NOTHING RETURNING *`,
     [quote.id, quote.commercial_number, quote.quote_number, quote.customer_id, quote.customer_name_snapshot,
       quote.customer_snapshot, quote.quote_date, quote.valid_until, quote.items_gross_total,
       quote.items_discount_total, quote.subtotal, quote.discount_amount, quote.freight_amount, quote.total,
-      JSON.stringify(paymentSnapshot), quote.notes, quote.internal_notes, userId],
+      JSON.stringify(paymentSnapshot), quote.notes, quote.internal_notes, userId,quote.delivery||{mode:"a_definir"}],
   )).rows[0];
   if (!sale) return (await client.query('SELECT * FROM commercial_sales WHERE commercial_quote_id=$1 AND status<>\'reverted\'', [quote.id])).rows[0];
 

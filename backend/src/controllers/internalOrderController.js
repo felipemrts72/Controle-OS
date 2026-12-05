@@ -128,6 +128,7 @@ export async function getInternalOrder(req, res, next) {
   try {
     const order = await query(
       `SELECT io.*,
+        CASE WHEN io.commercial_sale_id IS NULL THEN io.delivery_type ELSE coalesce((SELECT delivery->>'mode' FROM commercial_sales WHERE id=io.commercial_sale_id),'a_definir') END AS effective_delivery_type,
         created_user.name AS created_by_name,
         deleted_user.name AS deleted_by_name
        FROM internal_orders io
@@ -197,7 +198,7 @@ export async function getInternalOrder(req, res, next) {
 export async function updateInternalOrder(req, res, next) {
   try {
     const result = await transaction(async (client) => {
-      const current = await client.query('SELECT * FROM internal_orders WHERE id = $1', [req.params.id]);
+      const current = await client.query('SELECT * FROM internal_orders WHERE id = $1 FOR UPDATE', [req.params.id]);
       if (!current.rows[0]) throw httpError(404, 'Ordem de produção não encontrada.');
       const duplicate = await client.query('SELECT id FROM internal_orders WHERE sale_number = $1 AND id <> $2', [req.body.sale_number, req.params.id]);
       if (duplicate.rows[0]) {
@@ -206,7 +207,9 @@ export async function updateInternalOrder(req, res, next) {
           field: 'sale_number',
         });
       }
-      const delivery = normalizeDeliveryPayload(req.body);
+      const existing=current.rows[0];
+      if(existing.commercial_sale_id && ['delivery_type','carrier_name','destination_city','destination_uf'].some(k=>req.body[k]!==undefined && (req.body[k]||'')!==(existing[k]||'')))throw httpError(409,'Altere os dados de entrega pela Central de Vendas.');
+      const delivery = existing.commercial_sale_id ? existing : normalizeDeliveryPayload(req.body);
       const customer = await upsertCustomerForOrder(client, { ...req.body, ...delivery });
       const order = await client.query(
         `UPDATE internal_orders

@@ -106,7 +106,7 @@ export async function prepareQuoteManufacturing(client, items, user) {
 }
 
 export async function manufacturingReview(client, quoteId, planned = false, persistUnits = false) {
-  const quote=(await client.query('SELECT id,status,updated_at,promised_date,manufacturing_enabled,manufacturing_choice,manufacturing_issued_at FROM commercial_quotes WHERE id=$1',[id(quoteId)])).rows[0];
+  const quote=(await client.query('SELECT id,status,delivery,customer_snapshot,updated_at,promised_date,manufacturing_enabled,manufacturing_choice,manufacturing_issued_at FROM commercial_quotes WHERE id=$1',[id(quoteId)])).rows[0];
   if(!quote) throw httpError(404,'Orçamento não encontrado.');
   quote.promised_date=productionDate(quote.promised_date);
   const order=(await client.query('SELECT id,promised_date,updated_at FROM internal_orders WHERE commercial_quote_id=$1 AND status<>\'deleted\'',[quoteId])).rows[0];
@@ -227,11 +227,12 @@ export async function issueQuoteManufacturing(quoteId, body, user, existingClien
     const sale=await createSaleForApprovedQuote(client,quote,user.id);
     if(sale.status!=='confirmed') throw httpError(409,'Somente vendas confirmadas podem gerar produção.');
     if(body.manufacture) {
+      if((await client.query('SELECT 1 FROM sale_fulfillments f JOIN commercial_sale_items i ON i.id=f.item_id WHERE i.commercial_sale_id=$1 LIMIT 1',[sale.id])).rowCount)throw httpError(409,'Há preparação ou movimentação registrada nesta venda.');
       const order=(await client.query(`INSERT INTO internal_orders(sale_number,customer_id,customer_name,customer_phone,promised_date,
-        delivery_type,destination_city,destination_uf,created_by,commercial_sale_id,commercial_quote_id)
-        VALUES($1,$2,$3,$4,$10,'transportadora',$5,$6,$7,$8,$9) RETURNING id`,
+        delivery_type,destination_city,destination_uf,created_by,commercial_sale_id,commercial_quote_id,carrier_name)
+        VALUES($1,$2,$3,$4,$10,$11,$5,$6,$7,$8,$9,$12) RETURNING id`,
       [`CV-${String(sale.sale_number).padStart(6,'0')}`,quote.customer_id,quote.customer_name_snapshot,quote.customer_snapshot?.phone || quote.customer_snapshot?.whatsapp || null,
-        quote.customer_snapshot?.address?.city || null,quote.customer_snapshot?.address?.state || null,user.id,sale.id,quote.id,quote.promised_date])).rows[0];
+        sale.delivery?.city || null,sale.delivery?.state || null,user.id,sale.id,quote.id,quote.promised_date,sale.delivery?.mode||"a_definir",sale.delivery?.carrier||null])).rows[0];
       const saleItems=(await client.query('SELECT * FROM commercial_sale_items WHERE commercial_sale_id=$1 ORDER BY line_order',[sale.id])).rows;
       for(const item of saleItems) {
         const demands=review.demands.filter(d=>d.item_id===item.commercial_quote_item_id); if(!demands.length) continue;

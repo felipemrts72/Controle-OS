@@ -5,7 +5,7 @@ import { httpError } from '../utils/httpError.js';
 
 const activeOrderFilter = "COALESCE(io.status, '') <> 'deleted'";
 
-const volumeSelect = `SELECT sv.*, si.product_name_snapshot AS product_name, si.internal_order_id, io.sale_number, io.customer_name, io.customer_phone, io.promised_date, io.status AS order_status
+const volumeSelect = `SELECT sv.*, si.product_name_snapshot AS product_name, si.internal_order_id, io.sale_number, shipping_customer_name(io.commercial_sale_id,io.customer_name) AS customer_name, io.customer_phone, io.promised_date, io.status AS order_status, (SELECT coalesce(s.delivery->>'mode','a_definir') FROM commercial_sales s WHERE s.id=io.commercial_sale_id) sale_mode
   FROM shipment_volumes sv
   JOIN sold_items si ON si.id = sv.sold_item_id
   JOIN internal_orders io ON io.id = si.internal_order_id`;
@@ -36,7 +36,7 @@ export async function listReadyForShipping(_req, res, next) {
        )
        SELECT io.id AS internal_order_id,
          io.sale_number,
-         io.customer_name,
+         shipping_customer_name(io.commercial_sale_id,io.customer_name) AS customer_name,
          io.promised_date,
          io.status AS order_status,
          COALESCE(tc.total_tasks, 0)::int AS total_tasks,
@@ -53,6 +53,7 @@ export async function listReadyForShipping(_req, res, next) {
        LEFT JOIN task_counts tc ON tc.internal_order_id = io.id
        WHERE io.deleted_at IS NULL
          AND COALESCE(io.status, '') NOT IN ('deleted', 'shipped')
+         AND (io.commercial_sale_id IS NULL OR EXISTS(SELECT 1 FROM commercial_sales cs WHERE cs.id=io.commercial_sale_id AND cs.delivery->>'mode' IN ('transportadora','frota_propria')))
          AND vc.total_volumes > 0
          AND vc.pending_volumes > 0
          AND COALESCE(tc.total_tasks, 0) = COALESCE(tc.ready_tasks, 0)
@@ -67,7 +68,7 @@ export async function listReadyForShipping(_req, res, next) {
 async function getSaleSummary(client, saleNumber) {
   const result = await client.query(
     `SELECT io.sale_number,
-      io.customer_name,
+      shipping_customer_name(io.commercial_sale_id,io.customer_name) AS customer_name,
       io.promised_date,
       COUNT(sv.id)::int AS total_volumes,
       COUNT(*) FILTER (WHERE sv.label_status = 'shipped')::int AS shipped_volumes,
@@ -77,7 +78,7 @@ async function getSaleSummary(client, saleNumber) {
      JOIN shipment_volumes sv ON sv.sold_item_id = si.id
      WHERE io.sale_number = $1
        AND ${activeOrderFilter}
-     GROUP BY io.sale_number, io.customer_name, io.promised_date`,
+     GROUP BY io.id, io.sale_number, io.customer_name, io.promised_date`,
     [saleNumber],
   );
   return result.rows[0] || null;
@@ -139,6 +140,7 @@ export async function confirmByCode(req, res, next) {
           data: await getVolumeWithSummary(client, volume),
         };
       }
+      if(['retirada','a_definir'].includes(volume.sale_mode))throw httpError(409,'Confira a modalidade de entrega na venda.');
       const forced = !['label_generated', 'ready_without_label'].includes(volume.label_status);
       const updated = await client.query(
         `UPDATE shipment_volumes SET label_status = 'shipped', shipped_by = $1, shipped_at = NOW(), forced_shipping = $2, updated_at = NOW()
@@ -181,6 +183,7 @@ export async function confirmSale(req, res, next) {
     const result = await transaction(async (client) => {
       const found = await client.query(`${volumeSelect} WHERE io.sale_number = $1 AND ${activeOrderFilter}`, [req.params.saleNumber]);
       if (!found.rows.length) throw httpError(404, 'Venda não encontrada.');
+      if(found.rows.some(v=>v.label_status!=='shipped'&&['retirada','a_definir'].includes(v.sale_mode)))throw httpError(409,'Confira a modalidade de entrega na venda.');
       const forced = found.rows.some((volume) => !['label_generated', 'ready_without_label', 'shipped'].includes(volume.label_status));
       const ids = found.rows.map((volume) => volume.id);
       const updated = await client.query(

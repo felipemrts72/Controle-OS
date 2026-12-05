@@ -1,3 +1,4 @@
+import {deliveryModes} from '../../../shared/saleDelivery.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -29,6 +30,7 @@ export function buildQuoteDocumentData(quote, { catalogs = [] } = {}) {
 
   return {
     schema_version: 1,
+    ...(quote.delivery?.mode && quote.delivery.mode!=='a_definir'?{delivery_label:deliveryModes[quote.delivery.mode]}:{}),
     quote: {
       id: quote.id,
       commercial_number: quote.commercial_number == null ? null : Number(quote.commercial_number),

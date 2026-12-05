@@ -1,3 +1,4 @@
+import {deliveryData} from './saleDelivery.js';
 import {carryCredit} from './saleRevisions.js';
 import { recoverPlanningUnits } from './quoteManufacturingUnitService.js';
 import { productionDate } from '../utils/productionDate.js';
@@ -538,6 +539,7 @@ export async function createCommercialQuote(body, user) {
         calculation.totals.freight_amount, calculation.totals.total],
     );
     const quote = result.rows[0];
+    await client.query('UPDATE commercial_quotes SET delivery=$2 WHERE id=$1',[quote.id,deliveryData(body.delivery)]);
     await client.query('UPDATE commercial_quotes SET manufacturing_enabled=$1,promised_date=$3 WHERE id=$2', [body.manufacturing_enabled === true, quote.id,productionDate(body.promised_date)]);
     await insertItems(client, quote.id, calculation.items);
     await insertPaymentMethods(client, quote.id, paymentMethods);
@@ -694,6 +696,7 @@ export async function updateCommercialQuote(id, body, user) {
         calculation.totals.discount_amount, calculation.totals.freight_amount,
         calculation.totals.total, user.id, id],
     );
+    if(body.delivery!==undefined)await client.query('UPDATE commercial_quotes SET delivery=$2 WHERE id=$1',[id,deliveryData(body.delivery)]);
     await client.query('UPDATE commercial_quotes SET manufacturing_enabled=$1,promised_date=$3 WHERE id=$2', [body.manufacturing_enabled === undefined ? current.manufacturing_enabled : body.manufacturing_enabled === true, id,productionDate(body.promised_date===undefined?current.promised_date:body.promised_date)]);
     await client.query('DELETE FROM commercial_quote_items WHERE commercial_quote_id = $1', [id]);
     await client.query('DELETE FROM commercial_quote_payment_methods WHERE commercial_quote_id = $1', [id]);
@@ -799,6 +802,10 @@ export async function changeCommercialQuoteStatus(id, newStatus, user, options =
           : newStatus === 'sent' ? 'sent' : 'reopened';
     let sale = null;
     if (newStatus === 'approved') {
+      if(options.deliveryReviewed!==true)throw httpError(400,'Confira a modalidade de entrega antes de converter.');
+      const delivery=deliveryData(options.delivery||current.delivery||undefined);
+      await client.query('UPDATE commercial_quotes SET delivery=$2 WHERE id=$1',[id,delivery]);
+      updated.rows[0].delivery=delivery;
       if(options.promised_date!==undefined) await client.query('UPDATE commercial_quotes SET promised_date=$1 WHERE id=$2',[productionDate(options.promised_date),id]);
       sale = await createSaleForApprovedQuote(client, updated.rows[0], user.id);
       await carryCredit(client,sale,options,user);
@@ -854,6 +861,7 @@ export async function duplicateCommercialQuote(id, user) {
         source.freight_amount, source.total, source.calculation_version],
     );
     const duplicated = result.rows[0];
+    if(source.delivery)await client.query('UPDATE commercial_quotes SET delivery=$2 WHERE id=$1',[duplicated.id,source.delivery]);
     await client.query(
       `INSERT INTO commercial_quote_items (
         commercial_quote_id, line_order, item_type, product_id, commercial_product_id, product_code_snapshot,

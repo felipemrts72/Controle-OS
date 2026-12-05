@@ -1,3 +1,4 @@
+import {SaleDelivery} from './DeliveryFields.jsx';
 import {SaleRevisionDialog,titles} from './SaleRevisionDialog.jsx';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -256,6 +257,7 @@ export function SaleDetailPage() {
     part = useSaleData(path + '/' + tab + (tab === 'history' ? '?page=' + page : ''), v),
     h = header.data,
     data = part.data;
+  const [deliveryOpen,showDelivery]=useState(false);
   const [edit,setEdit]=useState(null),[notice,message]=useState('');
   const start=(action,receipt)=>setEdit({action,receipt});
   const refresh = () => setV((n) => n + 1);
@@ -289,6 +291,7 @@ export function SaleDetailPage() {
                 </Link>
               )}
               {h.status==='confirmed'&&<details className="sh-action-menu"><summary>Ações</summary><div>
+              {allowed('edit')&&<button onClick={e=>{e.currentTarget.closest('details').open=false;showDelivery(true)}}>Editar entrega e retirada</button>}
               {Object.entries({info:allowed('edit'),terms:allowed('terms')&&allowed('finance'),date:allowed('edit')&&(h.order_id?allowed('orders.edit'):allowed('commercial.quotes.edit')),revert:allowed('revert'),cancel:allowed('cancel')}).filter(([,ok])=>ok).map(([key])=><button key={key} className={['cancel','revert'].includes(key)?'sh-critical':''} onClick={e=>{e.currentTarget.closest('details').open=false;start(key)}}>{titles[key]}</button>)}
               {allowed('commercial.quotes.view')&&allowed('commercial.quotes.edit')&&(!h.order_id||allowed('orders.edit'))&&<Link to={'/comercial/orcamentos/'+h.commercial_quote_id+'?planejamento=1'}>Revisar planejamento de fabricação</Link>}</div></details>}
               {h.order_id && (
@@ -305,6 +308,7 @@ export function SaleDetailPage() {
                 ) && <button onClick={() => setIssue(true)}>Gerar ordem de produção</button>}
             </div>
           </header>
+          {deliveryOpen&&<SaleDelivery path={path} editable={allowed('edit')} onClose={()=>showDelivery(false)}/>}
           <Summary
             pairs={[
               ['Confirmação', date(h.approved_at)],
@@ -367,7 +371,7 @@ export function SaleDetailPage() {
                 {data.length > 0 && <p>Previsão da ordem: {date(h.promised_date)}</p>}
               </>
             ) : tab === 'shipping' ? (
-              <Shipping data={data} />
+              <>{!deliveryOpen&&<SaleDelivery path={path} editable={allowed('edit')}/>}<Shipping data={data} /></>
             ) : tab === 'documents' ? (
               <Documents {...{ h, data, path, refresh }} />
             ) : (

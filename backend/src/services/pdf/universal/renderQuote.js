@@ -216,7 +216,7 @@ function drawPaymentsAndTotals(doc, layout, data) {
   const gap = 20;
   const rightWidth = layout.width - leftWidth - gap;
   doc.font('Helvetica').fontSize(9);
-  const paymentBody = data.payment_methods.length ? data.payment_methods.map(paymentText).join('\n\n') : 'Não informado';
+  const paymentBody = [data.payment_methods.length ? data.payment_methods.map(paymentText).join('\n\n') : 'Não informado',data.delivery_label].filter(Boolean).join('\n\n');
   const paymentHeight = doc.heightOfString(paymentBody, { width: leftWidth - 20, lineGap: 1 });
   const lines = [
     ['Total bruto', formatMoney(data.totals.gross)],

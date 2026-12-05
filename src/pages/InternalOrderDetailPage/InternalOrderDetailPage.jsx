@@ -49,7 +49,7 @@ export function InternalOrderDetailPage() {
       const nextOrder = await load();
       const nextReadyVolumes = nextOrder.volumes.filter((volume) => volume.label_status === 'released_for_label');
       toast.success('Tarefa marcada como pronta.');
-      if (nextReadyVolumes.length > readyVolumes.length) {
+      if (!['retirada','a_definir'].includes(nextOrder.effective_delivery_type||nextOrder.delivery_type) && nextReadyVolumes.length > readyVolumes.length) {
         toast.success('Item liberado para etiqueta.');
         setCompletionVolumeIds(nextReadyVolumes.map((volume) => volume.id));
       }
@@ -249,7 +249,7 @@ export function InternalOrderDetailPage() {
         <div className="internal-order-detail-page__section-header">
           <h2>Volumes de expedição</h2>
           <div className="page__actions">
-            {canPrintLabels && availableLabelVolumes.length > 0 && (
+            {canPrintLabels && (!['retirada','a_definir'].includes(order.effective_delivery_type||order.delivery_type)||availableLabelVolumes.every(v=>v.shipment_code)) && availableLabelVolumes.length > 0 && (
               <button className="button" type="button" onClick={() => openLabelModal(availableLabelVolumes.map((volume) => volume.id))}>
                 {pendingLabelVolumes.length > 0 ? 'Gerar etiquetas agora' : 'Baixar etiquetas novamente'}
               </button>

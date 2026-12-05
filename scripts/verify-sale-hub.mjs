@@ -99,7 +99,7 @@ try {
     product.product_id,
   ]);
   const plan = await transaction((c) => manufacturingTemplate(c, { product_id: product.product_id }));
-  async function sell(name, manufacture, payments = []) {
+  async function sell(name, manufacture, payments = [], delivery={mode:"transportadora",city:"Teste",state:"MT",address:"Rua QA"},quantity="1") {
     const q = await createCommercialQuote(
       {
         customer_name: name,
@@ -107,7 +107,7 @@ try {
         manufacturing_enabled: manufacture,
         promised_date: manufacture ? '2031-05-12' : null,
         items: [
-          { product_id: product.product_id, quantity: '1', unit_price: '50000', manufacturing_plan: plan },
+          { product_id: product.product_id, quantity, unit_price: '50000', manufacturing_plan: plan },
         ],
         payment_methods: payments,
       },
@@ -116,12 +116,13 @@ try {
     return (
       await changeCommercialQuoteStatus(q.id, 'approved', actor, {
         manufacture,
-        confirmed: true,
+        confirmed: true,deliveryReviewed:true,delivery,
         expected_updated_at: q.updated_at,
       })
     ).sale;
   }
   if(!(await db.query("SELECT to_regclass('sale_changes') v")).rows[0].v && (await db.query("SELECT to_regclass('sale_hub') v")).rows[0].v)await db.query(fs.readFileSync('database/migrations/20261204_sale_revisions.sql','utf8'));
+  if(!(await db.query("SELECT to_regclass('sale_fulfillments') v")).rows[0].v)await db.query(fs.readFileSync('database/migrations/20261205_delivery_pickup.sql','utf8'));
   const old = await sell('Oficina Aurora QA', false, [
     { method_type: 'cash', calculation_type: 'percentage', percentage: '100', installment_count: 1 },
   ]);
@@ -144,6 +145,7 @@ try {
   const app = express();
   app.use(express.json());
   app.use('/api/commercial/sales', commercialSaleRoutes);
+  app.use('/api/shipping',(await import('../backend/src/routes/shippingRoutes.js')).shippingRoutes);
   app.use('/api/calendar', (await import('../backend/src/routes/calendarRoutes.js')).calendarRoutes);
   app.use(
     '/api/commercial/quotes',
@@ -246,6 +248,7 @@ try {
     'PASS migração, vendas antigas, parcelas, filtros, recebimentos concorrentes, saldo, vencimentos, estorno, documentos, permissões, compras, produção e volumes.',
   );
   await (await import('./check-sale-revisions.mjs')).checkRevisions({db,sell,req,actor,token,restricted,product,plan,activeId:id});
+  await (await import('./check-sale-delivery.mjs')).checkDelivery({db,sell,req,actor,token,restricted,base,transaction});
   if (process.env.PLAYWRIGHT_MODULE) {
     const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE);
     browser = process.env.SALES_WEBKIT ? await webkit.launch() : await chromium.launch({ channel: 'msedge' });
@@ -278,6 +281,9 @@ try {
           await page.screenshot({ path: out + '/' + width + '-' + theme + '-' + label + '.png' });
         };
         await shot('central');
+        await page.goto(base+'/expedicao');await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+        await page.getByRole('button',{name:'Aguardando retirada',exact:true}).click();await page.getByText('Nenhum produto nesta situação.').waitFor();await page.getByRole('button',{name:'Todas',exact:true}).click();await page.locator('.delivery-queue article').first().waitFor();await page.locator('.delivery-queue').scrollIntoViewIfNeeded();await shot('entregas');
+        await page.goto(base+'/comercial/vendas');await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
         await page.getByRole('link', { name: 'Abrir venda ' + sale.sale_number, exact: true }).click();
         for (const [name, test] of [
           ['Visão geral', 'Produtos vendidos'],
@@ -290,6 +296,7 @@ try {
         ]) {
           await page.getByLabel('Seções da venda').getByRole('button', { name, exact: true }).click();
           await page.locator('.sh-content').getByText(test, { exact: false }).first().waitFor();
+          if(name==='Expedição')await page.getByLabel('Modalidade de entrega').waitFor();
           await shot(name.replace(' ', '-'));
         }
         await page.goto(base + '/comercial/vendas/' + old.id);

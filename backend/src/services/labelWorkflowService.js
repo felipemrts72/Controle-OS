@@ -13,12 +13,13 @@ export function isLabelGeneratableStatus(status) {
 }
 
 export function validateLabelContext(context) {
+  if(['retirada','a_definir'].includes(context?.delivery_type)&&!context.shipment_code)return {code:'DELIVERY_MODE_BLOCKED',message:'A modalidade desta venda não permite gerar etiquetas de transporte.',field:'delivery_type'};
   if (!String(context?.invoice_number || '').trim()) {
     return { code: 'INVOICE_NUMBER_REQUIRED', message: 'Informe a Nota Fiscal antes de gerar as etiquetas.', field: 'invoice_number' };
   }
 
   const requiresDestination = ['transportadora', 'frota_propria'].includes(context?.delivery_type || 'transportadora');
-  if (requiresDestination && (!String(context?.destination_city || '').trim() || !String(context?.destination_uf || '').trim())) {
+  if (requiresDestination && ((!context.shipment_code && context.commercial_sale_id && !context.delivery_address) || !String(context?.destination_city || '').trim() || !String(context?.destination_uf || '').trim())) {
     return { code: 'DESTINATION_REQUIRED', message: 'Informe o destino da venda antes de gerar as etiquetas.', field: 'destination' };
   }
 
@@ -123,11 +124,11 @@ const volumeContextSelect = `SELECT sv.*,
     si.product_name_snapshot,
     io.id AS internal_order_id,
     io.sale_number,
-    io.customer_name,
-    COALESCE(io.delivery_type, 'transportadora') AS delivery_type,
+    shipping_customer_name(io.commercial_sale_id,io.customer_name) AS customer_name,
+    CASE WHEN io.commercial_sale_id IS NULL THEN io.delivery_type ELSE coalesce((SELECT delivery->>'mode' FROM commercial_sales WHERE id=io.commercial_sale_id),'a_definir') END AS delivery_type,
     io.destination_city,
     io.destination_uf,
-    io.invoice_number,
+    io.invoice_number, io.commercial_sale_id, (SELECT delivery->>'address' FROM commercial_sales WHERE id=io.commercial_sale_id) delivery_address,
     EXISTS (
       SELECT 1
         FROM audit_logs al

@@ -268,7 +268,7 @@ export function SalesPage() {
                       'Sem registro',
                       'Aguardando fabricação',
                       'Aguardando expedição',
-                      'Parcialmente expedido',
+                      'A definir','Aguardando preparação','Aguardando retirada','Retirada parcial','Retirado','Parcialmente expedido',
                       'Expedido',
                     ],
                   ],

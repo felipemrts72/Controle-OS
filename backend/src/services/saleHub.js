@@ -73,7 +73,7 @@ export async function salesList(q, user) {
   if (q.responsible)
     where.push('responsible ILIKE ' + param('%' + String(q.responsible).slice(0, 120) + '%'));
   const late =
-    "promised_date<(now() AT TIME ZONE 'America/Cuiaba')::date AND shipping NOT IN ('Expedido') AND status='confirmed'";
+    "promised_date<(now() AT TIME ZONE 'America/Cuiaba')::date AND shipping NOT IN ('Expedido','Retirado') AND status='confirmed'";
   const quick = { late, received: 'received>0 AND tracked', balance: 'balance>0 AND tracked' };
   if (q.quick) {
     check(

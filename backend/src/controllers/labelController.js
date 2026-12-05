@@ -12,14 +12,14 @@ const volumeDetailsSelect = `SELECT sv.*,
     si.product_name_snapshot,
     io.id AS internal_order_id,
     io.sale_number,
-    io.customer_name,
+    shipping_customer_name(io.commercial_sale_id,io.customer_name) AS customer_name,
     io.customer_phone,
     io.promised_date,
-    COALESCE(io.delivery_type, 'transportadora') AS delivery_type,
+    CASE WHEN io.commercial_sale_id IS NULL THEN io.delivery_type ELSE coalesce((SELECT delivery->>'mode' FROM commercial_sales WHERE id=io.commercial_sale_id),'a_definir') END AS delivery_type,
     io.carrier_name,
     io.destination_city,
     io.destination_uf,
-    io.invoice_number,
+    io.invoice_number,io.commercial_sale_id,(SELECT delivery->>'address' FROM commercial_sales WHERE id=io.commercial_sale_id) delivery_address,
     io.status AS order_status,
     EXISTS (
       SELECT 1
@@ -129,7 +129,7 @@ export async function markWithoutLabel(req, res, next) {
                 FROM sold_items si
                 JOIN internal_orders io ON io.id = si.internal_order_id
                WHERE si.id = shipment_volumes.sold_item_id
-                 AND COALESCE(io.status, '') <> 'deleted'
+                 AND COALESCE(io.status, '') <> 'deleted' AND (io.commercial_sale_id IS NULL OR EXISTS(SELECT 1 FROM commercial_sales s WHERE s.id=io.commercial_sale_id AND s.delivery->>'mode' IN ('transportadora','frota_propria')))
             )
           RETURNING *`,
         [req.params.shipmentVolumeId],
@@ -210,6 +210,7 @@ export async function listLabelQueue(_req, res, next) {
           ))
         )
           AND COALESCE(io.status, '') <> 'deleted'
+          AND (sv.shipment_code IS NOT NULL OR (io.commercial_sale_id IS NULL AND io.delivery_type<>'retirada') OR EXISTS (SELECT 1 FROM commercial_sales cs WHERE cs.id=io.commercial_sale_id AND cs.delivery->>'mode' IN ('transportadora','frota_propria')))
         ORDER BY io.promised_date ASC, sv.created_at ASC`,
     );
     res.json(result.rows);

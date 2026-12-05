@@ -116,7 +116,7 @@ export async function checkRevisions({ db, sell, req, actor, token, restricted, 
   q = await updateCommercialQuote(quote, body('4000'), actor);
   const approve = async (extra) =>
     changeCommercialQuoteStatus(quote, 'approved', actor, {
-      confirmed: true,
+      confirmed: true,deliveryReviewed:true,
       manufacture: true,
       expected_updated_at: (await getCommercialQuote(quote)).updated_at,
       ...extra,

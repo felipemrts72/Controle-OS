@@ -1,3 +1,4 @@
+import {DeliveryQueue} from './DeliveryQueue.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, getStoredUser } from '../../services/api.js';
 import { ShippingLookup } from '../../components/ShippingLookup/ShippingLookup.jsx';
@@ -393,6 +394,7 @@ export function ShippingPage() {
           />
         </div>
       )}
+      <DeliveryQueue canConfirm={canConfirm}/>
       {canViewReadyOrders && (
         <section className="shipping-ready panel">
           <div className="shipping-ready__header">

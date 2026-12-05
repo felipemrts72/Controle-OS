@@ -171,6 +171,7 @@ async function context(db, id, lock = false) {
   );
   const shipped = volumes.filter((v) => v.shipped_at || v.label_status === 'shipped');
   const blockers = [];
+  if((await row('SELECT 1 FROM sale_fulfillments f JOIN commercial_sale_items i ON i.id=f.item_id WHERE i.commercial_sale_id=$1 LIMIT 1')).length)blockers.push('Há preparações, retiradas ou envios registrados na expedição.');
   if (started.length)
     blockers.push(
       started.length +

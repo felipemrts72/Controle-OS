@@ -1,3 +1,4 @@
+import {DeliveryFields} from '../CommercialSalesPage/DeliveryFields.jsx';
 import { InternalDeliveryDate } from './InternalDeliveryDate.jsx';
 import { useEffect, useRef, useState } from 'react';
 import './QuoteManufacturing.css';
@@ -9,15 +10,16 @@ import { ConfirmModal } from '../../components/ConfirmModal/ConfirmModal.jsx';
 export function QuoteManufacturingIssue({ quoteId, onClose, onIssued, consultOnly = false, onEdit, converting = false }) {
   const [review,setReview]=useState(null),[error,setError]=useState(''),[manufacture,setManufacture]=useState(false),[busy,setBusy]=useState(false);
   const [useCredit,setUseCredit]=useState(false);
+  const [delivery,setDelivery]=useState({mode:'a_definir'}),[reviewed,setReviewed]=useState(false);
   const pending=useRef(false);
   const [promisedDate,setPromisedDate]=useState('');
   const canProduce=canAccessPermission(getStoredUser(),'orders.create');
   useEffect(()=>{api.get(`/commercial/quotes/${quoteId}/manufacturing`).then(r=>{
-    setReview(r.data);setPromisedDate(r.data.promised_date?.slice(0,10) || '');setManufacture(converting ? r.data.manufacturing_enabled : true);
+    setReview(r.data);setDelivery(r.data.delivery||{mode:"a_definir"});setPromisedDate(r.data.promised_date?.slice(0,10) || '');setManufacture(converting ? r.data.manufacturing_enabled : true);
   }).catch(e=>setError(e.response?.data?.message || 'Não foi possível carregar a conferência.'));},[quoteId,converting]);
   async function confirm() {
     if(pending.current)return;pending.current=true;setBusy(true);setError('');
-    const body={creditToken:useCredit?review.creditToken:undefined,promised_date:promisedDate,manufacture,confirmed:true,expected_updated_at:review.updated_at};
+    const body={delivery,deliveryReviewed:reviewed,creditToken:useCredit?review.creditToken:undefined,promised_date:promisedDate,manufacture,confirmed:true,expected_updated_at:review.updated_at};
     try {
       if(converting) await api.patch(`/commercial/quotes/${quoteId}/status`,{...body,status:'approved'});
       else await api.post(`/commercial/quotes/${quoteId}/manufacturing/issue`,body);
@@ -35,7 +37,8 @@ export function QuoteManufacturingIssue({ quoteId, onClose, onIssued, consultOnl
       {!finished && !consultOnly && <>
         <p>{converting?'A confirmação aprova este orçamento e cria a venda.':'A produção será vinculada à venda existente.'} A emissão do PDF é independente desta confirmação.</p>
         {review.creditRequired && (review.creditToken ? <label><input type="checkbox" checked={useCredit} onChange={e=>setUseCredit(e.target.checked)}/> Aproveitar {Number(review.creditAmount).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})} já recebidos e distribuir nas novas parcelas por vencimento</label> : <p>Esta conversão requer acesso financeiro e permissão de renegociação para conferir o crédito.</p>)}
-        <InternalDeliveryDate value={promisedDate} onChange={setPromisedDate} required={manufacture} disabled={busy} />
+        {converting&&<section><h3>Entrega e retirada</h3><DeliveryFields customer={review.customer_snapshot} value={delivery} onChange={v=>{setDelivery(v);setReviewed(false)}}/><label><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/> Conferi a modalidade de entrega</label></section>}
+        <InternalDeliveryDate pickup={delivery.mode==='retirada'} value={promisedDate} onChange={setPromisedDate} required={manufacture} disabled={busy} />
         {manufacture && !promisedDate && <p role="alert">Informe a data prevista de entrega para gerar produção.</p>}
         <label><input type="checkbox" checked={manufacture} disabled={busy || !converting} onChange={e=>setManufacture(e.target.checked)} /> Gerar ordem de produção</label>
         {converting && !manufacture && <p>A venda será confirmada sem fabricação. Você poderá gerar a ordem posteriormente.</p>}
@@ -45,7 +48,7 @@ export function QuoteManufacturingIssue({ quoteId, onClose, onIssued, consultOnl
         {manufacture && review.errors.map((message,i)=><p role="alert" key={i}>{message}</p>)}
       </>}
       {(manufacture || consultOnly) && [...new Set(review.demands.map(d=>d.sector_name))].map(sector=><section key={sector}><h3>{sector}</h3>{review.demands.filter(d=>d.sector_name===sector).map(d=><p key={`${d.item_id}:${d.node_key}`}><strong>{d.parent_key ? [d.root_name,...d.path.slice(1),d.name].join(' → ') : d.root_name}</strong><br/>Necessário: {Number(d.required_quantity).toLocaleString('pt-BR',{maximumFractionDigits:6})} {d.unit_code} · Fabricar: {Number(d.quantity).toLocaleString('pt-BR',{maximumFractionDigits:6})} {d.unit_code}<br/>{d.status==='ready'?'Concluído':d.is_released===true?'Liberado para fabricação':d.is_released===false || d.dependencies?.length?'Aguardando componentes':'Liberado para fabricação'}{d.note && <><br/>{d.note}</>}</p>)}</section>)}
-      {!finished && !consultOnly && <button type="button" className="button button_primary" disabled={busy || blocked || (review.creditRequired && !useCredit)} onClick={confirm}>{busy?'Confirmando…':converting?'Confirmar conversão em venda':'Confirmar e gerar ordem de produção'}</button>}
+      {!finished && !consultOnly && <button type="button" className="button button_primary" disabled={busy || (converting&&!reviewed) || blocked || (review.creditRequired && !useCredit)} onClick={confirm}>{busy?'Confirmando…':converting?'Confirmar conversão em venda':'Confirmar e gerar ordem de produção'}</button>}
     </>}
   </ConfirmModal>;
 }
