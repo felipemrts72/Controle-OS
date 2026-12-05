@@ -195,7 +195,7 @@ async function getActiveCustomer(client, customerId) {
   return customer;
 }
 
-async function buildItems(client, items, userId = null) {
+async function buildItems(client, items, userId = null, existingQuoteId = null) {
   const calculated = calculateQuoteTotals(items, 0, 0).items.map((item) => ({
     ...item,
     // buildItems congela metadados e a SOP; o cálculo definitivo ocorre
@@ -677,7 +677,7 @@ export async function updateCommercialQuote(id, body, user) {
     const customer = await resolveCustomer(client, body);
     const oldItems = (await client.query('SELECT id,manufacturing_plan FROM commercial_quote_items WHERE commercial_quote_id=$1',[id])).rows;
     const incoming = body.items?.map(item => ({...item, manufacturing_plan: item.manufacturing_plan === undefined ? oldItems.find(old=>old.id===item.id)?.manufacturing_plan || null : item.manufacturing_plan}));
-    const rawItems = await buildItems(client, incoming, user.id);
+    const rawItems = await buildItems(client, incoming, user.id, id);
     const calculation = calculateQuoteTotals(rawItems, body.discount_amount, body.freight_amount);
     const paymentMethods = buildPaymentMethods(body.payment_methods, calculation.totals.total);
     await prepareQuoteManufacturing(client, calculation.items, user);
@@ -923,18 +923,6 @@ export async function searchCommercialQuoteProducts(search = '', user = null) {
        LEFT JOIN product_catalog_versions version ON version.id=catalog.active_version_id
        WHERE cp.is_active=TRUE
          AND ($1='' OR cp.name ILIKE $2 OR COALESCE(cp.commercial_code,'') ILIKE $2)
-       UNION ALL
-       SELECT p.id,NULL::uuid AS commercial_product_id,p.id AS product_id,'operational_legacy'::text AS origin_type,
-        p.internal_code AS code,p.name,p.measurement_unit_code AS unit,catalog.commercial_description AS description,
-        catalog.reference_price,catalog.id AS product_catalog_id,catalog.active_version_id AS product_catalog_version_id,
-        catalog.sop_discount_type,catalog.sop_discount_value,version.version_number AS catalog_version_number,
-        version.commercial_title AS catalog_title,1 AS origin_order
-       FROM products p
-       LEFT JOIN product_catalogs catalog ON catalog.product_id=p.id
-       LEFT JOIN product_catalog_versions version ON version.id=catalog.active_version_id
-       WHERE COALESCE(p.is_active,TRUE)=TRUE
-         AND ($1='' OR p.name ILIKE $2 OR COALESCE(p.internal_code,'') ILIKE $2)
-         AND NOT EXISTS(SELECT 1 FROM commercial_products cp WHERE cp.operational_product_id=p.id AND cp.is_active=TRUE)
      ) choices
      ORDER BY origin_order,CASE WHEN LOWER(COALESCE(code,''))=LOWER($1) THEN 0 ELSE 1 END,name
      LIMIT 40`,
