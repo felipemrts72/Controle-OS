@@ -6,7 +6,7 @@ import { authenticate, requirePermission } from '../middlewares/authMiddleware.j
 import { query, transaction } from '../database/pool.js';
 import { check, uuid } from '../services/saleHub.js';
 import { parseInvoiceXml } from '../services/financeXmlService.js';
-import { financeAudit, savePayable, recordPayment, syncPayableCalendar } from '../services/financePayables.js';
+import { financeAudit, savePayable, recordPayment, syncPayableCalendar, materializeRecurrences } from '../services/financePayables.js';
 import { moneyCents } from '../../../shared/finance.js';
 import { verifyVacationFile } from '../services/vacationDocumentService.js';
 
@@ -53,10 +53,10 @@ financeRoutes.get('/receivables',permit('receivables.view'),requirePermission('c
     LEFT JOIN LATERAL(SELECT sum(x.amount) received FROM sale_allocations x JOIN sale_receipts r ON r.id=x.receipt_id WHERE r.sale_id=s.id AND x.installment=i.installment AND r.reversed_at IS NULL) a ON true
     WHERE s.status='confirmed' ORDER BY i.due NULLS LAST,s.id,i.installment LIMIT 30 OFFSET $1`,[(Math.max(1,parseInt(req.query.page)||1)-1)*30])).rows));
 financeRoutes.get('/overview',run(async req=>{
-  const payable=(await query(`SELECT coalesce(sum(balance) FILTER(WHERE cancelled_at IS NULL),0) "A pagar",
-    coalesce(sum(balance) FILTER(WHERE cancelled_at IS NULL AND due_on=CURRENT_DATE),0) "Vencendo hoje",
-    coalesce(sum(balance) FILTER(WHERE cancelled_at IS NULL AND due_on BETWEEN CURRENT_DATE AND CURRENT_DATE+7),0) "Próximos sete dias",
-    coalesce(sum(balance) FILTER(WHERE cancelled_at IS NULL AND due_on<CURRENT_DATE),0) "Em atraso" FROM finance_payable_balances`)).rows[0];
+  const payable=(await query(`SELECT coalesce(sum(balance) FILTER(WHERE cancelled_at IS NULL AND amount_confirmed),0) "A pagar",
+    coalesce(sum(balance) FILTER(WHERE cancelled_at IS NULL AND amount_confirmed AND due_on=CURRENT_DATE),0) "Vencendo hoje",
+    coalesce(sum(balance) FILTER(WHERE cancelled_at IS NULL AND amount_confirmed AND due_on BETWEEN CURRENT_DATE AND CURRENT_DATE+7),0) "Próximos sete dias",
+    coalesce(sum(balance) FILTER(WHERE cancelled_at IS NULL AND amount_confirmed AND due_on<CURRENT_DATE),0) "Em atraso" FROM finance_payable_balances`)).rows[0];
   return payable;
 }));
 
@@ -66,20 +66,64 @@ financeRoutes.get('/options',run(async()=>({
   accounts:(await query('SELECT * FROM finance_accounts ORDER BY active DESC,name')).rows,
 })));
 financeRoutes.get('/payables',run(async req=>{
+  await transaction(materializeRecurrences);
   const page=Math.max(1,Math.min(100000,parseInt(req.query.page)||1));
-  const args=['%'+String(req.query.search||'').slice(0,120)+'%',req.query.status||'',req.query.from||null,req.query.to||null,(page-1)*30];
-  return (await query(`SELECT p.*,s.legal_name supplier,c.name category,count(*) OVER() total_count
-    FROM finance_payable_balances p LEFT JOIN suppliers s ON s.id=p.supplier_id LEFT JOIN finance_categories c ON c.id=p.category_id
-    WHERE (p.description ILIKE $1 OR s.legal_name ILIKE $1) AND ($2='' OR p.status=$2)
+  const args=['%'+String(req.query.search||'').slice(0,120)+'%',req.query.status||'',req.query.from||null,req.query.to||null,req.query.method||'',req.query.supplier||'',req.query.category||'',(page-1)*30];
+  return (await query(`SELECT p.*,coalesce(s.legal_name,p.beneficiary_name) supplier,c.name category,i.document->>'number' xml_invoice_number,i.document->>'series' invoice_series,i.access_key,d.id boleto_document_id,d.name boleto_document_name,r.id receipt_document_id,r.name receipt_document_name,count(*) OVER() total_count
+    FROM finance_payable_balances p LEFT JOIN suppliers s ON s.id=p.supplier_id LEFT JOIN finance_categories c ON c.id=p.category_id LEFT JOIN finance_invoices i ON i.id=p.invoice_id
+    LEFT JOIN LATERAL(SELECT id,name FROM finance_documents WHERE payable_id=p.id AND payment_id IS NULL AND mime='application/pdf' ORDER BY created_at DESC LIMIT 1)d ON true
+    LEFT JOIN LATERAL(SELECT id,name FROM finance_documents WHERE payable_id=p.id AND payment_id IS NOT NULL ORDER BY created_at DESC LIMIT 1)r ON true
+    WHERE (p.description ILIKE $1 OR s.legal_name ILIKE $1 OR p.beneficiary_name ILIKE $1) AND ($2='' OR p.status=$2)
     AND ($3::date IS NULL OR p.due_on>=$3) AND ($4::date IS NULL OR p.due_on<=$4)
-    ORDER BY p.due_on NULLS LAST,p.id LIMIT 30 OFFSET $5`,args)).rows;
+    AND ($5='' OR p.method=$5) AND ($6='' OR p.supplier_id::text=$6 OR p.beneficiary_name=$6) AND ($7='' OR p.category_id::text=$7)
+    ORDER BY p.due_on NULLS LAST,p.id LIMIT 30 OFFSET $8`,args)).rows;
 }));
 financeRoutes.post('/payables',permit('payables.create'),run(req=>transaction(db=>savePayable(db,null,req.body,req.user))));
+financeRoutes.post('/payables/installments',permit('payables.create'),run(req=>transaction(async db=>{
+ const lines=req.body.installments;
+ check(Array.isArray(lines)&&lines.length>=2&&lines.length<=120,'Informe de 2 a 120 parcelas.');
+ const total=moneyCents(req.body.amount);
+ check(total>0&&lines.every(line=>moneyCents(line.amount)>0)&&lines.reduce((sum,line)=>sum+moneyCents(line.amount),0)===total,'A soma das parcelas deve corresponder ao valor total.');
+ const group=(await db.query('SELECT gen_random_uuid() id')).rows[0].id;
+ const saved=[];
+ for(let i=0;i<lines.length;i++)saved.push(await savePayable(db,null,{...req.body,...lines[i],group_id:group,installment:(i+1)+'/'+lines.length},req.user));
+ return {group_id:group,items:saved};
+})));
+financeRoutes.post('/payables/recurrences',permit('payables.create'),run(req=>transaction(async db=>{
+ const b=req.body;
+ check(['weekly','fortnightly','monthly','yearly','custom'].includes(b.frequency),'Recorrência inválida.');
+ check(moneyCents(b.amount)>0&&typeof b.description==='string'&&b.description.trim(),'Informe descrição e valor.');
+ check(/^\d{4}-\d{2}-\d{2}$/.test(b.starts||b.due_on),'Data inicial inválida.');
+ check(b.frequency!=='custom'||Number.isInteger(Number(b.interval_days))&&b.interval_days>=1&&b.interval_days<=365,'Intervalo inválido.');
+ const keys=['description','supplier_id','beneficiary_name','category_id','responsible','amount','amount_confirmed','method','pix_key_type','pix_key','pix_beneficiary','pix_institution','frequency','interval_days','starts','due_day','last_day','ends','occurrence_limit','business_day'];
+ const values=keys.map(k=>k==='responsible'?b[k]||req.user.id:k==='amount_confirmed'?b[k]!==false:k==='last_day'?b[k]===true:k==='starts'?b.starts||b.due_on:k==='business_day'?b.business_day||'none':b[k]||null);
+ const item=(await db.query('INSERT INTO finance_recurrences('+keys.join(',')+') VALUES('+keys.map((_,i)=>'$'+(i+1)).join(',')+') RETURNING *',values)).rows[0];
+ await materializeRecurrences(db);return item;
+})));
 financeRoutes.put('/payables/:id',permit('payables.edit'),run(req=>transaction(db=>savePayable(db,req.params.id,req.body,req.user))));
+financeRoutes.post('/payables/:id/recurrence-edit',permit('payables.edit'),run(req=>transaction(async db=>{
+ await db.query('SELECT id FROM finance_payables WHERE id=$1 FOR UPDATE',[req.params.id]);
+ const current=(await db.query('SELECT * FROM finance_payable_balances WHERE id=$1',[req.params.id])).rows[0];
+ check(current?.recurrence_id,'Recorrência não encontrada.',404);
+ check(['next','future'].includes(req.body.scope),'Escolha o alcance da edição.');
+ check(req.body.version===current.version,'A conta mudou. Atualize a página.',409);
+ const cutoff=req.body.scope==='next'?current.occurrence_on:new Date().toISOString().slice(0,10);
+ await db.query('SELECT id FROM finance_payables WHERE recurrence_id=$1 AND occurrence_on>=$2 ORDER BY occurrence_on FOR UPDATE',[current.recurrence_id,cutoff]);
+ const rows=(await db.query('SELECT * FROM finance_payable_balances WHERE recurrence_id=$1 AND occurrence_on>=$2 ORDER BY occurrence_on',[current.recurrence_id,cutoff])).rows;
+ const day=x=>x instanceof Date?x.toISOString().slice(0,10):String(x).slice(0,10);
+ const changeDays=Math.round((Date.parse(req.body.due_on+'T12:00:00Z')-Date.parse(day(current.due_on)+'T12:00:00Z'))/86400000);
+ check(Number.isInteger(changeDays)&&Math.abs(changeDays)<=366,'Vencimento inválido.');
+ for(const row of rows){if(Number(row.settled)>0||row.cancelled_at)continue;
+  const date=new Date(Date.parse(day(row.due_on)+'T12:00:00Z')+changeDays*86400000).toISOString().slice(0,10);
+  await savePayable(db,row.id,{...row,...req.body,barcode:row.id===current.id?req.body.barcode:row.barcode,pix_copy_paste:row.id===current.id?req.body.pix_copy_paste:row.pix_copy_paste,due_on:date,version:row.version},req.user);
+ }
+ await db.query('UPDATE finance_recurrences SET description=$2,amount=$3,method=$4,pix_key_type=$5,pix_key=$6,pix_beneficiary=$7,pix_institution=$8,amount_confirmed=$9 WHERE id=$1',[current.recurrence_id,req.body.description,req.body.amount,req.body.method||null,req.body.pix_key_type||null,req.body.pix_key||null,req.body.pix_beneficiary||null,req.body.pix_institution||null,req.body.amount_confirmed!==false]);
+ return {updated:rows.length};
+})));
 financeRoutes.get('/payables/:id',run(async req=>{
   check(uuid(req.params.id),'Conta inválida.');
-  const p=(await query('SELECT * FROM finance_payable_balances WHERE id=$1',[req.params.id])).rows[0];check(p,'Conta não encontrada.',404);
-  return {...p,payments:(await query('SELECT * FROM finance_payments WHERE payable_id=$1 ORDER BY created_at DESC',[p.id])).rows,
+  const p=(await query(`SELECT p.*,coalesce(s.legal_name,p.beneficiary_name) supplier,i.document->>'number' xml_invoice_number,i.document->>'series' invoice_series,i.access_key FROM finance_payable_balances p LEFT JOIN suppliers s ON s.id=p.supplier_id LEFT JOIN finance_invoices i ON i.id=p.invoice_id WHERE p.id=$1`,[req.params.id])).rows[0];check(p,'Conta não encontrada.',404);
+  return {...p,documents:(await query('SELECT id,name,mime,payment_id,created_at FROM finance_documents WHERE payable_id=$1 ORDER BY created_at DESC',[p.id])).rows,payments:(await query('SELECT * FROM finance_payments WHERE payable_id=$1 ORDER BY created_at DESC',[p.id])).rows,
     history:(await query('SELECT a.*,u.name actor_name FROM finance_audit a JOIN users u ON u.id=a.actor WHERE entity_id=$1 ORDER BY created_at DESC LIMIT 100',[p.id])).rows};
 }));
 financeRoutes.post('/payables/:id/payments',permit('payments.register'),run(req=>recordPayment(req.params.id,req.body,req.user)));
@@ -129,7 +173,7 @@ financeRoutes.post('/invoices/:id/confirm',permit('xml.import'),permit('payables
     if(!supplier){check(hasPermission(req.user,'suppliers.create'),'Sem permissão para cadastrar fornecedores.',403);check(req.body.create_supplier===true,'Confirme o cadastro do fornecedor.');
       supplier=(await db.query(`INSERT INTO suppliers(person_type,legal_name,trade_name,tax_id) VALUES('legal',$1,$2,$3)
         ON CONFLICT(tax_id) DO UPDATE SET tax_id=EXCLUDED.tax_id RETURNING id`,[n.document.supplier.xNome,n.document.supplier.xFant||null,n.document.supplier.CNPJ])).rows[0];}
-    for(let i=0;i<lines.length;i++)await savePayable(db,null,{...lines[i],invoice_id:n.id,supplier_id:supplier.id,installment:String(i+1),description:lines[i].description||n.document.supplier.xNome+' · NF '+n.document.number+' · '+(i+1)+'/'+lines.length},req.user);
+    for(let i=0;i<lines.length;i++)await savePayable(db,null,{...lines[i],invoice_id:n.id,supplier_id:supplier.id,invoice_number:n.document.number,installment:String(n.document.installments?.[i]?.number||i+1),description:lines[i].description||n.document.supplier.xNome+' · NF '+n.document.number+' · '+(i+1)+'/'+lines.length},req.user);
     await db.query('UPDATE finance_invoices SET supplier_id=$2 WHERE id=$1',[n.id,supplier.id]);
   }
   await db.query('UPDATE finance_invoices SET status=$2,confirmed_at=now(),justification=$3 WHERE id=$1',[n.id,req.body.without_obligation?'without_obligation':'confirmed',reason||null]);
@@ -144,6 +188,12 @@ financeRoutes.post('/payables/:id/documents',permit('payables.edit'),express.raw
  const result=(await db.query('INSERT INTO finance_documents(payable_id,name,mime,content,sha256,actor) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',
  [req.params.id,file.originalName,file.mime,req.body,createHash('sha256').update(req.body).digest('hex'),req.user.id])).rows[0];
  await financeAudit(db,req.params.id,'document_attached',req.user,null,{id:result.id,name:file.originalName});return result;
+})));
+financeRoutes.post('/payments/:id/documents',permit('payments.register'),express.raw({type:['application/pdf','image/png','image/jpeg'],limit:'10mb'}),run(req=>transaction(async db=>{
+ const payment=(await db.query('SELECT payable_id FROM finance_payments WHERE id=$1',[req.params.id])).rows[0];check(payment,'Pagamento não encontrado.',404);
+ const file=verifyVacationFile(req.body,req.header('content-type'),decodeURIComponent(req.header('x-file-name')||''));
+ const result=(await db.query('INSERT INTO finance_documents(payable_id,payment_id,name,mime,content,sha256,actor) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',[payment.payable_id,req.params.id,file.originalName,file.mime,req.body,createHash('sha256').update(req.body).digest('hex'),req.user.id])).rows[0];
+ await financeAudit(db,payment.payable_id,'payment_document_attached',req.user,null,{id:result.id,payment_id:req.params.id});return result;
 })));
 financeRoutes.get('/documents/:id',permit('documents.view'),async(req,res,next)=>{try{
  const d=(await query('SELECT name,mime,content FROM finance_documents WHERE id=$1',[req.params.id])).rows[0];check(d,'Documento não encontrado.',404);

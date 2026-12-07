@@ -1,7 +1,7 @@
 import { transaction, query } from '../database/pool.js';
 import { check, uuid } from './saleHub.js';
 import { validDate, localDay } from '../../../shared/calendar.js';
-import { moneyCents, decimalMoney } from '../../../shared/finance.js';
+import { moneyCents, decimalMoney, validPaymentCode, paymentMethods, pixKeyTypes } from '../../../shared/finance.js';
 import { account, eventData, insertSeries } from './calendarService.js';
 import { getUserPermissions, hasPermission } from './permissionService.js';
 
@@ -26,9 +26,10 @@ export async function syncPayableCalendar(db, id) {
     title:p.description.slice(0,180)+' · R$ '+p.balance,
     date:p.due_on,type:'Tarefa',category:category.id,reminders:Number(p.balance)>0?p.reminders:[],
     reminderTime:String(p.reminder_time).slice(0,5),
-    description:'Abrir conta a pagar: /financeiro/pagar?conta='+p.id,
+    description:[p.beneficiary_name,p.invoice_number&&'NF '+p.invoice_number,p.installment&&'Parcela '+p.installment,p.method,p.pix_key&&'Pix: '+p.pix_key,p.pix_copy_paste&&'Pix Copia e Cola: '+p.pix_copy_paste,p.barcode&&'Linha digitável: '+p.barcode,'Abrir conta a pagar: /financeiro/pagar?conta='+p.id].filter(Boolean).join('\n'),
   });
   payload.financePayableId = p.id;
+  payload.finance = {beneficiary:p.beneficiary_name,invoice:p.invoice_number,installment:p.installment,amount:p.amount,balance:p.balance,method:p.method,pixKey:p.pix_key,pixCopyPaste:p.pix_copy_paste,barcode:p.barcode};
   if (!p.calendar_series_id) {
     const series=await insertSeries(db,p.responsible,payload);
     p.calendar_series_id=series.id;
@@ -52,7 +53,7 @@ export async function savePayable(db, id, body, user) {
   const amount=moneyCents(body.amount);
   check(amount>0&&(!old||amount>=moneyCents(old.settled)),'Valor inválido ou inferior ao valor já pago.');
   check(typeof body.description==='string'&&body.description.trim()&&body.description.length<=250,'Informe a descrição.');
-  check(!body.due_on||validDate(body.due_on),'Vencimento inválido.');
+  check(validDate(body.due_on),'Informe um vencimento válido.');
   check(!body.issued_on||validDate(body.issued_on),'Data de emissão inválida.');
   const responsible=body.responsible||user.id;
   check(uuid(responsible),'Responsável inválido.');
@@ -65,14 +66,17 @@ export async function savePayable(db, id, body, user) {
   check(Array.isArray(reminders)&&reminders.length<=10&&reminders.every(n=>Number.isInteger(n)&&n>=0&&n<=525600),'Lembretes inválidos.');
   body={...body,reminder_time:String(body.reminder_time||'09:00').slice(0,5)};
   check(/^([01]\d|2[0-3]):[0-5]\d$/.test(body.reminder_time||'09:00'),'Horário de lembrete inválido.');
-  for(const key of ['notes','barcode','method'])check(!body[key]||typeof body[key]==='string'&&body[key].length<=(key==='notes'?2000:key==='barcode'?60:40),'Revise '+key+'.');
-  const values=[body.description.trim(),decimalMoney(amount),body.due_on||null,body.issued_on||null,body.supplier_id||null,body.category_id||null,responsible,body.method||null,body.barcode||null,body.notes||null,body.calendar_enabled!==false,JSON.stringify(reminders),body.reminder_time||'09:00'];
+  for(const [key,max] of Object.entries({notes:2000,barcode:60,method:40,beneficiary_name:180,invoice_number:60,pix_key_type:30,pix_key:180,pix_beneficiary:180,pix_institution:180,pix_copy_paste:2000}))check(!body[key]||typeof body[key]==='string'&&body[key].length<=max,'Revise '+key+'.');
+  check(!body.method||paymentMethods.includes(body.method),'Forma de pagamento inválida.');
+  check(!body.pix_key_type||pixKeyTypes.includes(body.pix_key_type),'Tipo de chave Pix inválido.');
+  check(!body.barcode||validPaymentCode(body.barcode),'Linha digitável inválida.');
+  const values=[body.description.trim(),decimalMoney(amount),body.due_on,body.issued_on||null,body.supplier_id||null,body.category_id||null,responsible,body.method||null,body.barcode||null,body.notes||null,body.calendar_enabled!==false,JSON.stringify(reminders),body.reminder_time||'09:00',body.beneficiary_name||null,body.invoice_number||null,body.pix_key_type||null,body.pix_key||null,body.pix_beneficiary||null,body.pix_institution||null,body.pix_copy_paste||null,body.amount_confirmed!==false];
   let saved;
   if(old){
-    saved=(await db.query(`UPDATE finance_payables SET description=$1,amount=$2,due_on=$3,issued_on=$4,supplier_id=$5,category_id=$6,responsible=$7,method=$8,barcode=$9,notes=$10,calendar_enabled=$11,reminders=$12,reminder_time=$13,version=version+1 WHERE id=$14 RETURNING *`,[...values,id])).rows[0];
+    saved=(await db.query(`UPDATE finance_payables SET description=$1,amount=$2,due_on=$3,issued_on=$4,supplier_id=$5,category_id=$6,responsible=$7,method=$8,barcode=$9,notes=$10,calendar_enabled=$11,reminders=$12,reminder_time=$13,beneficiary_name=$14,invoice_number=$15,pix_key_type=$16,pix_key=$17,pix_beneficiary=$18,pix_institution=$19,pix_copy_paste=$20,amount_confirmed=$21,version=version+1 WHERE id=$22 RETURNING *`,[...values,id])).rows[0];
   }else{
-    saved=(await db.query(`INSERT INTO finance_payables(description,amount,due_on,issued_on,supplier_id,category_id,responsible,method,barcode,notes,calendar_enabled,reminders,reminder_time,actor,invoice_id,installment)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,[...values,user.id,body.invoice_id||null,body.installment||null])).rows[0];
+    saved=(await db.query(`INSERT INTO finance_payables(description,amount,due_on,issued_on,supplier_id,category_id,responsible,method,barcode,notes,calendar_enabled,reminders,reminder_time,beneficiary_name,invoice_number,pix_key_type,pix_key,pix_beneficiary,pix_institution,pix_copy_paste,amount_confirmed,actor,invoice_id,installment,group_id,recurrence_id,occurrence_on)
+      VALUES(${Array.from({length:27},(_,i)=>'$'+(i+1)).join(',')}) RETURNING *`,[...values,user.id,body.invoice_id||null,body.installment||null,body.group_id||null,body.recurrence_id||null,body.occurrence_on||null])).rows[0];
   }
   await financeAudit(db,saved.id,old?'payable_edited':'payable_created',user,old,saved);
   await syncPayableCalendar(db,saved.id);
@@ -84,6 +88,7 @@ export function recordPayment(id,b,user){return transaction(async db=>{
   await db.query('SELECT id FROM finance_payables WHERE id=$1 FOR UPDATE',[id]);
   const p=(await db.query('SELECT * FROM finance_payable_balances WHERE id=$1',[id])).rows[0];
   check(p&&!p.cancelled_at,'Conta indisponível.',409);
+  check(p.amount_confirmed,'Confirme o valor previsto antes de registrar o pagamento.');
   const values=['principal','interest','fine','discount'].map(k=>moneyCents(b[k]??0));
   check(values.every(n=>n!==null)&&values[0]>0,'Confira os valores do pagamento.');
   const [principal,interest,fine,discount]=values,paid=principal+interest+fine-discount;
@@ -99,3 +104,34 @@ export function recordPayment(id,b,user){return transaction(async db=>{
   await financeAudit(db,id,'payment_registered',user,null,result);
   await syncPayableCalendar(db,id);return result;
 })}
+
+function occurrenceDate(series, index) {
+  const start = new Date(series.starts.slice(0,10)+'T12:00:00Z');
+  const date = new Date(start);
+  if(series.frequency==='weekly')date.setUTCDate(start.getUTCDate()+index*7);
+  if(series.frequency==='fortnightly')date.setUTCDate(start.getUTCDate()+index*14);
+  if(series.frequency==='custom')date.setUTCDate(start.getUTCDate()+index*series.interval_days);
+  if(series.frequency==='monthly'||series.frequency==='yearly'){
+    date.setUTCDate(1);date.setUTCMonth(date.getUTCMonth()+index*(series.frequency==='yearly'?12:1));
+    const last=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate();
+    date.setUTCDate(series.last_day?last:Math.min(series.due_day||start.getUTCDate(),last));
+  }
+  const original=date.toISOString().slice(0,10);
+  if(series.business_day!=='none')while([0,6].includes(date.getUTCDay()))date.setUTCDate(date.getUTCDate()+(series.business_day==='previous'?-1:1));
+  return {original,due:date.toISOString().slice(0,10)};
+}
+
+export async function materializeRecurrences(db) {
+  const series=(await db.query('SELECT *,starts::text,ends::text FROM finance_recurrences WHERE active')).rows;
+  const horizon=new Date();horizon.setUTCMonth(horizon.getUTCMonth()+12);
+  const limit=horizon.toISOString().slice(0,10);
+  for(const item of series){
+    for(let i=0;i<Math.min(item.occurrence_limit||120,120);i++){
+      const {original,due}=occurrenceDate(item,i);
+      if(original>limit||item.ends&&original>item.ends.slice(0,10))break;
+      const exists=await db.query('SELECT id FROM finance_payables WHERE recurrence_id=$1 AND occurrence_on=$2',[item.id,original]);
+      if(exists.rowCount)continue;
+      await savePayable(db,null,{...item,amount:item.amount,issued_on:null,due_on:due,recurrence_id:item.id,occurrence_on:original,calendar_enabled:true}, {id:item.responsible});
+    }
+  }
+}

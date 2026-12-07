@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Settings2, Search, SlidersHorizontal } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, apiErrorMessage } from '../services/api.js';
 import { addDays, daysBetween, describeRule, localDay, shiftMonth } from '../../shared/calendar.js';
 import { Dialog, EventForm, Scope } from './CalendarForms.jsx';
@@ -472,7 +472,8 @@ export default function CalendarPage() {
                 : ''}
             </p>
             <p>{categories.find((c) => c.id === detail.category)?.name}</p>
-            {detail.description && <p>{detail.description}</p>}
+            {detail.description && !detail.financePayableId && <p>{detail.description}</p>}
+            {detail.financePayableId && <div><p>{[detail.finance?.beneficiary,detail.finance?.invoice&&'NF '+detail.finance.invoice,detail.finance?.installment&&'Parcela '+detail.finance.installment,detail.finance?.method,detail.finance?.amount&&'Valor R$ '+detail.finance.amount].filter(Boolean).join(' · ')}</p><div className="cal-chips">{[['pixKey','Copiar chave Pix'],['pixCopyPaste','Copiar Pix Copia e Cola'],['barcode','Copiar linha digitável']].filter(([key])=>detail.finance?.[key]).map(([key,label])=><button key={key} onClick={()=>navigator.clipboard.writeText(detail.finance[key])}>{label}</button>)}<Link to={'/financeiro/pagar?conta='+detail.financePayableId}>Abrir obrigação financeira</Link></div></div>}
             {detail.rule && <p>{describeRule(detail.rule)}</p>}
             {detailError && <p role="alert">{detailError}</p>}
             {remove ? (
@@ -499,7 +500,7 @@ export default function CalendarPage() {
                 </footer>
               </>
             ) : (
-              <div className="cal-chips">
+              detail.financePayableId ? <div className="cal-chips"><Link to={'/financeiro/pagar?conta='+detail.financePayableId}>Abrir obrigação financeira</Link></div> : <div className="cal-chips">
                 <button
                   className="cal-primary"
                   onClick={() => {
