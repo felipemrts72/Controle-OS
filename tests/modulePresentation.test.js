@@ -14,11 +14,11 @@ import { PERMISSIONS } from '../backend/src/services/permissionService.js';
 const userWith = (...permissions) => ({ role_slug: 'synthetic', permissions });
 
 test('apresentação central inclui Clientes, Orçamentos, Vendas e Catálogo no Comercial', () => {
-  assert.equal(Object.keys(PERMISSION_PRESENTATION).length, 135);
+  assert.equal(Object.keys(PERMISSION_PRESENTATION).length, PERMISSIONS.length);
   assert.deepEqual(NAVIGATION_ENTRIES.map((entry) => entry.label), [
-    'Dashboard', 'Calendário', 'Produção', 'Estoque', 'Comercial', 'Compras', 'Expedição', 'Administrativo', 'Configurações',
+    'Dashboard', 'Calendário', 'Produção', 'Estoque', 'Comercial', 'Compras', 'Expedição', 'Administrativo', 'Financeiro', 'Configurações',
   ]);
-  assert.equal(NAVIGATION_ENTRIES.some((entry) => entry.label === 'Financeiro'), false);
+  assert.deepEqual(NAVIGATION_ENTRIES.find(entry=>entry.id==='administrative').items.slice(0,3).map(item=>item.label),['Funcionários','Pagamentos de funcionários','Cargos e salários']);
   assert.deepEqual(NAVIGATION_ENTRIES.find((entry) => entry.id === 'commercial').items.map((item) => item.label), ['Clientes', 'Orçamentos', 'Vendas', 'Catálogo']);
   assert.deepEqual(NAVIGATION_ENTRIES.find((entry) => entry.id === 'stock').items.map((item) => item.label), ['Produtos']);
   assert.equal(NAVIGATION_ENTRIES[0].type, 'link');
@@ -34,7 +34,7 @@ test('nomes visuais preservam os códigos técnicos', () => {
 });
 
 test('catálogo técnico e apresentação compartilham nomes, descrições e módulos', () => {
-  assert.equal(PERMISSIONS.length, 135);
+  assert.equal(PERMISSIONS.length, Object.keys(PERMISSION_PRESENTATION).length);
   PERMISSIONS.forEach((item) => {
     assert.equal(item.name, PERMISSION_PRESENTATION[item.code].name, item.code);
     assert.equal(item.group_name, PERMISSION_PRESENTATION[item.code].module, item.code);

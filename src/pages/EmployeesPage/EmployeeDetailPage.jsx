@@ -7,6 +7,8 @@ import { canAccessPermission } from '../../utils/permissions.js';
 import { downloadAuthenticatedFile } from '../../utils/downloadAuthenticatedFile.js';
 import { documentTypes, formatCpf, formatDate, formatMoney, isValidCpf, maritalStatusOptions, maskCpf, statusLabels, toDateInput } from './employeeUtils.js';
 import { PendingReportModal } from './PendingReportModal.jsx';
+import {MoneyInput} from '../../components/MoneyInput.jsx';
+import {formatPhone as maskPhone,formatCpf as maskCpfInput,formatCnpj,pixTypes} from '../../../shared/employeeInput.js';
 import './EmployeesPage.css';
 
 const tabs = ['Resumo', 'Férias', 'Dados pessoais', 'Endereço', 'Dados trabalhistas', 'Dependentes', 'Documentos', 'Histórico salarial', 'Histórico de vale alimentação', 'Vales', 'Auditoria'];
@@ -14,7 +16,7 @@ const tabs = ['Resumo', 'Férias', 'Dados pessoais', 'Endereço', 'Dados trabalh
 const editableFields = [
   'full_name', 'birth_date', 'cpf', 'rg', 'rg_issuer', 'rg_state', 'rg_issue_date', 'phone', 'alternate_phone', 'email',
   'marital_status', 'spouse_name', 'zip_code', 'street', 'address_number', 'complement', 'neighborhood', 'city', 'state',
-  'admission_date', 'job_title', 'sector_id', 'current_salary', 'meal_allowance', 'pix_key', 'employment_status', 'notes', 'ctps_number', 'ctps_series',
+  'admission_date', 'job_title', 'sector_id', 'current_salary', 'meal_allowance', 'pix_key', 'pix_key_type','employment_status', 'notes', 'ctps_number', 'ctps_series',
   'ctps_state', 'pis_pasep', 'voter_registration', 'voter_zone', 'voter_section', 'military_certificate',
 ];
 
@@ -44,10 +46,12 @@ function SectionFields({ form, setField, disabled, fields }) {
               <option value="">Selecione</option>
               {field.options.map((option) => <option key={option.value || option} value={option.value || option}>{option.label || option}</option>)}
             </select>
+          ) : field.type === 'money' ? (
+            <MoneyInput className="field__input" value={form[field.name]} onChange={value=>setField({target:{name:field.name,value,type:'text'}})} disabled={disabled||field.disabled}/>
           ) : field.type === 'textarea' ? (
             <textarea className="field__input" name={field.name} rows={4} value={form[field.name] || ''} onChange={setField} disabled={disabled} />
           ) : (
-            <input className="field__input" name={field.name} type={field.type || 'text'} maxLength={field.maxLength} value={form[field.name] || ''} onChange={setField} disabled={disabled} />
+            <input className="field__input" name={field.name} type={field.type || 'text'} inputMode={field.inputMode} maxLength={field.maxLength} value={form[field.name] || ''} onChange={setField} disabled={disabled||field.disabled} />
           )}
         </label>
       ))}
@@ -63,6 +67,7 @@ export function EmployeeDetailPage() {
   const canEdit = canAccessPermission(user, 'employees.edit') || canAccessPermission(user, 'employees.manage');
   const canSalaryView = canAccessPermission(user, 'employees.salary.view');
   const canSalaryManage = canAccessPermission(user, 'employees.salary.manage') || canAccessPermission(user, 'employees.manage');
+  const canStandardManage=canAccessPermission(user,'employees.salary_standards.manage');
   const canMealView = canAccessPermission(user, 'employees.meal_allowance.view');
   const canMealManage = canAccessPermission(user, 'employees.meal_allowance.manage') || canAccessPermission(user, 'employees.manage');
   const canDependentsView = canAccessPermission(user, 'employees.dependents.view');
@@ -92,6 +97,7 @@ export function EmployeeDetailPage() {
   const [mealForm, setMealForm] = useState({ amount: '', effective_from: '', reason: '' });
   const [documentForm, setDocumentForm] = useState({ document_type: 'RG', dependent_id: '', file: null });
   const [sectors, setSectors] = useState([]);
+  const [standard,setStandard]=useState(null),[applyStandard,setApplyStandard]=useState(false),[salaryEffective,setSalaryEffective]=useState(''),[salaryExceptionReason,setSalaryExceptionReason]=useState('');
   const [pendingReportModalOpen, setPendingReportModalOpen] = useState(false);
   const [pendingReportEmployees, setPendingReportEmployees] = useState([]);
   const [loadingPendingReport, setLoadingPendingReport] = useState(false);
@@ -103,7 +109,7 @@ export function EmployeeDetailPage() {
     setEmployee(response.data);
     setForm({
       ...emptyEmployeeForm(),
-      ...Object.fromEntries(editableFields.map((field) => [field, ['birth_date', 'rg_issue_date', 'admission_date'].includes(field) ? toDateInput(response.data[field]) : response.data[field] ?? ''])),
+      ...Object.fromEntries(editableFields.map((field) => [field, ['birth_date', 'rg_issue_date', 'admission_date'].includes(field) ? toDateInput(response.data[field]) : field==='cpf'?maskCpfInput(response.data[field]):['phone','alternate_phone'].includes(field)?maskPhone(response.data[field]):response.data[field] ?? ''])),
     });
     setSalaryForm((current) => ({ ...current, salary: response.data.current_salary ?? '' }));
     setMealForm((current) => ({ ...current, amount: response.data.meal_allowance ?? '' }));
@@ -129,15 +135,21 @@ export function EmployeeDetailPage() {
       .then((response) => setSectors(response.data))
       .catch(() => toast.error('Não foi possível carregar os setores.'));
   }, []);
+  useEffect(()=>{let active=true;if(!form.job_title||!form.sector_id){setStandard(null);return}api.get('/employees/salary-standards/match',{params:{job_title:form.job_title,sector_id:form.sector_id}}).then(r=>active&&setStandard(r.data)).catch(()=>active&&setStandard(null));return()=>{active=false}},[form.job_title,form.sector_id]);
 
   function setField(event) {
     const { name, value, type, checked } = event.target;
-    setForm((current) => ({ ...current, [name]: type === 'checkbox' ? checked : value }));
+    if(name==='pix_key_type'){setForm(current=>({...current,pix_key_type:value,pix_key:''}));return}
+    const masked=name==='cpf'?maskCpfInput(value):name==='phone'||name==='alternate_phone'?maskPhone(value):name==='pix_key'?form.pix_key_type==='CPF'?maskCpfInput(value):form.pix_key_type==='CNPJ'?formatCnpj(value):form.pix_key_type==='Celular'?maskPhone(value):value:value;
+    setForm((current) => ({ ...current, [name]: type === 'checkbox' ? checked : masked }));
   }
 
   function buildEmployeePayload() {
     const payload = { ...form };
     if (!canSalaryManage) delete payload.current_salary;
+    payload.apply_standard_salary=applyStandard;
+    payload.salary_effective_from=salaryEffective||undefined;
+    payload.salary_exception_reason=salaryExceptionReason||undefined;
     if (!canMealManage) delete payload.meal_allowance;
     return payload;
   }
@@ -330,6 +342,8 @@ export function EmployeeDetailPage() {
       ['admission_date', 'Data de admissão'],
       ['job_title', 'Cargo'],
       ['current_salary', 'Salário atual'],
+      ['pix_key','Chave Pix'],
+      ['pix_key_type','Tipo de chave Pix'],
       ['meal_allowance', 'Vale alimentação informado'],
       ['employment_status', 'Situação funcional'],
       ['voter_registration', 'Título de eleitor'],
@@ -407,8 +421,10 @@ export function EmployeeDetailPage() {
           <div><span>Setor</span><strong>{employee.sector_name ? `${employee.sector_name}${employee.sector_is_active === false ? ' — inativo' : ''}` : 'Não informado'}</strong></div>
           <div><span>Admissão</span><strong>{formatDate(employee.admission_date)}</strong></div>
           <div><span>Salário atual</span><strong>{formatMoney(employee.current_salary)}</strong></div>
+          {employee.salary_exception_reason&&<div><span>Regra salarial</span><strong>Personalizado · {employee.salary_exception_reason}</strong></div>}
           <div><span>Vale alimentação</span><strong>{formatMoney(employee.meal_allowance)}</strong></div>
-          <div><span>Chave Pix</span><strong>{employee.pix_key || '-'}</strong></div>
+          <div><span>Chave Pix</span><strong>{employee.pix_key_type?employee.pix_key_type+' · ':''}{employee.pix_key || '-'}</strong></div>
+          <div><span>Telefone</span><strong>{employee.phone?maskPhone(employee.phone):'-'}</strong></div>
           <div><span>Endereço</span><strong>{[employee.street, employee.address_number, employee.neighborhood, employee.city, employee.state].filter(Boolean).join(', ') || '-'}</strong></div>
         </div>
       )}
@@ -426,8 +442,8 @@ export function EmployeeDetailPage() {
               { name: 'rg_issuer', label: 'Órgão expedidor do RG' },
               { name: 'rg_state', label: 'UF do RG', maxLength: 2 },
               { name: 'rg_issue_date', label: 'Data de emissão do RG', type: 'date' },
-              { name: 'phone', label: 'Telefone celular' },
-              { name: 'alternate_phone', label: 'Telefone alternativo' },
+              { name: 'phone', label: 'Telefone celular',inputMode:'tel' },
+              { name: 'alternate_phone', label: 'Telefone alternativo',inputMode:'tel' },
               { name: 'email', label: 'E-mail' },
               { name: 'marital_status', label: 'Estado civil', type: 'select', options: maritalStatusOptions },
               ...(form.marital_status === 'casado' || form.marital_status === 'união estável' ? [{ name: 'spouse_name', label: 'Nome do cônjuge' }] : []),
@@ -457,9 +473,10 @@ export function EmployeeDetailPage() {
                     .filter((sector) => sector.is_active !== false || sector.id === employee.sector_id)
                     .map((sector) => ({ value: sector.id, label: `${sector.name}${sector.is_active === false ? ' — inativo' : ''}` })),
                 },
-                ...(canSalaryManage ? [{ name: 'current_salary', label: 'Salário atual', type: 'number' }] : []),
-                ...(canMealManage ? [{ name: 'meal_allowance', label: 'Vale-alimentação', type: 'number' }] : []),
-                { name: 'pix_key', label: 'Chave Pix' },
+                ...(canSalaryManage ? [{ name: 'current_salary', label: 'Salário atual', type: 'money',disabled:!!standard&&!canStandardManage }] : []),
+                ...(canMealManage ? [{ name: 'meal_allowance', label: 'Vale-alimentação', type: 'money' }] : []),
+                { name: 'pix_key_type',label:'Tipo de chave Pix',type:'select',options:pixTypes },
+                { name: 'pix_key', label: 'Chave Pix',inputMode:['CPF','CNPJ','Celular'].includes(form.pix_key_type)?'numeric':form.pix_key_type==='E-mail'?'email':'text' },
                 { name: 'employment_status', label: 'Situação funcional', type: 'select', options: Object.entries(statusLabels).map(([value, label]) => ({ value, label })) },
                 { name: 'ctps_number', label: 'CTPS número (opcional)' },
                 { name: 'ctps_series', label: 'CTPS série (opcional)' },
@@ -471,6 +488,7 @@ export function EmployeeDetailPage() {
                 { name: 'military_certificate', label: 'Certificado militar' },
                 { name: 'notes', label: 'Observações', type: 'textarea' },
               ]} />
+              {standard&&<div className="employees-page__salary-standard"><strong>Padrão do cargo e setor: {formatMoney(standard.salary)}</strong><p>Salário atual: {formatMoney(employee.current_salary)} · {form.job_title} · {sectors.find(item=>item.id===form.sector_id)?.name}</p>{employee.salary_exception_reason&&<p>Salário personalizado: {employee.salary_exception_reason}</p>}{Number(standard.salary)<Number(employee.current_salary)&&<p>O padrão é inferior ao salário atual. O salário será preservado.</p>}{Number(standard.salary)>Number(employee.current_salary)&&canStandardManage&&<label><input type="checkbox" checked={applyStandard} onChange={e=>setApplyStandard(e.target.checked)}/>Aplicar padrão salarial com autorização administrativa</label>}{applyStandard&&<label>Vigência<input type="date" value={salaryEffective} onChange={e=>setSalaryEffective(e.target.value)}/></label>}{canStandardManage&&form.current_salary&&Number(form.current_salary)!==Number(standard.salary)&&<label>Motivo da exceção salarial<input value={salaryExceptionReason} onChange={e=>setSalaryExceptionReason(e.target.value)}/></label>}</div>}
             </>
           )}
           {canEdit && <button className="button button_primary employees-page__save" type="submit" disabled={saving}><Save size={18} /><span>{saving ? 'Salvando...' : 'Salvar ficha'}</span></button>}
@@ -562,7 +580,7 @@ export function EmployeeDetailPage() {
         <div className="panel employees-page__stack">
           {canSalaryManage && (
             <form className="employees-page__inline-form" onSubmit={saveSalary}>
-              <input className="field__input" type="number" step="0.01" min="0" value={salaryForm.salary} onChange={(event) => setSalaryForm({ ...salaryForm, salary: event.target.value })} required />
+              <MoneyInput className="field__input" value={salaryForm.salary} onChange={value=>setSalaryForm({...salaryForm,salary:value})} required disabled={!!standard&&!canStandardManage}/>
               <input className="field__input" type="date" value={salaryForm.effective_from} onChange={(event) => setSalaryForm({ ...salaryForm, effective_from: event.target.value })} />
               <input className="field__input" placeholder="Motivo" value={salaryForm.reason} onChange={(event) => setSalaryForm({ ...salaryForm, reason: event.target.value })} />
               <button className="button button_primary" type="submit">Atualizar salário</button>
@@ -576,7 +594,7 @@ export function EmployeeDetailPage() {
         <div className="panel employees-page__stack">
           {canMealManage && (
             <form className="employees-page__inline-form" onSubmit={saveMeal}>
-              <input className="field__input" type="number" step="0.01" min="0" value={mealForm.amount} onChange={(event) => setMealForm({ ...mealForm, amount: event.target.value })} required />
+              <MoneyInput className="field__input" value={mealForm.amount} onChange={value=>setMealForm({...mealForm,amount:value})} required />
               <input className="field__input" type="date" value={mealForm.effective_from} onChange={(event) => setMealForm({ ...mealForm, effective_from: event.target.value })} />
               <input className="field__input" placeholder="Motivo" value={mealForm.reason} onChange={(event) => setMealForm({ ...mealForm, reason: event.target.value })} />
               <button className="button button_primary" type="submit">Atualizar vale</button>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { pool } from '../backend/src/database/pool.js';
 import { buildPaymentPdf } from '../backend/src/controllers/employeePaymentController.js';
-import { finalizePayment, paymentItems, savePayment } from '../backend/src/services/employeePaymentService.js';
+import { finalizePayment, paymentItems, savePayment,setEmployeePaid } from '../backend/src/services/employeePaymentService.js';
 import { parsePaymentCents } from '../src/pages/EmployeesPage/paymentAmount.js';
 
 const id = '91234567-8901-4000-8000-000000000001';
@@ -22,14 +22,18 @@ test('valida valores em reais e recusa valores ou funcionários inválidos no se
   }
 });
 
-test('salva rascunho, exige conferência atual e finaliza apenas uma vez', async (t) => {
+test('salva rascunho, marca individualmente e finaliza somente após pagamento', async (t) => {
   let payment;
+  let confirmation=null;
   const audit = [];
   t.mock.method(pool, 'connect', async () => ({
     release() {},
     async query(sql, params) {
       if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql)) return {};
       if (sql.includes('FROM employees')) return { rows: [employee] };
+      if(sql.includes('FROM employee_payment_confirmations'))return {rows:confirmation?[structuredClone(confirmation)]:[]};
+      if(sql.startsWith('INSERT INTO employee_payment_confirmations')){confirmation={employee_id:id,paid_at:new Date(),paid_by:user};return {rows:[]}}
+      if(sql.includes('SET version=version+1')){payment={...payment,version:payment.version+1};return {rows:[structuredClone(payment)]}}
       if (sql.startsWith('SELECT')) return { rows: [structuredClone(payment)] };
       if (sql.startsWith('INSERT INTO audit_logs')) {
         audit.push(params[2]);
@@ -53,12 +57,15 @@ test('salva rascunho, exige conferência atual e finaliza apenas uma vez', async
   const originalPix = employee.pix_key;
   t.after(() => { employee.pix_key = originalPix; });
   const draft = await savePayment(null, { items: [item] }, user);
+  await assert.rejects(finalizePayment('1', draft.version, user), /pendente/);
+  const marked=await setEmployeePaid('1',id,{paid:true,version:draft.version},{id:user,permissions:[]});
+  assert.equal(marked.status,'Pago — aguardando finalização');
   employee.pix_key = null;
-  await assert.rejects(finalizePayment('1', draft.version, user), /chaves Pix pendentes/);
+  await assert.rejects(finalizePayment('1', marked.version, user), /chaves Pix pendentes/);
   employee.pix_key = 'novo@example.invalid';
-  await assert.rejects(finalizePayment('1', draft.version, user), /cadastro de um funcionário mudou/);
-  const reviewed = await savePayment('1', { version: draft.version, items: [item] }, user);
-  await assert.rejects(finalizePayment('1', draft.version, user), { status: 409 });
+  await assert.rejects(finalizePayment('1', marked.version, user), /cadastro de um funcionário mudou/);
+  const reviewed = await savePayment('1', { version: marked.version, items: [item] }, user);
+  await assert.rejects(finalizePayment('1', marked.version, user), { status: 409 });
   const finalized = await finalizePayment('1', reviewed.version, user);
   employee.pix_key = 'posterior@example.invalid';
   const retry = await finalizePayment('1', reviewed.version, user);
@@ -66,7 +73,7 @@ test('salva rascunho, exige conferência atual e finaliza apenas uma vez', async
   assert.equal(retry.finalized_at.getTime(), finalized.finalized_at.getTime());
   assert.equal(retry.items[0].pix_key, 'novo@example.invalid');
   await assert.rejects(savePayment('1', { version: finalized.version, items: [item] }, user), { status: 409 });
-  assert.deepEqual(audit, ['create_draft', 'update_draft', 'finalize']);
+  assert.deepEqual(audit, ['create_draft','employee_paid', 'update_draft', 'finalize']);
 });
 
 test('gera PDF da relação com várias páginas e chaves Pix fictícias', async () => {

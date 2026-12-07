@@ -2,6 +2,7 @@ import { transaction } from '../database/pool.js';
 import { hasPermission } from './permissionService.js';
 import { logAudit } from './auditService.js';
 import { httpError } from '../utils/httpError.js';
+import {matchingStandard} from './employeeSalaryStandardService.js';
 
 const fields = { current_salary: 'salary', meal_allowance: 'meal_allowance' };
 export function canManageCompensation(user, field) {
@@ -22,7 +23,7 @@ export async function compensationEmployees(user) {
 }
 export function validateCompensation(body, current, user) {
   assertAccess(user);
-  if (!body || Object.keys(body).some((key) => ![...Object.keys(fields), 'expected', 'effective_from'].includes(key))) throw httpError(400, 'Campos não autorizados.');
+  if (!body || Object.keys(body).some((key) => ![...Object.keys(fields), 'expected', 'effective_from','salary_exception_reason'].includes(key))) throw httpError(400, 'Campos não autorizados.');
   if (body.effective_from && (!/^\d{4}-\d{2}-\d{2}$/.test(body.effective_from) || !Number.isFinite(Date.parse(body.effective_from)) || new Date(body.effective_from).toISOString().slice(0, 10) !== body.effective_from)) throw httpError(400, 'Data de vigência inválida.', { field: 'effective_from' });
   const changes = [];
   for (const field of Object.keys(fields)) {
@@ -42,10 +43,18 @@ export function validateCompensation(body, current, user) {
 export async function updateCompensation(id, body, user) {
   assertAccess(user);
   return transaction(async (client) => {
-    const current = (await client.query(`SELECT id, full_name, current_salary, meal_allowance FROM employees
+    const current = (await client.query(`SELECT id, full_name, current_salary, meal_allowance,job_title,sector_id FROM employees
       WHERE id = $1 AND deleted_at IS NULL AND employment_status = 'ativo' FOR UPDATE`, [id])).rows[0];
     if (!current) throw httpError(404, 'Funcionário ativo não encontrado.');
     const changes = validateCompensation(body, current, user);
+    if(changes.some(change=>change.field==='current_salary')){
+      const standard=await matchingStandard(client,current.job_title,current.sector_id);
+      if(standard){
+        if(!hasPermission(user,'employees.salary_standards.manage'))throw httpError(403,'Salário sujeito a padrão exige autorização administrativa.');
+        if(Number(body.current_salary)!==Number(standard.salary)&&!String(body.salary_exception_reason||'').trim())throw httpError(400,'Informe o motivo da exceção salarial.');
+        await client.query('UPDATE employees SET salary_exception_reason=$2,salary_exception_from=COALESCE($3::date,CURRENT_DATE),salary_exception_by=$4,salary_exception_at=now() WHERE id=$1',[id,Number(body.current_salary)===Number(standard.salary)?null:String(body.salary_exception_reason).trim(),body.effective_from||null,user.id]);
+      }
+    }
     for (const change of changes) {
       const { field, previous, value } = change;
       await client.query(`UPDATE employees SET ${field} = $1, updated_by = $2, updated_at = NOW() WHERE id = $3`, [value, user.id, id]);

@@ -5,6 +5,8 @@ import { transaction } from '../database/pool.js';
 import { logAudit } from './auditService.js';
 import { hasPermission } from './permissionService.js';
 import { httpError } from '../utils/httpError.js';
+import { digits,validCpf,validPhone,validEmail,normalizePix,pixTypes } from '../../../shared/employeeInput.js';
+import { matchingStandard } from './employeeSalaryStandardService.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '../../..');
@@ -15,7 +17,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}
 
 const employeeFields = [
   'full_name', 'birth_date', 'cpf', 'rg', 'rg_issuer', 'rg_state', 'rg_issue_date', 'phone', 'alternate_phone',
-  'email', 'pix_key', 'marital_status', 'spouse_name', 'zip_code', 'street', 'address_number', 'complement', 'neighborhood',
+  'email', 'pix_key', 'pix_key_type', 'marital_status', 'spouse_name', 'zip_code', 'street', 'address_number', 'complement', 'neighborhood',
   'city', 'state', 'admission_date', 'job_title', 'sector_id', 'current_salary', 'meal_allowance', 'employment_status', 'notes',
   'ctps_number', 'ctps_series', 'ctps_state', 'pis_pasep', 'voter_registration', 'voter_zone', 'voter_section',
   'military_certificate', 'registration_type', 'profile_completed',
@@ -36,6 +38,8 @@ const completeRequiredFields = [
   ['admission_date', 'Data de admissão'],
   ['job_title', 'Cargo'],
   ['current_salary', 'Salário atual'],
+  ['pix_key', 'Chave Pix'],
+  ['pix_key_type', 'Tipo de chave Pix'],
   ['meal_allowance', 'Vale alimentação'],
   ['employment_status', 'Situação funcional'],
   ['voter_registration', 'Título de eleitor'],
@@ -99,6 +103,7 @@ function normalizeDocumentType(value) {
 function validateQuickCreate(payload) {
   if (!payload.full_name) throw httpError(400, 'Informe o nome completo.');
   if (!payload.cpf) throw httpError(400, 'Informe o CPF.');
+  if (!payload.pix_key || !payload.pix_key_type) throw httpError(400, 'Informe a chave Pix e seu tipo.');
 }
 
 function getCompleteProfileMissingItems(employee, documentTypes = []) {
@@ -149,7 +154,7 @@ async function getActiveDocumentTypes(client, employeeId) {
   return result.rows.map((row) => row.document_type);
 }
 
-function buildEmployeePayload(body, { quick = false } = {}) {
+function buildEmployeePayload(body, { quick = false, existing = null } = {}) {
   const payload = {};
   for (const field of employeeFields) {
     if (!(field in body)) continue;
@@ -161,13 +166,55 @@ function buildEmployeePayload(body, { quick = false } = {}) {
   }
 
   if ('full_name' in payload && !payload.full_name) throw httpError(400, 'Informe o nome completo.');
-  if ('cpf' in payload && payload.cpf && payload.cpf.length !== 11) throw httpError(400, 'CPF inválido.');
+  if ('cpf' in payload && payload.cpf && payload.cpf!==existing?.cpf && !validCpf(payload.cpf)) throw httpError(400, 'CPF inválido.');
+  for(const key of ['phone','alternate_phone'])if(payload[key]&&digits(payload[key])!==digits(existing?.[key])){
+    if(!validPhone(payload[key])||(key==='phone'&&digits(payload[key]).replace(/^55(?=\d{11}$)/,'').length!==11))throw httpError(400,'Telefone inválido.');
+    payload[key]=digits(payload[key]).replace(/^55(?=\d{10,11}$)/,'');
+  }
+  if(payload.email&&payload.email!==existing?.email){if(!validEmail(payload.email))throw httpError(400,'E-mail inválido.');payload.email=payload.email.toLowerCase()}
+  if(payload.pix_key||payload.pix_key_type){
+    const type=payload.pix_key_type||existing?.pix_key_type,key=payload.pix_key||existing?.pix_key;
+    if(!pixTypes.includes(type)){
+      if(existing&&key===existing.pix_key&&!payload.pix_key_type){delete payload.pix_key_type;}
+      else throw httpError(400,'Selecione o tipo de chave Pix.');
+    }else{
+    if(key&&!(existing?.pix_key===key&&existing?.pix_key_type===type))try{payload.pix_key=normalizePix(type,key)}catch(error){throw httpError(400,error.message)}
+    payload.pix_key_type=type;
+    }
+  }
   if (payload.full_name) payload.normalized_name = normalizeName(payload.full_name);
   if (quick) {
     payload.registration_type = 'quick';
     payload.profile_completed = false;
   }
   return payload;
+}
+
+async function applySalaryStandard(client,payload,current,user,body){
+  const job=Object.hasOwn(payload,'job_title')?payload.job_title:current?.job_title,sector=Object.hasOwn(payload,'sector_id')?payload.sector_id:current?.sector_id;
+  const standard=await matchingStandard(client,job,sector);
+  if(!standard)return;
+  const admin=can(user,'employees.salary_standards.manage');
+  const incoming=payload.current_salary,currentSalary=Number(current?.current_salary||0),standardSalary=Number(standard.salary);
+  if(!current){
+    if(incoming!=null&&Number(incoming)!==standardSalary){
+      if(!admin||!String(body.salary_exception_reason||'').trim())throw httpError(403,'O salário segue o padrão do cargo e setor. Exceção exige autorização e motivo.');
+      payload.salary_exception_reason=String(body.salary_exception_reason).trim();payload.salary_exception_from=body.salary_effective_from||new Date().toISOString().slice(0,10);payload.salary_exception_by=user.id;payload.salary_exception_at=new Date();
+    }else payload.current_salary=standardSalary;
+    return;
+  }
+  if(body.apply_standard_salary===true){
+    if(!admin)throw httpError(403,'Aplicação do padrão salarial exige autorização administrativa.');
+    if(standardSalary<currentSalary)throw httpError(409,'O padrão é inferior ao salário atual. O salário foi preservado.');
+    payload.current_salary=standardSalary;payload.salary_exception_reason=null;payload.salary_exception_from=null;payload.salary_exception_by=null;payload.salary_exception_at=null;
+  }else if(incoming!=null&&Number(incoming)!==currentSalary){
+    if(!admin)throw httpError(403,'Alteração salarial sujeita a padrão exige autorização administrativa.');
+    if(Number(incoming)<currentSalary)throw httpError(409,'Redução salarial automática não permitida.');
+    if(Number(incoming)!==standardSalary){
+      const reason=String(body.salary_exception_reason||'').trim();if(!reason)throw httpError(400,'Informe o motivo da exceção salarial.');
+      payload.salary_exception_reason=reason;payload.salary_exception_from=body.salary_effective_from||new Date().toISOString().slice(0,10);payload.salary_exception_by=user.id;payload.salary_exception_at=new Date();
+    }else {payload.salary_exception_reason=null;payload.salary_exception_from=null;payload.salary_exception_by=null;payload.salary_exception_at=null}
+  }
 }
 
 function can(user, permission, manageFallback = false) {
@@ -317,6 +364,7 @@ export async function createEmployee(body, user, { quick = false, complete = fal
   return transaction(async (client) => {
     const payload = buildEmployeePayload(body, { quick });
     await assertValidSector(client, payload.sector_id);
+    await applySalaryStandard(client,payload,null,user,body);
     if (quick) {
       validateQuickCreate(payload);
     } else {
@@ -350,8 +398,9 @@ export async function createEmployee(body, user, { quick = false, complete = fal
 export async function updateEmployee(id, body, user) {
   return transaction(async (client) => {
     const current = await fetchEmployee(client, id);
-    const payload = buildEmployeePayload(body);
+    const payload = buildEmployeePayload(body,{existing:current});
     await assertValidSector(client, payload.sector_id, current.sector_id);
+    await applySalaryStandard(client,payload,current,user,body);
     const salaryWasSent = Object.prototype.hasOwnProperty.call(payload, 'current_salary');
     const mealWasSent = Object.prototype.hasOwnProperty.call(payload, 'meal_allowance');
     const nextSalary = payload.current_salary;
@@ -384,8 +433,8 @@ export async function updateEmployee(id, body, user) {
     if (salaryWasSent && Number(nextSalary) !== Number(current.current_salary)) {
       await client.query(
         `INSERT INTO employee_salary_history (employee_id, salary, effective_from, previous_salary, reason, created_by)
-         VALUES ($1, $2, CURRENT_DATE, $3, $4, $5)`,
-        [id, nextSalary, current.current_salary, 'Alteração cadastral', user.id],
+         VALUES ($1, $2, COALESCE($6::date,CURRENT_DATE), $3, $4, $5)`,
+        [id, nextSalary, current.current_salary, 'Alteração cadastral', user.id,body.salary_effective_from||null],
       );
       await logAudit(client, {
         entityType: 'employee',
@@ -428,8 +477,9 @@ export async function updateEmployee(id, body, user) {
 export async function completeEmployeeProfile(id, body, user) {
   return transaction(async (client) => {
     const current = await fetchEmployee(client, id);
-    const payload = buildEmployeePayload(body);
+    const payload = buildEmployeePayload(body,{existing:current});
     await assertValidSector(client, payload.sector_id, current.sector_id);
+    await applySalaryStandard(client,payload,current,user,body);
     const salaryWasSent = Object.prototype.hasOwnProperty.call(payload, 'current_salary');
     const mealWasSent = Object.prototype.hasOwnProperty.call(payload, 'meal_allowance');
     const nextSalary = payload.current_salary;
@@ -467,8 +517,8 @@ export async function completeEmployeeProfile(id, body, user) {
     if (salaryWasSent && Number(nextSalary) !== Number(current.current_salary)) {
       await client.query(
         `INSERT INTO employee_salary_history (employee_id, salary, effective_from, previous_salary, reason, created_by)
-         VALUES ($1, $2, CURRENT_DATE, $3, $4, $5)`,
-        [id, nextSalary, current.current_salary, 'Conclusão da ficha cadastral', user.id],
+         VALUES ($1, $2, COALESCE($6::date,CURRENT_DATE), $3, $4, $5)`,
+        [id, nextSalary, current.current_salary, 'Conclusão da ficha cadastral', user.id,body.salary_effective_from||null],
       );
       await logAudit(client, {
         entityType: 'employee',
@@ -545,10 +595,16 @@ export async function updateSalary(id, body, user) {
   if (salary === null) throw httpError(400, 'Informe o salário.');
   return transaction(async (client) => {
     const current = await fetchEmployee(client, id);
+    const standard=await matchingStandard(client,current.job_title,current.sector_id);
+    if(standard){
+      if(!can(user,'employees.salary_standards.manage'))throw httpError(403,'Alteração sujeita a padrão exige autorização administrativa.');
+      if(Number(salary)<Number(current.current_salary||0))throw httpError(409,'Redução salarial automática não permitida.');
+      if(Number(salary)!==Number(standard.salary)&&!String(body.reason||'').trim())throw httpError(400,'Informe o motivo da exceção salarial.');
+    }
     if (Number(salary) === Number(current.current_salary)) return redactEmployee(current, user);
     const updated = await client.query(
-      `UPDATE employees SET current_salary = $1, updated_by = $2, updated_at = NOW() WHERE id = $3 RETURNING *`,
-      [salary, user.id, id],
+      `UPDATE employees SET current_salary = $1, updated_by = $2, updated_at = NOW(),salary_exception_reason=$4,salary_exception_from=$5,salary_exception_by=$6,salary_exception_at=CASE WHEN $4::text IS NULL THEN NULL ELSE now() END WHERE id = $3 RETURNING *`,
+      [salary, user.id, id,standard&&Number(salary)!==Number(standard.salary)?String(body.reason).trim():null,standard&&Number(salary)!==Number(standard.salary)?body.effective_from||new Date().toISOString().slice(0,10):null,standard&&Number(salary)!==Number(standard.salary)?user.id:null],
     );
     await client.query(
       `INSERT INTO employee_salary_history (employee_id, salary, effective_from, previous_salary, reason, created_by)

@@ -3,12 +3,13 @@ import { ConfirmModal } from '../../components/ConfirmModal/ConfirmModal.jsx';
 import { api, getStoredUser } from '../../services/api.js';
 import { canAccessPermission } from '../../utils/permissions.js';
 import { downloadAuthenticatedFile } from '../../utils/downloadAuthenticatedFile.js';
+import {MoneyInput} from '../../components/MoneyInput.jsx';
 
 const money = (value) => value == null ? 'Não cadastrado' : Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Cuiaba', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const labels = { current_salary: 'salário', meal_allowance: 'vale-alimentação' };
 const reportDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Cuiaba' });
-const number = (value) => /^\d+(?:\.\d{3})*(?:,\d{1,2})?$/.test(value.trim()) ? Number(value.replaceAll('.', '').replace(',', '.')) : NaN;
+const number = (value) => /^\d+(?:\.\d{1,2})?$/.test(String(value).trim()) ? Number(value) : NaN;
 
 export function CompensationModal({ onClose }) {
   const [employees, setEmployees] = useState([]);
@@ -128,7 +129,7 @@ export function CompensationModal({ onClose }) {
               <label className="field">{label === 'salário' ? 'Salário atual' : 'Valor atual'}<input className="field__input" readOnly value={money(employee[field])} /></label>
               {employee[field] == null && <small>Complete este valor na ficha individual.</small>}
               {checked[field] && <>
-                <label className="field">Novo {label}<input className="field__input compensation-new" inputMode="decimal" placeholder="0,00" value={values[field] || ''} aria-invalid={!!errors[field]} aria-describedby={errors[field] ? `compensation-error-${field}` : undefined} onChange={(event) => { setValues({ ...values, [field]: event.target.value }); clearError(field); }} onBlur={() => { if (Number.isFinite(value)) setValues({ ...values, [field]: value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }); }} /></label>
+                <label className="field">Novo {label}<MoneyInput className="field__input compensation-new" value={values[field] || ''} aria-invalid={!!errors[field]} aria-describedby={errors[field] ? `compensation-error-${field}` : undefined} onChange={next=>{setValues({...values,[field]:next});clearError(field)}} /></label>
                 {errors[field] && <small id={`compensation-error-${field}`} role="alert" className="compensation-error">{errors[field]}</small>}
                 {Number.isFinite(value) && <small>Diferença: {money(difference)}{field === 'current_salary' && Number(employee[field]) > 0 ? ` (${(difference / Number(employee[field]) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%)` : ''}</small>}
               </>}

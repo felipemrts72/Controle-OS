@@ -1,6 +1,8 @@
 import express, { Router } from 'express';
 import * as payments from '../controllers/employeePaymentController.js';
 import * as compensation from '../controllers/employeeCompensationController.js';
+import * as standards from '../services/employeeSalaryStandardService.js';
+import {query as databaseQuery} from '../database/pool.js';
 import {
   auditIndex,
   advancesProfile,
@@ -46,7 +48,23 @@ paymentRoutes.get('/:id', payments.show);
 paymentRoutes.post('/', requireAnyPermission('employees.salary.manage', 'employees.manage'), payments.save);
 paymentRoutes.put('/:id', requireAnyPermission('employees.salary.manage', 'employees.manage'), payments.save);
 paymentRoutes.post('/:id/finalize', requireAnyPermission('employees.salary.manage', 'employees.manage'), payments.finalize);
+paymentRoutes.post('/:id/employees/:employeeId/paid',requireAnyPermission('employees.salary.manage','employees.manage','employees.payments.correct_finalized'),payments.mark);
 employeeRoutes.use('/payments', paymentRoutes);
+const salaryStandards=Router();
+const respond=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req)).then(result=>res.json(result)).catch(next);
+salaryStandards.get('/match',requireAnyPermission('employees.create','employees.edit','employees.manage','employees.salary.view'),respond(async req=>{
+ const match=await standards.matchingStandard({query:databaseQuery},req.query.job_title,req.query.sector_id);
+ return match?{id:match.id,job_title:match.job_title,sector_id:match.sector_id,salary:match.salary}:null;
+}));
+salaryStandards.use(requirePermission('employees.view'),requirePermission('employees.salary.view'),requireAnyPermission('employees.salary_standards.view','employees.salary_standards.manage'));
+salaryStandards.get('/',respond(()=>standards.listSalaryStandards()));
+salaryStandards.get('/options',respond(()=>standards.salaryStandardOptions()));
+salaryStandards.get('/:id',respond(req=>standards.getSalaryStandard(req.params.id)));
+salaryStandards.get('/:id/preview',respond(req=>standards.previewSalaryStandard(req.params.id,req.query.salary)));
+salaryStandards.post('/',requirePermission('employees.salary_standards.manage'),respond(req=>standards.saveSalaryStandard(null,req.body,req.user)));
+salaryStandards.put('/:id',requirePermission('employees.salary_standards.manage'),respond(req=>standards.saveSalaryStandard(req.params.id,req.body,req.user)));
+salaryStandards.post('/:id/deactivate',requirePermission('employees.salary_standards.manage'),respond(req=>standards.deactivateSalaryStandard(req.params.id,req.body.version,req.user)));
+employeeRoutes.use('/salary-standards',salaryStandards);
 employeeRoutes.get('/compensation/employees', compensation.employees);
 employeeRoutes.get('/compensation/report', compensation.report);
 employeeRoutes.get('/compensation/report-pdf', compensation.pdf);

@@ -14,7 +14,7 @@ import { selectPendingReportItems } from '../backend/src/controllers/employeeCon
 
 function completeEmployee(overrides = {}) {
   return {
-    id: 'employee-1', full_name: 'Funcionário Teste', birth_date: '1990-01-01', cpf: '12345678901',
+    id: 'employee-1', full_name: 'Funcionário Teste', birth_date: '1990-01-01', cpf: '39053344705',pix_key_type:'E-mail',pix_key:'teste@example.com',
     phone: '65999999999', marital_status: 'solteiro', zip_code: '78000000', street: 'Rua A',
     address_number: '1', neighborhood: 'Centro', city: 'Cuiabá', state: 'MT', admission_date: '2026-01-01',
     job_title: 'Operador', sector_name: 'Produção', current_salary: '3000', meal_allowance: '500',
@@ -76,7 +76,7 @@ test('cadastro e edição preservam campos legados, mas permitem que permaneçam
     release() {},
   });
   const user = { id: fixture.id, username: 'employee-pending-test', permissions: ['employees.manage'] };
-  const cpfSuffix = String(90000000000 + (Date.now() % 9999999999));
+  const cpfSuffix = '39053344705';
   const payload = withoutLegacyLaborIdentification({
     id: undefined,
     cpf: cpfSuffix,

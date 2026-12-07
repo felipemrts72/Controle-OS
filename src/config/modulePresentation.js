@@ -26,7 +26,6 @@ import {
 } from 'lucide-react';
 
 export const NAVIGATION_ENTRIES = [
- {type:'module',id:'finance',label:'Financeiro',icon:HandCoins,items:[['resumo','Visão geral','view'],['pagar','Contas a pagar','view'],['receber','Contas a receber','receivables.view'],['notas','Notas fiscais importadas','xml.import'],['cobrancas','Cobranças emitidas','charges.issue'],['contas','Contas bancárias','accounts.manage']].map(([path,label,permission])=>({to:'/financeiro/'+path,label,icon:HandCoins,permission:'finance.'+permission}))},
   {
     type: 'link', id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard,
     to: '/dashboard', permission: 'dashboard.view',
@@ -82,6 +81,8 @@ export const NAVIGATION_ENTRIES = [
     type: 'module', id: 'administrative', label: 'Administrativo', icon: Users,
     items: [
       { to: '/funcionarios', label: 'Funcionários', icon: IdCard, permission: 'employees.view', match: (path) => path === '/funcionarios' || path.startsWith('/funcionarios/') },
+      { to: '/administrativo/pagamentos', label: 'Pagamentos de funcionários', icon: HandCoins, permission: 'employees.salary.view', match: path=>path.startsWith('/administrativo/pagamentos') },
+      { to: '/administrativo/cargos-salarios', label: 'Cargos e salários', icon: Briefcase, permission: 'employees.salary_standards.view' },
       { to: '/ferias', label: 'Férias', icon: CalendarDays, permission: 'vacations.view', match: (path) => path === '/ferias' || path.startsWith('/ferias/') },
       { to: '/feriados', label: 'Feriados', icon: CalendarDays, permission: 'vacations.view' },
       { to: '/premios', label: 'Prêmios', icon: Trophy, permission: 'awards.view' },
@@ -89,6 +90,7 @@ export const NAVIGATION_ENTRIES = [
       { to: '/vales/relatorios', label: 'Relatórios de vales', icon: FileSearch, permission: 'advances.reports.view', match: (path) => path.startsWith('/vales/relatorios') },
     ],
   },
+ {type:'module',id:'finance',label:'Financeiro',icon:HandCoins,items:[['resumo','Visão geral','view'],['pagar','Contas a pagar','view'],['receber','Contas a receber','receivables.view'],['notas','Notas fiscais importadas','xml.import'],['cobrancas','Cobranças emitidas','charges.issue'],['contas','Contas bancárias','accounts.manage']].map(([path,label,permission])=>({to:'/financeiro/'+path,label,icon:HandCoins,permission:'finance.'+permission}))},
   {
     type: 'module', id: 'settings', label: 'Configurações', icon: Settings,
     items: [
@@ -201,6 +203,9 @@ export const PERMISSION_PRESENTATION = {
   'shipping.audit.view': permission('Expedição', null, 'Ver auditoria de expedições'),
 
   'employees.view': permission('Administrativo', 'Funcionários', 'Ver funcionários'),
+  'employees.salary_standards.view': permission('Administrativo', 'Cargos e salários', 'Consultar padrões salariais'),
+  'employees.salary_standards.manage': permission('Administrativo', 'Cargos e salários', 'Gerenciar padrões salariais'),
+  'employees.payments.correct_finalized': permission('Administrativo', 'Pagamentos de funcionários', 'Corrigir pagamentos finalizados'),
   'vacations.view': permission('Administrativo', 'Férias', 'Ver férias'),
   'vacations.absences.create': permission('Administrativo', 'Férias', 'Lançar faltas'),
   'vacations.absences.edit': permission('Administrativo', 'Férias', 'Editar faltas'),

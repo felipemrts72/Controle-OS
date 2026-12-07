@@ -93,6 +93,9 @@ const RAW_PERMISSIONS = [
   { code: 'employees.deactivate', name: 'Desativar funcionários', group_name: 'Funcionários' },
   { code: 'employees.salary.view', name: 'Ver salário de funcionários', group_name: 'Funcionários' },
   { code: 'employees.salary.manage', name: 'Gerenciar salário de funcionários', group_name: 'Funcionários' },
+  { code: 'employees.salary_standards.view', name: 'Consultar padrões salariais', group_name: 'Funcionários' },
+  { code: 'employees.salary_standards.manage', name: 'Gerenciar padrões salariais', group_name: 'Funcionários' },
+  { code: 'employees.payments.correct_finalized', name: 'Corrigir pagamentos finalizados', group_name: 'Funcionários' },
   { code: 'employees.meal_allowance.view', name: 'Ver vale alimentação', group_name: 'Funcionários' },
   { code: 'employees.meal_allowance.manage', name: 'Gerenciar vale alimentação', group_name: 'Funcionários' },
   { code: 'employees.documents.view', name: 'Ver documentos de funcionários', group_name: 'Funcionários' },
@@ -160,6 +163,7 @@ const PERMISSION_NAME_OVERRIDES = {
 
 function permissionModule(code) {
   if (code === 'dashboard.view') return 'Dashboard';
+  if (code.startsWith('finance.')) return 'Financeiro';
   if (code.startsWith('commercial.')) return 'Comercial';
   if (code.startsWith('orders.') || code.startsWith('services.') || code === 'tv.view') return 'Produção';
   if (code.startsWith('products.')) return 'Estoque';

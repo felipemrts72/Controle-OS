@@ -22,32 +22,42 @@ export const finalize = async (req, res, next) => {
   try { res.json(await payments.finalizePayment(req.params.id, req.body?.version, req.user.id)); }
   catch (error) { next(error); }
 };
+export const mark = async (req,res,next) => {
+  try { res.json(await payments.setEmployeePaid(req.params.id,req.params.employeeId,req.body,req.user)); }
+  catch(error){next(error)}
+};
 
-export async function buildPaymentPdf(payment, company) {
+export async function buildPaymentPdf(payment, company, filter = 'all') {
+  if(!['all','paid','pending'].includes(filter))throw httpError(400,'Filtro inválido.');
+  const items=(payment.items||[]).filter(row=>filter==='all'||(filter==='paid'?row.paid_at:!row.paid_at));
   const timeZone = 'America/Cuiaba';
   const date = formatDateTimeBR(payment.finalized_at || payment.created_at, timeZone);
   const context = createPdfDocument({
     title: 'Relação de pagamentos',
-    subtitle: `Pagamento nº ${payment.id} • ${payment.finalized_at ? 'Finalizado' : 'Rascunho'} • ${date}`,
+    subtitle: `Pagamento nº ${payment.id} • ${payment.reference||'Sem referência'} • ${payment.status|| (payment.finalized_at?'Finalizado':'Rascunho')} • ${date}`,
     company, timeZone,
   });
   addTable(context, {
     columns: [
-      { key: 'full_name', label: 'FUNCIONÁRIO', width: 0.37 },
-      { key: 'pix_key', label: 'Chave Pix', width: 0.43, format: (key) => key || 'Pendente' },
-      { key: 'amount_cents', label: 'Valor', width: 0.20, align: 'right', format: (cents) => formatCurrencyBR(cents / 100) },
+      { key: 'full_name', label: 'FUNCIONÁRIO', width: 0.27 },
+      { key: 'pix_key_type', label: 'TIPO', width: 0.11, format: key=>key||'—' },
+      { key: 'pix_key', label: 'CHAVE PIX', width: 0.32, format: (key) => key || 'Pendente' },
+      { key: 'amount_cents', label: 'VALOR', width: 0.16, align: 'right', format: (cents) => formatCurrencyBR(cents / 100) },
+      { key: 'paid_at', label: 'SITUAÇÃO', width: 0.14,format: key=>key?'Pago':payment.legacy_confirmation_unknown?'Não informado':'Pendente' },
     ],
-    rows: payment.items,
+    rows: items,
     keepWithNextHeight: 38,
   });
-  addTotalLine(context, 'TOTAL GERAL', formatCurrencyBR(payment.total_cents / 100));
+  addTotalLine(context, 'TOTAL DA RELAÇÃO', formatCurrencyBR(payment.total_cents / 100));
+  addTotalLine(context, 'VALOR CONFIRMADO', formatCurrencyBR((payment.paid_cents||0) / 100));
+  addTotalLine(context, 'VALOR PENDENTE', formatCurrencyBR((payment.pending_cents??payment.total_cents) / 100));
   return finalizePdf(context);
 }
 
 export const pdf = async (req, res, next) => {
   try {
     const payment = await payments.getPayment(req.params.id);
-    if (!payment.finalized_at) throw httpError(409, 'Finalize e confirme a relação antes de gerar o PDF.');
-    sendPdfResponse(res, await buildPaymentPdf(payment, await getCompanyPdfData()), `pagamento-${payment.id}.pdf`);
+    const filter=req.query.filter||'all';
+    sendPdfResponse(res, await buildPaymentPdf(payment, await getCompanyPdfData(),filter), `pagamento-${payment.id}-${filter}.pdf`);
   } catch (error) { next(error); }
 };

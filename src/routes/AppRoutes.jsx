@@ -29,6 +29,8 @@ import { EmployeesPage } from '../pages/EmployeesPage/EmployeesPage.jsx';
 import { EmployeeQuickCreatePage } from '../pages/EmployeesPage/EmployeeQuickCreatePage.jsx';
 import { EmployeeCreatePage } from '../pages/EmployeesPage/EmployeeCreatePage.jsx';
 import { EmployeeDetailPage } from '../pages/EmployeesPage/EmployeeDetailPage.jsx';
+import { EmployeePaymentsPage } from '../pages/EmployeesPage/EmployeePaymentsPage.jsx';
+import { SalaryStandardsPage } from '../pages/EmployeesPage/SalaryStandardsPage.jsx';
 import { AdvancesPage } from '../pages/AdvancesPage/AdvancesPage.jsx';
 import { VacationsPage } from '../pages/VacationsPage/VacationsPage.jsx';
 import { HolidaysPage } from '../pages/HolidaysPage.jsx';
@@ -184,6 +186,10 @@ export function AppRoutes() {
         <Route path="/funcionarios/novo" element={<RoleRoute permission="employees.create"><EmployeeCreatePage /></RoleRoute>} />
         <Route path="/funcionarios/cadastro-rapido" element={<RoleRoute permission="employees.create"><EmployeeQuickCreatePage /></RoleRoute>} />
         <Route path="/funcionarios/:id" element={<RoleRoute permission="employees.view"><EmployeeDetailPage /></RoleRoute>} />
+        <Route path="/administrativo/pagamentos" element={<RoleRoute permission="employees.salary.view"><EmployeePaymentsPage /></RoleRoute>} />
+        <Route path="/administrativo/pagamentos/novo" element={<RoleRoute permission="employees.salary.view"><EmployeePaymentsPage /></RoleRoute>} />
+        <Route path="/administrativo/pagamentos/:id" element={<RoleRoute permission="employees.salary.view"><EmployeePaymentsPage /></RoleRoute>} />
+        <Route path="/administrativo/cargos-salarios" element={<RoleRoute permission="employees.salary_standards.view"><SalaryStandardsPage /></RoleRoute>} />
         <Route path="/ferias" element={<RoleRoute permission="vacations.view"><VacationsPage /></RoleRoute>} />
         <Route path="/feriados" element={<RoleRoute permission="vacations.view"><HolidaysPage /></RoleRoute>} />
         <Route path="/ferias/:employeeId" element={<RoleRoute permission="vacations.view"><VacationsPage /></RoleRoute>} />

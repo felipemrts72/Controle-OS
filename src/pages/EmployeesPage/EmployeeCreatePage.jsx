@@ -5,6 +5,8 @@ import { api, getStoredUser } from '../../services/api.js';
 import { useToast } from '../../components/ToastProvider/ToastProvider.jsx';
 import { canAccessPermission } from '../../utils/permissions.js';
 import { maritalStatusOptions, statusLabels } from './employeeUtils.js';
+import {MoneyInput} from '../../components/MoneyInput.jsx';
+import {formatCpf,formatCnpj,formatPhone,pixTypes} from '../../../shared/employeeInput.js';
 import './EmployeesPage.css';
 
 const emptyForm = {
@@ -33,6 +35,7 @@ const emptyForm = {
   current_salary: '',
   meal_allowance: '0',
   pix_key: '',
+  pix_key_type: '',
   employment_status: 'ativo',
   ctps_number: '',
   ctps_series: '',
@@ -60,17 +63,23 @@ export function EmployeeCreatePage() {
   const [addressFile, setAddressFile] = useState(null);
   const [saving, setSaving] = useState(false);
   const [sectors, setSectors] = useState([]);
+  const [standard,setStandard]=useState(null);
 
   useEffect(() => {
     api.get('/sectors')
       .then((response) => setSectors(response.data.filter((sector) => sector.is_active !== false)))
       .catch(() => toast.error('Não foi possível carregar os setores.'));
   }, []);
+  useEffect(()=>{let active=true;if(!form.job_title.trim()||!form.sector_id){setStandard(null);return}api.get('/employees/salary-standards/match',{params:{job_title:form.job_title,sector_id:form.sector_id}}).then(r=>{if(active){setStandard(r.data);if(r.data)setForm(current=>({...current,current_salary:r.data.salary}))}}).catch(()=>active&&setStandard(null));return()=>{active=false}},[form.job_title,form.sector_id]);
 
   if (!canCreate) return <Navigate to="/acesso-negado" replace />;
 
   function setField(event) {
-    const { name, value } = event.target;
+    const { name } = event.target;let value=event.target.value;
+    if(name==='pix_key_type'){setForm(current=>({...current,pix_key_type:value,pix_key:''}));return}
+    if(name==='cpf')value=formatCpf(value);
+    if(name==='phone'||name==='alternate_phone')value=formatPhone(value);
+    if(name==='pix_key')value=form.pix_key_type==='CPF'?formatCpf(value):form.pix_key_type==='CNPJ'?formatCnpj(value):form.pix_key_type==='Celular'?formatPhone(value):value;
     setForm((current) => ({ ...current, [name]: value }));
   }
 
@@ -132,13 +141,13 @@ export function EmployeeCreatePage() {
           <div className="form-grid">
             <label className="field"><span className="field__label">Nome completo <RequiredMark /></span><input className="field__input" name="full_name" value={form.full_name} onChange={setField} required /></label>
             <label className="field"><span className="field__label">Data de nascimento <RequiredMark /></span><input className="field__input" name="birth_date" type="date" value={form.birth_date} onChange={setField} required /></label>
-            <label className="field"><span className="field__label">CPF <RequiredMark /></span><input className="field__input" name="cpf" value={form.cpf} onChange={setField} required /></label>
+            <label className="field"><span className="field__label">CPF <RequiredMark /></span><input className="field__input" name="cpf" inputMode="numeric" value={form.cpf} onChange={setField} required /></label>
             <label className="field"><span className="field__label">RG</span><input className="field__input" name="rg" value={form.rg} onChange={setField} /></label>
             <label className="field"><span className="field__label">Órgão expedidor do RG</span><input className="field__input" name="rg_issuer" value={form.rg_issuer} onChange={setField} /></label>
             <label className="field"><span className="field__label">UF do RG</span><input className="field__input" name="rg_state" value={form.rg_state} onChange={setField} maxLength={2} /></label>
             <label className="field"><span className="field__label">Data de emissão do RG</span><input className="field__input" name="rg_issue_date" type="date" value={form.rg_issue_date} onChange={setField} /></label>
-            <label className="field"><span className="field__label">Telefone celular <RequiredMark /></span><input className="field__input" name="phone" value={form.phone} onChange={setField} required /></label>
-            <label className="field"><span className="field__label">Telefone alternativo</span><input className="field__input" name="alternate_phone" value={form.alternate_phone} onChange={setField} /></label>
+            <label className="field"><span className="field__label">Telefone celular <RequiredMark /></span><input className="field__input" name="phone" inputMode="tel" value={form.phone} onChange={setField} required /></label>
+            <label className="field"><span className="field__label">Telefone alternativo</span><input className="field__input" name="alternate_phone" inputMode="tel" value={form.alternate_phone} onChange={setField} /></label>
             <label className="field"><span className="field__label">E-mail</span><input className="field__input" name="email" type="email" value={form.email} onChange={setField} /></label>
             <label className="field">
               <span className="field__label">Estado civil <RequiredMark /></span>
@@ -176,9 +185,11 @@ export function EmployeeCreatePage() {
                 {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
               </select>
             </label>
-            <label className="field"><span className="field__label">Salário atual <RequiredMark /></span><input className="field__input" name="current_salary" type="number" step="0.01" min="0" value={form.current_salary} onChange={setField} required /></label>
-            <label className="field"><span className="field__label">Vale alimentação <RequiredMark /></span><input className="field__input" name="meal_allowance" type="number" step="0.01" min="0" value={form.meal_allowance} onChange={setField} required /></label>
-            <label className="field"><span className="field__label">Chave Pix</span><input className="field__input" name="pix_key" value={form.pix_key} onChange={setField} /></label>
+            <label className="field"><span className="field__label">Salário atual <RequiredMark /></span><MoneyInput className="field__input" value={form.current_salary} onChange={value=>setForm(current=>({...current,current_salary:value}))} required disabled={!!standard&&!canAccessPermission(user,'employees.salary_standards.manage')}/>{standard&&<small>Obtido do padrão de {standard.job_title} em {sectors.find(item=>item.id===standard.sector_id)?.name}.</small>}</label>
+            {standard&&canAccessPermission(user,'employees.salary_standards.manage')&&form.current_salary&&Number(form.current_salary)!==Number(standard.salary)&&<label className="field"><span className="field__label">Motivo da exceção salarial</span><input className="field__input" name="salary_exception_reason" value={form.salary_exception_reason||''} onChange={setField} required/></label>}
+            <label className="field"><span className="field__label">Vale alimentação <RequiredMark /></span><MoneyInput className="field__input" value={form.meal_allowance} onChange={value=>setForm(current=>({...current,meal_allowance:value}))} required /></label>
+            <label className="field"><span className="field__label">Tipo de chave Pix <RequiredMark /></span><select className="field__input" name="pix_key_type" value={form.pix_key_type} onChange={setField} required><option value="">Selecione</option>{pixTypes.map(type=><option key={type}>{type}</option>)}</select></label>
+            <label className="field"><span className="field__label">Chave Pix <RequiredMark /></span><input className="field__input" name="pix_key" inputMode={['CPF','CNPJ','Celular'].includes(form.pix_key_type)?'numeric':form.pix_key_type==='E-mail'?'email':'text'} value={form.pix_key} onChange={setField} required /></label>
             <label className="field">
               <span className="field__label">Situação funcional <RequiredMark /></span>
               <select className="field__input" name="employment_status" value={form.employment_status} onChange={setField} required>

@@ -4,6 +4,8 @@ import { Save } from 'lucide-react';
 import { api, getStoredUser } from '../../services/api.js';
 import { useToast } from '../../components/ToastProvider/ToastProvider.jsx';
 import { canAccessPermission } from '../../utils/permissions.js';
+import {MoneyInput} from '../../components/MoneyInput.jsx';
+import {formatCpf,formatPhone,formatCnpj,pixTypes} from '../../../shared/employeeInput.js';
 import './EmployeesPage.css';
 
 const emptyForm = {
@@ -22,6 +24,7 @@ const emptyForm = {
   current_salary: '',
   meal_allowance: '',
   pix_key: '',
+  pix_key_type: '',
   job_title: '',
   sector_id: '',
 };
@@ -35,17 +38,24 @@ export function EmployeeQuickCreatePage() {
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState(null);
   const [sectors, setSectors] = useState([]);
+  const [standard,setStandard]=useState(null);
 
   useEffect(() => {
     api.get('/sectors')
       .then((response) => setSectors(response.data.filter((sector) => sector.is_active !== false)))
       .catch(() => toast.error('Não foi possível carregar os setores.'));
   }, []);
+  useEffect(()=>{let active=true;if(!form.job_title.trim()||!form.sector_id){setStandard(null);return}api.get('/employees/salary-standards/match',{params:{job_title:form.job_title,sector_id:form.sector_id}}).then(r=>{if(active){setStandard(r.data);if(r.data)setForm(current=>({...current,current_salary:r.data.salary}))}}).catch(()=>active&&setStandard(null));return()=>{active=false}},[form.job_title,form.sector_id]);
 
   if (!canCreate) return <Navigate to="/acesso-negado" replace />;
 
   function setField(event) {
-    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+    const {name}=event.target;let value=event.target.value;
+    if(name==='pix_key_type'){setForm(current=>({...current,pix_key_type:value,pix_key:''}));return}
+    if(name==='cpf')value=formatCpf(value);
+    if(name==='phone'||name==='alternate_phone')value=formatPhone(value);
+    if(name==='pix_key')value=form.pix_key_type==='CPF'?formatCpf(value):form.pix_key_type==='CNPJ'?formatCnpj(value):form.pix_key_type==='Celular'?formatPhone(value):value;
+    setForm((current) => ({ ...current, [name]: value }));
   }
 
   async function save(event) {
@@ -89,7 +99,7 @@ export function EmployeeQuickCreatePage() {
               </label>
               <label className="field">
                 <span className="field__label">CPF <span className="employees-page__required">*</span></span>
-                <input className="field__input" name="cpf" value={form.cpf} onChange={setField} required />
+                <input className="field__input" name="cpf" inputMode="numeric" value={form.cpf} onChange={setField} required />
               </label>
             </div>
           </section>
@@ -152,15 +162,18 @@ export function EmployeeQuickCreatePage() {
             <div className="form-grid">
               <label className="field">
                 <span className="field__label">Salário atual</span>
-                <input className="field__input" name="current_salary" type="number" step="0.01" min="0" value={form.current_salary} onChange={setField} />
+                <MoneyInput className="field__input" value={form.current_salary} onChange={value=>setForm(current=>({...current,current_salary:value}))} disabled={!!standard&&!canAccessPermission(user,'employees.salary_standards.manage')} />
+                {standard&&<small>Obtido do padrão de {standard.job_title} em {sectors.find(item=>item.id===standard.sector_id)?.name}.</small>}
               </label>
+              {standard&&canAccessPermission(user,'employees.salary_standards.manage')&&form.current_salary&&Number(form.current_salary)!==Number(standard.salary)&&<label className="field"><span className="field__label">Motivo da exceção salarial</span><input className="field__input" name="salary_exception_reason" value={form.salary_exception_reason||''} onChange={setField} required/></label>}
               <label className="field">
                 <span className="field__label">Valor do vale alimentação</span>
-                <input className="field__input" name="meal_allowance" type="number" step="0.01" min="0" value={form.meal_allowance} onChange={setField} />
+                <MoneyInput className="field__input" value={form.meal_allowance} onChange={value=>setForm(current=>({...current,meal_allowance:value}))} />
               </label>
+              <label className="field"><span className="field__label">Tipo de chave Pix *</span><select className="field__input" name="pix_key_type" value={form.pix_key_type} onChange={setField} required><option value="">Selecione</option>{pixTypes.map(type=><option key={type}>{type}</option>)}</select></label>
               <label className="field">
-                <span className="field__label">Chave Pix</span>
-                <input className="field__input" name="pix_key" value={form.pix_key} onChange={setField} />
+                <span className="field__label">Chave Pix *</span>
+                <input className="field__input" name="pix_key" inputMode={['CPF','CNPJ','Celular'].includes(form.pix_key_type)?'numeric':form.pix_key_type==='E-mail'?'email':'text'} value={form.pix_key} onChange={setField} required />
               </label>
             </div>
           </section>
