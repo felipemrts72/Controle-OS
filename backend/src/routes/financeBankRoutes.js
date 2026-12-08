@@ -8,42 +8,58 @@ import { asaasAdapter } from '../services/asaasAdapter.js';
 import { financeAudit } from '../services/financePayables.js';
 import { requestCharge, cancelCharge } from '../services/financeCharges.js';
 import { staticPix } from '../services/financePix.js';
+import { asaasSetupRoutes } from './financeAsaasRoutes.js';
 
 export const financeBankRoutes=express.Router();
+financeBankRoutes.use('/asaas',asaasSetupRoutes);
 const run=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req)).then(x=>res.json(x)).catch(next);
 const manage=requirePermission('finance.integrations.manage');
 const read=requirePermission('finance.receivables.view');
 const commercial=requirePermission('commercial.sales.finance');
 financeBankRoutes.get('/integrations',manage,run(async()=>({
   encryptionConfigured:/^[a-f0-9]{64}$/i.test(process.env.FINANCE_ENCRYPTION_KEY||''),
-  items:(await query(`SELECT i.id,i.account_id,a.name account,i.provider,i.environment,i.enabled,i.production_authorized,i.connection_status,i.tested_at FROM finance_integrations i JOIN finance_accounts a ON a.id=i.account_id ORDER BY a.name`)).rows,
+  items:(await query(`SELECT i.id,i.account_id,a.name account,i.provider,i.environment,i.enabled,i.production_authorized,i.connection_status,i.tested_at,i.last_test_at FROM finance_integrations i JOIN finance_accounts a ON a.id=i.account_id ORDER BY a.name`)).rows,
 })));
 financeBankRoutes.post('/integrations',manage,run(req=>transaction(async db=>{
   const b=req.body;
   check(uuid(b.account_id)&&['asaas','sicredi','sicoob'].includes(b.provider)&&['sandbox','production'].includes(b.environment),'Revise a conta e o ambiente.');
-  check((await db.query('SELECT 1 FROM finance_accounts WHERE id=$1 AND active',[b.account_id])).rowCount,'Conta indisponível.');
+  check((await db.query("SELECT 1 FROM finance_accounts WHERE id=$1 AND active AND institution='asaas'",[b.account_id])).rowCount,'Selecione uma conta Asaas ativa.');
   check(b.provider==='asaas','Esta instituição depende de habilitação e documentação técnica da conta. Utilize Pix estático enquanto a conexão não estiver homologada.',409);
-  check(typeof b.apiKey==='string'&&b.apiKey.length>=10&&b.apiKey.length<=1000,'Informe a chave da API.');
-  check(typeof b.webhookToken==='string'&&b.webhookToken.length>=32&&b.webhookToken.length<=200,'Use um token de webhook com pelo menos 32 caracteres.');
-  const secret=encryptFinancialSecret({apiKey:b.apiKey,webhookToken:b.webhookToken});
+  const prefix=b.environment==='production'?'$aact_prod_':'$aact_hmlg_';
+  check(typeof b.apiKey==='string'&&b.apiKey.startsWith(prefix)&&b.apiKey.length<=1000,'A chave da API não pertence ao ambiente selecionado. Confira o prefixo e preserve o caractere $.');
+  check(b.webhookToken==null||typeof b.webhookToken==='string'&&b.webhookToken.length>=32&&b.webhookToken.length<=255,'O token do webhook deve ter entre 32 e 255 caracteres.');
+  const previous=(await db.query("SELECT credentials FROM finance_integrations WHERE account_id=$1 AND provider='asaas' AND environment=$2",[b.account_id,b.environment])).rows[0];
+  const previousToken=previous?.credentials?decryptFinancialSecret(previous.credentials).webhookToken:null;
+  const secret=encryptFinancialSecret({apiKey:b.apiKey,webhookToken:b.webhookToken||previousToken||null});
   const result=(await db.query(`INSERT INTO finance_integrations(account_id,provider,environment,credentials,actor) VALUES($1,$2,$3,$4,$5)
     ON CONFLICT(account_id,provider,environment) DO UPDATE SET credentials=EXCLUDED.credentials,enabled=false,production_authorized=false,tested_at=NULL,connection_status='Configuração alterada; testar conexão',updated_at=now() RETURNING id`,[b.account_id,b.provider,b.environment,secret,req.user.id])).rows[0];
   await financeAudit(db,result.id,'integration_configured',req.user,null,{provider:b.provider,environment:b.environment});return result;
 })));
 financeBankRoutes.post('/integrations/:id/test',manage,run(async req=>{
   const row=(await query('SELECT * FROM finance_integrations WHERE id=$1',[req.params.id])).rows[0];check(row?.provider==='asaas','Integração indisponível.',404);
-  await asaasAdapter({...decryptFinancialSecret(row.credentials),environment:row.environment}).test();
-  await query("UPDATE finance_integrations SET tested_at=now(),connection_status='Conexão verificada',updated_at=now() WHERE id=$1 AND credentials=$2",[row.id,row.credentials]);
+  try{await asaasAdapter({...decryptFinancialSecret(row.credentials),environment:row.environment}).test();}
+  catch(error){await query("UPDATE finance_integrations SET tested_at=NULL,last_test_at=now(),connection_status=$2,enabled=false,production_authorized=false,updated_at=now() WHERE id=$1",[row.id,error.status===401?'Chave inválida, expirada ou de outro ambiente':error.status===403?'Acesso não autorizado ou IP não liberado':'Instituição temporariamente indisponível']);throw error}
+  await query("UPDATE finance_integrations SET tested_at=now(),last_test_at=now(),connection_status='Conexão verificada',updated_at=now() WHERE id=$1 AND credentials=$2",[row.id,row.credentials]);
   return {message:'Conexão verificada. Nenhuma cobrança foi emitida.'};
 }));
 financeBankRoutes.post('/integrations/:id/activation',manage,run(req=>transaction(async db=>{
   const row=(await db.query('SELECT * FROM finance_integrations WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];check(row,'Integração indisponível.',404);
   check(!req.body.enabled||row.tested_at,'Teste a conexão antes de ativar.');
   check(!req.body.enabled||row.environment!=='production'||req.body.authorizeProduction===true,'Confirme expressamente a autorização de cobranças reais.');
-  await db.query('UPDATE finance_integrations SET enabled=$2,production_authorized=$3,updated_at=now() WHERE id=$1',[row.id,req.body.enabled===true,req.body.enabled===true&&row.environment==='production']);
+  if(req.body.enabled){
+    check((req.user.role_slug||req.user.role)==='admin','Somente um administrador pode ativar a integração.',403);
+    const hook=(await db.query('SELECT validated_at FROM finance_asaas_webhooks WHERE integration_id=$1',[row.id])).rows[0];check(hook?.validated_at,'Valide o recebimento do webhook antes de ativar.',409);
+    if(row.environment==='production'){
+      const sandbox=(await db.query("SELECT i.id,w.validated_at FROM finance_integrations i LEFT JOIN finance_asaas_webhooks w ON w.integration_id=i.id WHERE i.account_id=$1 AND i.provider='asaas' AND i.environment='sandbox'",[row.account_id])).rows[0];
+      check(sandbox?.validated_at,'Homologue o webhook no Sandbox antes de ativar a produção.',409);
+      const methods=(await db.query('SELECT DISTINCT method FROM finance_asaas_sandbox_charges WHERE integration_id=$1',[sandbox.id])).rows.map(x=>x.method);
+      check(methods.includes('PIX')&&methods.includes('BOLETO'),'Teste boleto e Pix no Sandbox antes de ativar a produção.',409);
+    }
+  }
+  await db.query('UPDATE finance_integrations SET enabled=$2,production_authorized=$3,boleto_enabled=$4,pix_enabled=$5,auto_receipts_enabled=$6,updated_at=now() WHERE id=$1',[row.id,req.body.enabled===true,req.body.enabled===true&&row.environment==='production',req.body.enabled===true&&req.body.boleto===true,req.body.enabled===true&&req.body.pix===true,req.body.enabled===true&&req.body.autoReceipts===true]);
   await financeAudit(db,row.id,'integration_activation',req.user,null,{enabled:req.body.enabled===true,environment:row.environment});return {saved:true};
 })));
-financeBankRoutes.get('/charge-options',read,commercial,run(async()=>(await query("SELECT i.id,a.name,i.environment FROM finance_integrations i JOIN finance_accounts a ON a.id=i.account_id WHERE i.provider='asaas' AND i.enabled AND i.tested_at IS NOT NULL AND a.active AND (i.environment='sandbox' OR i.production_authorized)")).rows));
+financeBankRoutes.get('/charge-options',read,commercial,run(async()=>(await query("SELECT i.id,a.name,i.environment,i.boleto_enabled,i.pix_enabled FROM finance_integrations i JOIN finance_accounts a ON a.id=i.account_id WHERE i.provider='asaas' AND i.environment='production' AND i.enabled AND i.production_authorized AND i.tested_at IS NOT NULL AND a.active")).rows));
 financeBankRoutes.get('/charges',read,commercial,run(async req=>(await query(`SELECT c.*,s.sale_number,s.customer_name_snapshot,a.name account FROM finance_charges c JOIN commercial_sales s ON s.id=c.sale_id JOIN finance_accounts a ON a.id=c.account_id WHERE ($1::uuid IS NULL OR c.sale_id=$1) ORDER BY c.created_at DESC LIMIT 30 OFFSET $2`,[req.query.sale_id||null,(Math.max(1,parseInt(req.query.page)||1)-1)*30])).rows));
 financeBankRoutes.post('/sales/:id/charges',requirePermission('finance.charges.issue'),commercial,run(req=>requestCharge(req.params.id,req.body,req.user)));
 financeBankRoutes.post('/charges/:id/cancel',requirePermission('finance.charges.cancel'),commercial,run(req=>cancelCharge(req.params.id,req.user)));
@@ -62,7 +78,14 @@ financeWebhookRoutes.post('/asaas/:id',run(async req=>{
   check(expected.length>=32&&expected.length===actual.length&&timingSafeEqual(expected,actual),'Webhook não autorizado.',401);
   const b=req.body;check(typeof b?.id==='string'&&b.id.length<=200&&typeof b.event==='string'&&b.event.length<=100,'Evento inválido.');
   await transaction(async db=>{
-    await db.query('INSERT INTO finance_bank_events(integration_id,event_id,payload) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[row.id,b.id,encryptFinancialSecret(b)]);
+    const inserted=await db.query('INSERT INTO finance_bank_events(integration_id,event_id,payload) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING event_id',[row.id,b.id,encryptFinancialSecret(b)]);
+    if(inserted.rowCount){
+      await db.query('UPDATE finance_asaas_webhooks SET authenticated_at=now(),validated_at=now() WHERE integration_id=$1',[row.id]);
+      if(typeof b.payment?.id==='string'){
+        const updated=await db.query('UPDATE finance_asaas_sandbox_charges SET status=$3,updated_at=now() WHERE integration_id=$1 AND external_id=$2 RETURNING id',[row.id,b.payment.id,String(b.payment.status||b.event).slice(0,80)]);
+        if(updated.rowCount){await db.query('UPDATE finance_bank_events SET processed_at=now() WHERE integration_id=$1 AND event_id=$2',[row.id,b.id]);await db.query('UPDATE finance_asaas_webhooks SET validated_at=now() WHERE integration_id=$1',[row.id]);}
+      }
+    }
     if(typeof b.payment?.id==='string')await db.query('UPDATE finance_charges SET next_attempt=now() WHERE integration_id=$1 AND (external_id=$2 OR id::text=$3)',[row.id,b.payment.id,String(b.payment.externalReference||'')]);
   });
   return {received:true};

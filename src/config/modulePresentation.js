@@ -90,7 +90,7 @@ export const NAVIGATION_ENTRIES = [
       { to: '/vales/relatorios', label: 'Relatórios de vales', icon: FileSearch, permission: 'advances.reports.view', match: (path) => path.startsWith('/vales/relatorios') },
     ],
   },
- {type:'module',id:'finance',label:'Financeiro',icon:HandCoins,items:[['resumo','Visão geral','view'],['pagar','Contas a pagar','view'],['receber','Contas a receber','receivables.view'],['notas','Notas fiscais importadas','xml.import'],['cobrancas','Cobranças emitidas','charges.issue'],['contas','Contas bancárias','accounts.manage']].map(([path,label,permission])=>({to:'/financeiro/'+path,label,icon:HandCoins,permission:'finance.'+permission}))},
+ {type:'module',id:'finance',label:'Financeiro',icon:HandCoins,items:[['resumo','Visão geral','view'],['pagar','Contas a pagar','view'],['receber','Contas a receber','receivables.view'],['notas','Notas fiscais importadas','xml.import'],['cobrancas','Cobranças emitidas','receivables.view'],['contas','Contas bancárias','accounts.manage'],['integracoes','Integrações bancárias','integrations.manage'],['configuracoes','Preferências financeiras','view']].map(([path,label,permission])=>({to:'/financeiro/'+path,label,icon:HandCoins,permission:'finance.'+permission}))},
   {
     type: 'module', id: 'settings', label: 'Configurações', icon: Settings,
     items: [

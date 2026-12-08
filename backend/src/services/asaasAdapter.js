@@ -7,18 +7,22 @@ export function asaasAdapter({environment,apiKey},transport=fetch){
     try{response=await transport(root+path,{method,headers:{access_token:apiKey,'User-Agent':'OliMen-Gestao/1.0','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});}catch{
       throw httpError(503,'A instituição não confirmou a resposta. Consulte a cobrança antes de tentar emitir novamente.',{code:'BANK_UNCERTAIN'});
     }
-    if(!response.ok)throw httpError(response.status===401?401:502,response.status===401?'Credencial bancária recusada.':'A instituição recusou a operação. Confira os dados e consulte sua situação.',{code:'BANK_REJECTED'});
+    if(!response.ok)throw httpError(response.status===401?401:response.status===403?403:502,response.status===401?'Chave inválida, expirada ou de outro ambiente. Confira a chave na Asaas.':response.status===403?'Acesso recusado pela Asaas. Confira as permissões e os IPs autorizados.':'A Asaas recusou a operação. Confira os dados ou tente novamente mais tarde.',{code:'BANK_REJECTED'});
     return response.json();
   }
   return {
     test:()=>request('/customers?limit=1'),
     customers:tax=>request('/customers?cpfCnpj='+encodeURIComponent(tax)),
-    createCustomer:data=>request('/customers','POST',{...data,notificationDisabled:true}),
+    createCustomer:data=>request('/customers','POST',data),
     find:reference=>request('/payments?externalReference='+encodeURIComponent(reference)),
     create:data=>request('/payments','POST',data),
     get:id=>request('/payments/'+encodeURIComponent(id)),
     cancel:id=>request('/payments/'+encodeURIComponent(id),'DELETE'),
     update:(id,data)=>request('/payments/'+encodeURIComponent(id),'PUT',data),
     pix:id=>request('/payments/'+encodeURIComponent(id)+'/pixQrCode'),
+    identificationField:id=>request('/payments/'+encodeURIComponent(id)+'/identificationField'),
+    webhooks:()=>request('/webhooks?limit=100'),
+    createWebhook:data=>request('/webhooks','POST',data),
+    webhook:id=>request('/webhooks/'+encodeURIComponent(id)),
   };
 }

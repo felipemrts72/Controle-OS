@@ -13,7 +13,8 @@ export async function requestCharge(saleId,b,user){return transaction(async db=>
  check(['BOLETO','PIX'].includes(b.method),'Forma bancária inválida.');
  const integration=(await db.query(`SELECT i.*,a.active FROM finance_integrations i JOIN finance_accounts a ON a.id=i.account_id WHERE i.id=$1`,[b.integration_id])).rows[0];
  check(integration?.active&&integration.enabled&&integration.tested_at&&integration.provider==='asaas','Configure e teste a integração Asaas.');
- check(integration.environment!=='production'||integration.production_authorized,'Produção bancária desabilitada.',403);
+ check(integration.environment==='production'&&integration.production_authorized,'Use apenas uma integração de produção homologada para vendas reais.',403);
+ check(b.method==='PIX'?integration.pix_enabled:integration.boleto_enabled,'Habilite esta forma de cobrança nas preferências da integração.',403);
  check(b.confirmed===true,'Confirme a emissão da cobrança.');
  const current=(await db.query("SELECT id FROM finance_charges WHERE sale_id=$1 AND installment=$2 AND status<>'cancelled'",[saleId,b.installment])).rows[0];
  if(current)return current;
@@ -36,7 +37,7 @@ export async function processCharge(){
  const client=await pool.connect();let locked=null;
  try{
   const integration=(await client.query(`SELECT DISTINCT i.* FROM finance_integrations i JOIN finance_charges c ON c.integration_id=i.id
-   WHERE i.enabled AND i.provider='asaas' AND (i.environment='sandbox' OR i.production_authorized)
+   WHERE i.enabled AND i.provider='asaas' AND i.environment='production' AND i.production_authorized AND (i.boleto_enabled OR i.pix_enabled)
    AND c.next_attempt<=now() AND c.status IN ('queued','uncertain','issued','cancel_pending','processing','confirmed') LIMIT 1`)).rows[0];
   if(!integration)return;
   if(!(await client.query('SELECT pg_try_advisory_lock(hashtext($1)) locked',['finance:'+integration.id])).rows[0].locked)return;
@@ -57,17 +58,19 @@ export async function processCharge(){
     if(!payment){
      const sale=(await client.query('SELECT * FROM commercial_sales WHERE id=$1',[c.sale_id])).rows[0];
      check(sale.status==='confirmed','Venda encerrada.');
+     check(c.method==='PIX'?integration.pix_enabled:integration.boleto_enabled,'Forma de cobrança desabilitada.');
      const current=(await installments(client,c.sale_id)).find(s=>s.installment===c.installment);
      check(current&&moneyCents(current.remaining)===moneyCents(c.amount),'O saldo da parcela mudou.');
      const customer=sale.customer_snapshot||{},tax=String(customer.tax_id||'').replace(/\D/g,'');
      check([11,14].includes(tax.length),'Complete o CPF/CNPJ do cliente na venda.');
      const matches=await api.customers(tax);check(!matches.hasMore&&matches.data.length<=1,'Confira os cadastros do cliente na instituição.');
+     const preferences=(await client.query('SELECT interest,fine,discount,notifications_enabled FROM finance_asaas_preferences WHERE integration_id=$1',[integration.id])).rows[0]||{};
      let remote=matches.data[0];
-     if(!remote)remote=await api.createCustomer({name:customer.name||sale.customer_name_snapshot,cpfCnpj:tax,email:customer.email||undefined,externalReference:sale.customer_id||sale.id});
-     check(remote.notificationDisabled===true,'Desative as notificações do cliente na instituição antes da emissão.');
+     if(!remote)remote=await api.createCustomer({name:customer.name||sale.customer_name_snapshot,cpfCnpj:tax,email:customer.email||undefined,externalReference:sale.customer_id||sale.id,notificationDisabled:preferences.notifications_enabled!==true});
+     check(preferences.notifications_enabled===true||remote.notificationDisabled===true,'As notificações deste cliente estão ativas na Asaas. Confira o cadastro antes de emitir.');
      const marked=await client.query("UPDATE finance_charges SET status='processing',attempted_at=now() WHERE id=$1 AND status='queued' AND attempted_at IS NULL RETURNING id",[c.id]);
      if(!marked.rowCount)return;
-     payment=await api.create({customer:remote.id,billingType:c.method,value:Number(c.amount),dueDate:String(c.due_on).slice(0,10),externalReference:c.id,description:'Venda '+sale.sale_number,postalService:false});
+     payment=await api.create({customer:remote.id,billingType:c.method,value:Number(c.amount),dueDate:String(c.due_on).slice(0,10),externalReference:c.id,description:'Venda '+sale.sale_number,postalService:false,...(preferences.interest?{interest:preferences.interest}:{}),...(preferences.fine?{fine:preferences.fine}:{}),...(preferences.discount?{discount:preferences.discount}:{})});
     }
    }
    check(payment.externalReference===c.id&&moneyCents(payment.value)===moneyCents(c.amount),'Cobrança retornada diverge da solicitação.',409);
@@ -80,7 +83,7 @@ export async function processCharge(){
    }
    const status=payment.deleted?'cancelled':['RECEIVED','CONFIRMED'].includes(payment.status)?payment.status.toLowerCase():'issued';
    await client.query(`UPDATE finance_charges SET external_id=$2,external_status=$3,status=CASE WHEN status='cancel_pending' AND $4='issued' THEN status ELSE $4 END,payment_data=$5,failure=NULL,updated_at=now(),next_attempt=now()+interval '15 minutes' WHERE id=$1`,[c.id,payment.id,payment.status,status,{invoiceUrl:payment.invoiceUrl,bankSlipUrl:payment.bankSlipUrl,value:payment.value,netValue:payment.netValue,paymentDate:payment.paymentDate,creditDate:payment.creditDate,pix:payment.pix}]);
-   if(['confirmed','received'].includes(status))await settleCharge(c,payment);
+   if(['confirmed','received'].includes(status)&&integration.auto_receipts_enabled)await settleCharge(c,payment);
   }catch(e){
    await client.query(`UPDATE finance_charges SET status=CASE WHEN status='cancel_pending' THEN status WHEN attempted_at IS NOT NULL THEN 'uncertain' ELSE 'failed' END,failure=$2,next_attempt=now()+interval '15 minutes',updated_at=now() WHERE id=$1`,[c.id,e.status?e.message:'Falha na comunicação com a instituição.']);
   }
