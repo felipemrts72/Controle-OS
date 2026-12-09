@@ -9,6 +9,7 @@ import { financeAudit } from '../services/financePayables.js';
 import { requestCharge, cancelCharge } from '../services/financeCharges.js';
 import { staticPix } from '../services/financePix.js';
 import { asaasSetupRoutes } from './financeAsaasRoutes.js';
+import { asaasCredentialForSave } from '../services/financeAsaasCredentials.js';
 
 export const financeBankRoutes=express.Router();
 financeBankRoutes.use('/asaas',asaasSetupRoutes);
@@ -25,15 +26,12 @@ financeBankRoutes.post('/integrations',manage,run(req=>transaction(async db=>{
   check(uuid(b.account_id)&&['asaas','sicredi','sicoob'].includes(b.provider)&&['sandbox','production'].includes(b.environment),'Revise a conta e o ambiente.');
   check((await db.query("SELECT 1 FROM finance_accounts WHERE id=$1 AND active AND institution='asaas'",[b.account_id])).rowCount,'Selecione uma conta Asaas ativa.');
   check(b.provider==='asaas','Esta instituição depende de habilitação e documentação técnica da conta. Utilize Pix estático enquanto a conexão não estiver homologada.',409);
-  const prefix=b.environment==='production'?'$aact_prod_':'$aact_hmlg_';
-  check(typeof b.apiKey==='string'&&b.apiKey.startsWith(prefix)&&b.apiKey.length<=1000,'A chave da API não pertence ao ambiente selecionado. Confira o prefixo e preserve o caractere $.');
-  check(b.webhookToken==null||typeof b.webhookToken==='string'&&b.webhookToken.length>=32&&b.webhookToken.length<=255,'O token do webhook deve ter entre 32 e 255 caracteres.');
   const previous=(await db.query("SELECT credentials FROM finance_integrations WHERE account_id=$1 AND provider='asaas' AND environment=$2",[b.account_id,b.environment])).rows[0];
   const previousToken=previous?.credentials?decryptFinancialSecret(previous.credentials).webhookToken:null;
-  const secret=encryptFinancialSecret({apiKey:b.apiKey,webhookToken:b.webhookToken||previousToken||null});
+  const secret=encryptFinancialSecret(asaasCredentialForSave(b,previousToken));
   const result=(await db.query(`INSERT INTO finance_integrations(account_id,provider,environment,credentials,actor) VALUES($1,$2,$3,$4,$5)
     ON CONFLICT(account_id,provider,environment) DO UPDATE SET credentials=EXCLUDED.credentials,enabled=false,production_authorized=false,tested_at=NULL,connection_status='Configuração alterada; testar conexão',updated_at=now() RETURNING id`,[b.account_id,b.provider,b.environment,secret,req.user.id])).rows[0];
-  await financeAudit(db,result.id,'integration_configured',req.user,null,{provider:b.provider,environment:b.environment});return result;
+  await financeAudit(db,result.id,'integration_configured',req.user,null,{provider:b.provider,environment:b.environment});return {id:result.id,message:'Chave da API cadastrada. Teste a conexão na próxima etapa.'};
 })));
 financeBankRoutes.post('/integrations/:id/test',manage,run(async req=>{
   const row=(await query('SELECT * FROM finance_integrations WHERE id=$1',[req.params.id])).rows[0];check(row?.provider==='asaas','Integração indisponível.',404);
