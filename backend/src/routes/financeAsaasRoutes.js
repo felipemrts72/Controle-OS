@@ -47,8 +47,11 @@ asaasSetupRoutes.post('/:id/webhook',run(async req=>{
 }));
 asaasSetupRoutes.post('/:id/webhook-sync',run(async req=>{
  const row=await connection(req.params.id);const local=(await query('SELECT * FROM finance_asaas_webhooks WHERE integration_id=$1',[row.id])).rows[0];check(local?.remote_id,'Crie o webhook por esta tela antes de sincronizar.',409);
- const remote=await adapter(row).webhook(local.remote_id);check(remote?.url===local.url,'A URL do webhook na Asaas não corresponde à configuração.',409);
- await query('UPDATE finance_asaas_webhooks SET last_synced_at=now() WHERE integration_id=$1',[row.id]);return {enabled:remote.enabled,interrupted:remote.interrupted,message:'Situação consultada na Asaas.'};
+ const api=adapter(row);const remote=await api.webhook(local.remote_id);check(remote?.url===local.url,'A URL do webhook na Asaas não corresponde à configuração.',409);
+ const currentEvents=Array.isArray(remote.events)?remote.events:null;check(currentEvents,'Não foi possível conferir os eventos atuais do webhook.',502);
+ const missing=['PAYMENT_DELETED','PAYMENT_RESTORED'].filter(event=>!currentEvents.includes(event));
+ if(missing.length){const updated=await api.updateWebhook(local.remote_id,{events:[...currentEvents,...missing]});check(updated?.id===local.remote_id,'A Asaas não confirmou a atualização dos eventos.',502)}
+ await query('UPDATE finance_asaas_webhooks SET last_synced_at=now() WHERE integration_id=$1',[row.id]);return {enabled:remote.enabled,interrupted:remote.interrupted,message:missing.length?'Eventos de exclusão e restauração adicionados ao webhook do OliMen.':'Situação consultada na Asaas.'};
 }));
 asaasSetupRoutes.post('/:id/webhook-manual-check',run(async req=>{
  const row=await connection(req.params.id);const local=(await query('SELECT * FROM finance_asaas_webhooks WHERE integration_id=$1',[row.id])).rows[0];check(local,'Gere e copie o token antes de conferir o webhook manual.',409);

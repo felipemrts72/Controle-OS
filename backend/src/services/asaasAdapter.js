@@ -24,5 +24,6 @@ export function asaasAdapter({environment,apiKey},transport=fetch){
     webhooks:()=>request('/webhooks?limit=100'),
     createWebhook:data=>request('/webhooks','POST',data),
     webhook:id=>request('/webhooks/'+encodeURIComponent(id)),
+    updateWebhook:(id,data)=>request('/webhooks/'+encodeURIComponent(id),'PUT',data),
   };
 }

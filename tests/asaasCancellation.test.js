@@ -28,3 +28,11 @@ test('adapter uses official GET and DELETE paths and separates Sandbox',async()=
  assert.deepEqual(calls.map(call=>[new URL(call.url).pathname,call.method]),[['/v3/payments/pay_test','DELETE'],['/v3/payments/pay_test','GET']]);
  assert.ok(calls.every(call=>call.url.startsWith('https://api-sandbox.asaas.com/')));
 });
+
+test('existing webhook can be updated through the documented PUT endpoint',async()=>{
+ const calls=[];
+ const api=asaasAdapter({environment:'sandbox',apiKey:'ficticia'},async(url,options)=>{calls.push({url,method:options.method,body:JSON.parse(options.body)});return {ok:true,json:async()=>({id:'hook_test'})}});
+ await api.updateWebhook('hook_test',{events:['PAYMENT_DELETED','PAYMENT_RESTORED']});
+ assert.deepEqual(calls.map(call=>[new URL(call.url).pathname,call.method]),[['/v3/webhooks/hook_test','PUT']]);
+ assert.deepEqual(calls[0].body.events,['PAYMENT_DELETED','PAYMENT_RESTORED']);
+});
