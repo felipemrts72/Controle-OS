@@ -6,11 +6,12 @@ import { check, uuid } from '../services/saleHub.js';
 import { encryptFinancialSecret, decryptFinancialSecret } from '../services/financeSecrets.js';
 import { asaasAdapter } from '../services/asaasAdapter.js';
 import { financeAudit } from '../services/financePayables.js';
+import { asaasPaymentStatus, cancelledPayment } from '../services/asaasPaymentState.js';
 
 export const asaasSetupRoutes = express.Router();
 const run = fn => (req,res,next) => Promise.resolve().then(()=>fn(req)).then(value=>res.json(value)).catch(next);
 asaasSetupRoutes.use(requirePermission('finance.integrations.manage'));
-const events=['PAYMENT_CREATED','PAYMENT_UPDATED','PAYMENT_CONFIRMED','PAYMENT_RECEIVED','PAYMENT_OVERDUE','PAYMENT_DELETED','PAYMENT_REFUNDED','PAYMENT_PARTIALLY_REFUNDED'];
+const events=['PAYMENT_CREATED','PAYMENT_UPDATED','PAYMENT_CONFIRMED','PAYMENT_RECEIVED','PAYMENT_OVERDUE','PAYMENT_DELETED','PAYMENT_RESTORED','PAYMENT_REFUNDED','PAYMENT_PARTIALLY_REFUNDED'];
 const base=()=>{const value=process.env.FINANCE_PUBLIC_BASE_URL||'';check(/^https:\/\/[^/]+(?:\/.*)?$/i.test(value),'Configure FINANCE_PUBLIC_BASE_URL com a origem HTTPS pública antes de criar o webhook.',409);return value.replace(/\/$/,'')};
 const url=id=>base()+'/api/finance-webhooks/asaas/'+id;
 const token=()=>randomBytes(32).toString('hex');
@@ -55,7 +56,7 @@ asaasSetupRoutes.post('/:id/webhook-manual-check',run(async req=>{
  check(remote.enabled===true&&remote.interrupted!==true,'O webhook está desabilitado ou interrompido na Asaas.',409);
  await query('UPDATE finance_asaas_webhooks SET remote_id=$2,configured_at=now(),last_synced_at=now() WHERE integration_id=$1',[row.id,remote.id]);return {message:'Cadastro encontrado na Asaas. Aguarde um evento autenticado para validá-lo.'};
 }));
-asaasSetupRoutes.get('/:id/sandbox',run(async req=>{const row=await connection(req.params.id);onlySandbox(row);return {customers:(await query('SELECT id,name,created_at FROM finance_asaas_sandbox_customers WHERE integration_id=$1 ORDER BY created_at DESC',[row.id])).rows,charges:(await query('SELECT c.id,c.customer_id,c.method,c.status,c.value,c.due_on,c.payment_data,c.created_at FROM finance_asaas_sandbox_charges c WHERE c.integration_id=$1 ORDER BY c.created_at DESC',[row.id])).rows}}));
+asaasSetupRoutes.get('/:id/sandbox',run(async req=>{const row=await connection(req.params.id);onlySandbox(row);return {customers:(await query('SELECT id,name,created_at FROM finance_asaas_sandbox_customers WHERE integration_id=$1 ORDER BY created_at DESC',[row.id])).rows,charges:(await query('SELECT c.id,c.customer_id,c.method,c.status,c.value,c.due_on,c.payment_data,c.created_at,c.updated_at FROM finance_asaas_sandbox_charges c WHERE c.integration_id=$1 ORDER BY c.created_at DESC',[row.id])).rows}}));
 asaasSetupRoutes.post('/:id/sandbox/customers',run(async req=>{
  const row=await connection(req.params.id);onlySandbox(row);check(row.tested_at,'Teste a conexão primeiro.',409);
  const name='TESTE OliMen '+randomBytes(4).toString('hex');const remote=await adapter(row).createCustomer({name,cpfCnpj:taxId(),notificationDisabled:true});check(remote?.id,'A Asaas não confirmou o cliente fictício.',502);
@@ -71,13 +72,13 @@ asaasSetupRoutes.post('/:id/sandbox/charges',run(async req=>{
 }));
 asaasSetupRoutes.post('/:id/sandbox/charges/:charge/refresh',run(async req=>{
  const row=await connection(req.params.id);onlySandbox(row);const charge=(await query('SELECT * FROM finance_asaas_sandbox_charges WHERE id=$1 AND integration_id=$2',[req.params.charge,row.id])).rows[0];check(charge,'Cobrança de teste não encontrada.',404);
- const api=adapter(row);const payment=await api.get(charge.external_id);let pix=null,line=null;if(charge.method==='PIX'&&!payment.deleted)pix=await api.pix(charge.external_id);if(charge.method==='BOLETO'&&!payment.deleted)line=await api.identificationField(charge.external_id);
- const details={invoiceUrl:payment.invoiceUrl,bankSlipUrl:payment.bankSlipUrl,identificationField:line?.identificationField,pix:pix&&{payload:pix.payload,encodedImage:pix.encodedImage,expirationDate:pix.expirationDate}};
- await query('UPDATE finance_asaas_sandbox_charges SET status=$2,payment_data=$3,updated_at=now() WHERE id=$1',[charge.id,payment.status,details]);return {status:payment.status,details,message:'Situação TESTE consultada na Asaas.'};
+ const api=adapter(row);const payment=await api.get(charge.external_id);check(payment?.id===charge.external_id,'A consulta não confirmou a cobrança esperada.',502);let pix=null,line=null;if(charge.method==='PIX'&&!cancelledPayment(payment))pix=await api.pix(charge.external_id);if(charge.method==='BOLETO'&&!cancelledPayment(payment))line=await api.identificationField(charge.external_id);
+ const details=cancelledPayment(payment)?{}:{invoiceUrl:payment.invoiceUrl,bankSlipUrl:payment.bankSlipUrl,identificationField:line?.identificationField,pix:pix&&{payload:pix.payload,encodedImage:pix.encodedImage,expirationDate:pix.expirationDate}};
+ const status=asaasPaymentStatus(payment);await query('UPDATE finance_asaas_sandbox_charges SET status=$2,payment_data=$3,updated_at=now() WHERE id=$1',[charge.id,status,details]);return {status,details,message:'Situação TESTE consultada na Asaas.'};
 }));
 asaasSetupRoutes.post('/:id/sandbox/charges/:charge/cancel',run(async req=>{
  const row=await connection(req.params.id);onlySandbox(row);const charge=(await query('SELECT * FROM finance_asaas_sandbox_charges WHERE id=$1 AND integration_id=$2',[req.params.charge,row.id])).rows[0];check(charge,'Cobrança de teste não encontrada.',404);check(!['RECEIVED','CONFIRMED'].includes(charge.status),'Cobrança já paga.');
- const remote=await adapter(row).cancel(charge.external_id);check(remote.deleted===true,'A Asaas não confirmou o cancelamento.',502);await query("UPDATE finance_asaas_sandbox_charges SET status='DELETED',updated_at=now() WHERE id=$1",[charge.id]);return {message:'Cobrança TESTE cancelada.'};
+ const api=adapter(row);const before=await api.get(charge.external_id);check(before?.id===charge.external_id,'A consulta não confirmou a cobrança esperada.',502);if(!cancelledPayment(before)){const remote=await api.cancel(charge.external_id);check(remote?.deleted===true,'A Asaas não confirmou o cancelamento.',502)}const confirmed=await api.get(charge.external_id);check(confirmed?.id===charge.external_id&&cancelledPayment(confirmed),'A Asaas ainda não confirmou a exclusão. Consulte novamente a cobrança.',502);await query("UPDATE finance_asaas_sandbox_charges SET status='DELETED',payment_data='{}'::jsonb,updated_at=now() WHERE id=$1",[charge.id]);return {message:'Cancelamento confirmado na Asaas.'};
 }));
 asaasSetupRoutes.put('/:id/preferences',run(async req=>{
  const row=await connection(req.params.id);const b=req.body||{};const accountIds=[b.default_boleto_account_id,b.default_pix_account_id].filter(Boolean);for(const id of accountIds)check((await query('SELECT 1 FROM finance_accounts WHERE id=$1 AND active AND institution=$2',[id,'asaas'])).rowCount,'Conta padrão Asaas inválida.');

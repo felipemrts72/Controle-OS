@@ -10,6 +10,7 @@ import { requestCharge, cancelCharge } from '../services/financeCharges.js';
 import { staticPix } from '../services/financePix.js';
 import { asaasSetupRoutes } from './financeAsaasRoutes.js';
 import { asaasCredentialForSave } from '../services/financeAsaasCredentials.js';
+import { asaasPaymentStatus, cancelledPayment } from '../services/asaasPaymentState.js';
 
 export const financeBankRoutes=express.Router();
 financeBankRoutes.use('/asaas',asaasSetupRoutes);
@@ -75,16 +76,25 @@ financeWebhookRoutes.post('/asaas/:id',run(async req=>{
   const expected=Buffer.from(decryptFinancialSecret(row.credentials).webhookToken||''),actual=Buffer.from(req.get('asaas-access-token')||'');
   check(expected.length>=32&&expected.length===actual.length&&timingSafeEqual(expected,actual),'Webhook não autorizado.',401);
   const b=req.body;check(typeof b?.id==='string'&&b.id.length<=200&&typeof b.event==='string'&&b.event.length<=100,'Evento inválido.');
+  let remotePayment=null;
+  if(row.environment==='sandbox'&&typeof b.payment?.id==='string'&&['PAYMENT_DELETED','PAYMENT_RESTORED'].includes(b.event)){
+    try{remotePayment=await asaasAdapter({...decryptFinancialSecret(row.credentials),environment:row.environment}).get(b.payment.id)}catch{remotePayment=null}
+    check(remotePayment?.id===b.payment.id,'Não foi possível confirmar o estado atual da cobrança na Asaas. O evento poderá ser reenviado.',503);
+  }
   await transaction(async db=>{
     const inserted=await db.query('INSERT INTO finance_bank_events(integration_id,event_id,payload) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING event_id',[row.id,b.id,encryptFinancialSecret(b)]);
     if(inserted.rowCount){
       await db.query('UPDATE finance_asaas_webhooks SET authenticated_at=now(),validated_at=now() WHERE integration_id=$1',[row.id]);
       if(typeof b.payment?.id==='string'){
-        const updated=await db.query('UPDATE finance_asaas_sandbox_charges SET status=$3,updated_at=now() WHERE integration_id=$1 AND external_id=$2 RETURNING id',[row.id,b.payment.id,String(b.payment.status||b.event).slice(0,80)]);
+        const payment=remotePayment?.id===b.payment.id?remotePayment:b.payment;
+        const incoming=asaasPaymentStatus(payment);
+        const verified=remotePayment?.id===b.payment.id;
+        const reconciliationEvent=['PAYMENT_DELETED','PAYMENT_RESTORED'].includes(b.event);
+        const updated=await db.query(`UPDATE finance_asaas_sandbox_charges SET status=$3,payment_data=CASE WHEN $3='DELETED' THEN '{}'::jsonb ELSE payment_data END,updated_at=now() WHERE integration_id=$1 AND external_id=$2 AND (NOT $5::boolean OR $4::boolean) AND ($4::boolean OR status<>'DELETED') RETURNING id`,[row.id,b.payment.id,incoming,verified,reconciliationEvent]);
         if(updated.rowCount){await db.query('UPDATE finance_bank_events SET processed_at=now() WHERE integration_id=$1 AND event_id=$2',[row.id,b.id]);await db.query('UPDATE finance_asaas_webhooks SET validated_at=now() WHERE integration_id=$1',[row.id]);}
       }
     }
-    if(typeof b.payment?.id==='string')await db.query('UPDATE finance_charges SET next_attempt=now() WHERE integration_id=$1 AND (external_id=$2 OR id::text=$3)',[row.id,b.payment.id,String(b.payment.externalReference||'')]);
+    if(typeof b.payment?.id==='string')await db.query("UPDATE finance_charges SET next_attempt=now(),external_status=CASE WHEN $4='PAYMENT_RESTORED' AND status='cancelled' THEN 'RESTORE_PENDING' ELSE external_status END WHERE integration_id=$1 AND (external_id=$2 OR id::text=$3)",[row.id,b.payment.id,String(b.payment.externalReference||''),b.event]);
   });
   return {received:true};
 }));
