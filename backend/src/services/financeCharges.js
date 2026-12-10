@@ -4,7 +4,7 @@ import {decryptFinancialSecret} from './financeSecrets.js';
 import {asaasAdapter} from './asaasAdapter.js';
 import {financeAudit} from './financePayables.js';
 import {moneyCents} from '../../../shared/finance.js';
-import {asaasPaymentStatus,cancelledPayment} from './asaasPaymentState.js';
+import {asaasPaymentStatus,cancelledPayment,needsPaymentInstructions} from './asaasPaymentState.js';
 
 export async function requestCharge(saleId,b,user){return transaction(async db=>{
  const sale=(await db.query('SELECT * FROM commercial_sales WHERE id=$1 FOR UPDATE',[saleId])).rows[0];
@@ -79,13 +79,14 @@ export async function processCharge(){
     const result=await api.cancel(payment.id);check(result?.deleted===true,'Cancelamento ainda não confirmado.');
     const paymentId=payment.id;payment=await api.get(paymentId);check(payment?.id===paymentId&&cancelledPayment(payment),'A Asaas ainda não confirmou a exclusão. Consulte novamente.',502);
    }
-   if(c.method==='PIX'&&!cancelledPayment(payment)&&!['RECEIVED','CONFIRMED'].includes(payment.status)){
-    const pix=await api.pix(payment.id);payment.pix={payload:pix.payload,encodedImage:pix.encodedImage,expirationDate:pix.expirationDate};
-   }
    const remoteStatus=asaasPaymentStatus(payment);
    const status=cancelledPayment(payment)?'cancelled':c.status==='cancelled'&&c.external_status!=='RESTORE_PENDING'?'cancelled':['RECEIVED','CONFIRMED'].includes(payment.status)?payment.status.toLowerCase():'issued';
    await client.query(`UPDATE finance_charges SET external_id=$2,external_status=$3,status=CASE WHEN status='cancel_pending' AND $4='issued' THEN status ELSE $4 END,payment_data=$5,failure=NULL,updated_at=now(),next_attempt=CASE WHEN $4='cancelled' THEN now()+interval '1 year' ELSE now()+interval '15 minutes' END WHERE id=$1`,[c.id,payment.id,status==='cancelled'?'DELETED':remoteStatus,status,status==='cancelled'?{}:{invoiceUrl:payment.invoiceUrl,bankSlipUrl:payment.bankSlipUrl,value:payment.value,netValue:payment.netValue,paymentDate:payment.paymentDate,creditDate:payment.creditDate,pix:payment.pix}]);
    if(['confirmed','received'].includes(status)&&integration.auto_receipts_enabled)await settleCharge(c,payment);
+   if(c.method==='PIX'&&status==='issued'&&needsPaymentInstructions(payment)){
+    try{const pix=await api.pix(payment.id);await client.query("UPDATE finance_charges SET payment_data=payment_data || $2::jsonb WHERE id=$1",[c.id,JSON.stringify({pix:{payload:pix.payload,encodedImage:pix.encodedImage,expirationDate:pix.expirationDate}})])}
+    catch{await client.query("UPDATE finance_charges SET failure='Situação atualizada; QR Code Pix temporariamente indisponível.' WHERE id=$1",[c.id])}
+   }
   }catch(e){
    await client.query(`UPDATE finance_charges SET status=CASE WHEN status IN ('cancel_pending','cancelled') THEN status WHEN attempted_at IS NOT NULL THEN 'uncertain' ELSE 'failed' END,failure=$2,next_attempt=now()+interval '15 minutes',updated_at=now() WHERE id=$1`,[c.id,e.status?e.message:'Falha na comunicação com a instituição.']);
   }

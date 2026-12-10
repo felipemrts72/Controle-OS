@@ -6,7 +6,7 @@ import { check, uuid } from '../services/saleHub.js';
 import { encryptFinancialSecret, decryptFinancialSecret } from '../services/financeSecrets.js';
 import { asaasAdapter } from '../services/asaasAdapter.js';
 import { financeAudit } from '../services/financePayables.js';
-import { asaasPaymentStatus, cancelledPayment } from '../services/asaasPaymentState.js';
+import { asaasPaymentStatus, cancelledPayment, needsPaymentInstructions } from '../services/asaasPaymentState.js';
 
 export const asaasSetupRoutes = express.Router();
 const run = fn => (req,res,next) => Promise.resolve().then(()=>fn(req)).then(value=>res.json(value)).catch(next);
@@ -23,7 +23,7 @@ function taxId(){const digits=Array.from(randomBytes(9),n=>String(n%10)).join(''
 asaasSetupRoutes.get('/:id/status',run(async req=>{
  const row=await connection(req.params.id);const hook=(await query('SELECT remote_id,url,email,configured_at,authenticated_at,validated_at,last_synced_at FROM finance_asaas_webhooks WHERE integration_id=$1',[row.id])).rows[0];
  const eventsState=(await query('SELECT max(received_at) last_received,max(processed_at) last_processed,count(*) FILTER(WHERE processed_at IS NULL)::int pending FROM finance_bank_events WHERE integration_id=$1',[row.id])).rows[0];
- const tests=(await query('SELECT method,count(*)::int total FROM finance_asaas_sandbox_charges WHERE integration_id=$1 GROUP BY method',[row.id])).rows;
+ const tests=(await query("SELECT method,count(*)::int total,count(*) FILTER(WHERE status IN ('RECEIVED','CONFIRMED'))::int received,count(*) FILTER(WHERE status NOT IN ('RECEIVED','CONFIRMED','DELETED','REFUNDED'))::int pending FROM finance_asaas_sandbox_charges WHERE integration_id=$1 GROUP BY method",[row.id])).rows;
  const prefs=(await query('SELECT * FROM finance_asaas_preferences WHERE integration_id=$1',[row.id])).rows[0]||null;
  return {integration:{id:row.id,environment:row.environment,connection_status:row.connection_status,tested_at:row.tested_at,last_test_at:row.last_test_at,enabled:row.enabled},webhook:hook,events:eventsState,tests,prefs,webhookUrl:process.env.FINANCE_PUBLIC_BASE_URL?url(row.id):null,requiredEvents:events};
 }));
@@ -75,9 +75,12 @@ asaasSetupRoutes.post('/:id/sandbox/charges',run(async req=>{
 }));
 asaasSetupRoutes.post('/:id/sandbox/charges/:charge/refresh',run(async req=>{
  const row=await connection(req.params.id);onlySandbox(row);const charge=(await query('SELECT * FROM finance_asaas_sandbox_charges WHERE id=$1 AND integration_id=$2',[req.params.charge,row.id])).rows[0];check(charge,'Cobrança de teste não encontrada.',404);
- const api=adapter(row);const payment=await api.get(charge.external_id);check(payment?.id===charge.external_id,'A consulta não confirmou a cobrança esperada.',502);let pix=null,line=null;if(charge.method==='PIX'&&!cancelledPayment(payment))pix=await api.pix(charge.external_id);if(charge.method==='BOLETO'&&!cancelledPayment(payment))line=await api.identificationField(charge.external_id);
- const details=cancelledPayment(payment)?{}:{invoiceUrl:payment.invoiceUrl,bankSlipUrl:payment.bankSlipUrl,identificationField:line?.identificationField,pix:pix&&{payload:pix.payload,encodedImage:pix.encodedImage,expirationDate:pix.expirationDate}};
- const status=asaasPaymentStatus(payment);await query('UPDATE finance_asaas_sandbox_charges SET status=$2,payment_data=$3,updated_at=now() WHERE id=$1',[charge.id,status,details]);return {status,details,message:'Situação TESTE consultada na Asaas.'};
+ const api=adapter(row);const payment=await api.get(charge.external_id);check(payment?.id===charge.external_id,'A consulta não confirmou a cobrança esperada.',502);
+ const status=asaasPaymentStatus(payment),payable=needsPaymentInstructions(payment);
+ const details=payable?{invoiceUrl:payment.invoiceUrl,bankSlipUrl:payment.bankSlipUrl}:{};
+ await query('UPDATE finance_asaas_sandbox_charges SET status=$2,payment_data=$3,updated_at=now() WHERE id=$1',[charge.id,status,details]);
+ if(payable){try{const extra=charge.method==='PIX'?await api.pix(charge.external_id):await api.identificationField(charge.external_id);if(charge.method==='PIX')details.pix={payload:extra.payload,encodedImage:extra.encodedImage,expirationDate:extra.expirationDate};else details.identificationField=extra.identificationField;await query('UPDATE finance_asaas_sandbox_charges SET payment_data=$2,updated_at=now() WHERE id=$1',[charge.id,details])}catch{return {status,details,message:'Situação atualizada na Asaas. Os dados para pagamento estão temporariamente indisponíveis.'}}}
+ return {status,details,message:'Situação TESTE consultada na Asaas.'};
 }));
 asaasSetupRoutes.post('/:id/sandbox/charges/:charge/cancel',run(async req=>{
  const row=await connection(req.params.id);onlySandbox(row);const charge=(await query('SELECT * FROM finance_asaas_sandbox_charges WHERE id=$1 AND integration_id=$2',[req.params.charge,row.id])).rows[0];check(charge,'Cobrança de teste não encontrada.',404);check(!['RECEIVED','CONFIRMED'].includes(charge.status),'Cobrança já paga.');
