@@ -11,6 +11,8 @@ import {
   concealQuoteSop,
 } from '../services/commercialQuoteService.js';
 import { pool } from '../database/pool.js';
+import { hasPermission } from '../services/permissionService.js';
+import { automaticSaleCharges } from '../services/automaticSaleCharges.js';
 import {
   buildQuotePreview,
   getLatestOfficialQuoteDocument,
@@ -32,7 +34,7 @@ const handler = (fn, status = 200) => async (req, res, next) => {
 };
 
 export const index = handler((req) => listCommercialQuoteOverview(req.query));
-export const show = handler(async (req) => concealQuoteSop(await getCommercialQuote(req.params.id), req.user));
+export const show = handler(async (req) => { const quote=await getCommercialQuote(req.params.id);if(quote.internal_pdv) { const error=new Error('Orçamento não encontrado.');error.status=404;throw error; }return concealQuoteSop(quote, req.user); });
 export const showLegacy = handler((req) => getLegacyCommercialQuote(req.params.id));
 export const store = handler(async (req) => concealQuoteSop(await createCommercialQuote(req.body, req.user), req.user), 201);
 export const update = handler(async (req) => concealQuoteSop(await updateCommercialQuote(req.params.id, req.body, req.user), req.user));
@@ -42,7 +44,20 @@ export const emit = handler(async (req) => {
   return { ...result, quote: concealQuoteSop(result.quote, req.user) };
 });
 export const duplicateLegacy = handler(async (req) => concealQuoteSop(await duplicateLegacyCommercialQuote(req.params.id, req.user), req.user), 201);
-export const updateStatus = handler(async (req) => concealQuoteSop(await changeCommercialQuoteStatus(req.params.id, req.body.status, req.user, req.body), req.user));
+export const updateStatus = handler(async (req) => {
+  if(req.body.status==='approved'&&!hasPermission(req.user,'finance.charges.issue')) {
+    const required=(await pool.query(`SELECT 1 FROM commercial_quote_payment_methods m LEFT JOIN commercial_quote_installments i ON i.payment_method_id=m.id
+      WHERE m.commercial_quote_id=$1 AND (m.method_type='bank_slip' OR (m.method_type='pix' AND i.bank_account_id IS NOT NULL)) LIMIT 1`,[req.params.id])).rowCount;
+    if(required){const error=new Error('Sem permissão para emitir as cobranças desta venda.');error.status=403;throw error;}
+  }
+  const quote=await changeCommercialQuoteStatus(req.params.id, req.body.status, req.user, req.body);
+  let charges=[];
+  if(req.body.status==='approved'&&hasPermission(req.user,'finance.charges.issue')) {
+    const sale=(await pool.query("SELECT id FROM commercial_sales WHERE commercial_quote_id=$1 AND status='confirmed' ORDER BY created_at DESC LIMIT 1",[quote.id])).rows[0];
+    if(sale)try{charges=await automaticSaleCharges(sale.id,req.user)}catch(error){charges=[{status:'failed',failure:'Venda criada, mas a emissão não foi confirmada: '+error.message}]};
+  }
+  return {...concealQuoteSop(quote,req.user),charges};
+});
 export const products = handler((req) => searchCommercialQuoteProducts(req.query.q, req.user));
 export const customers = handler((req) => searchCommercialQuoteCustomers(req.query));
 

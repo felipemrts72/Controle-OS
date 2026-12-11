@@ -138,14 +138,15 @@ async function createProductionOrder(client, sale, quote, saleItems, products, u
   return order;
 }
 
-export async function createSaleForApprovedQuote(client, quote, userId) {
+export async function createSaleForApprovedQuote(client, quote, userId, { direct = false } = {}) {
   const existing = (await client.query(
     'SELECT * FROM commercial_sales WHERE commercial_quote_id=$1 AND status<>\'reverted\'', [quote.id],
   )).rows[0];
   if (existing) return existing;
 
   const quoteItems = await loadQuoteItems(client, quote.id);
-  const decisions = quoteItems.map(() => ({status:'not_requested',reason:'Fabricação ainda não gerada.'}));
+  const products=direct?await getOperationalProducts(client,quoteItems):new Map();
+  const decisions = quoteItems.map(item => direct?productionDecision(products.get(String(item.operational_product_id)),item.quantity):({status:'not_requested',reason:'Fabricação ainda não gerada.'}));
   const paymentSnapshot = await loadPaymentSnapshot(client, quote.id);
   const sale = (await client.query(
     `INSERT INTO commercial_sales (
@@ -181,7 +182,7 @@ export async function createSaleForApprovedQuote(client, quote, userId) {
     )).rows[0];
     saleItems.push(created);
   }
-  const order = null; // Fabricação somente pelo fluxo definitivo confirmado do orçamento.
+  const order = direct?await createProductionOrder(client,sale,quote,saleItems,products,userId):null;
   await logAudit(client, {
     entityType: 'commercial_sale', entityId: sale.id, action: 'create_from_quote',
     newValue: {

@@ -13,6 +13,7 @@ function columns(user) {
     'id',
     'sale_number',
     'commercial_quote_id',
+    'origin',
     'commercial_number',
     'customer_name_snapshot',
     'approved_at',
@@ -72,6 +73,10 @@ export async function salesList(q, user) {
   }
   if (q.responsible)
     where.push('responsible ILIKE ' + param('%' + String(q.responsible).slice(0, 120) + '%'));
+  if (q.origin) {
+    check(['pdv', 'quote'].includes(q.origin), 'Origem inválida.');
+    where.push('origin=' + param(q.origin));
+  }
   const late =
     "promised_date<(now() AT TIME ZONE 'America/Cuiaba')::date AND shipping NOT IN ('Expedido','Retirado') AND status='confirmed'";
   const quick = { late, received: 'received>0 AND tracked', balance: 'balance>0 AND tracked' };
@@ -113,21 +118,23 @@ export async function salesList(q, user) {
     );
   return (
     await query(
-      `WITH filtered AS MATERIALIZED(SELECT * FROM sale_hub h ${where.length ? 'WHERE ' + where.join(' AND ') : ''}), page AS (SELECT ${columns(user)} FROM filtered ORDER BY ${order},id LIMIT 25 OFFSET ${param((page - 1) * 25)}) SELECT (SELECT row_to_json(s) FROM (SELECT ${sums} FROM filtered)s) stats,COALESCE((SELECT json_agg(page) FROM page),'[]') rows`,
+      `WITH filtered AS MATERIALIZED(SELECT * FROM (SELECT hub.*,s.origin FROM sale_hub hub JOIN commercial_sales s ON s.id=hub.id) h ${where.length ? 'WHERE ' + where.join(' AND ') : ''}), page AS (SELECT ${columns(user)} FROM filtered ORDER BY ${order},id LIMIT 25 OFFSET ${param((page - 1) * 25)}) SELECT (SELECT row_to_json(s) FROM (SELECT ${sums} FROM filtered)s) stats,COALESCE((SELECT json_agg(page) FROM page),'[]') rows`,
       args,
     )
   ).rows[0];
 }
 export async function header(id, user) {
   check(uuid(id), 'Venda inválida.');
-  const row = (await query('SELECT ' + columns(user) + ",(SELECT closed_snapshot->>'document' FROM commercial_sales WHERE id=h.id) archived_document, EXISTS(SELECT 1 FROM commercial_sales prior WHERE prior.commercial_quote_id=h.commercial_quote_id AND prior.status='reverted' AND prior.created_at<h.approved_at) revised FROM sale_hub h WHERE h.id=$1", [id])).rows[0];
+  const row = (await query('SELECT ' + columns(user) + ",(SELECT closed_snapshot->>'document' FROM commercial_sales WHERE id=h.id) archived_document, EXISTS(SELECT 1 FROM commercial_sales prior WHERE prior.commercial_quote_id=h.commercial_quote_id AND prior.status='reverted' AND prior.created_at<h.approved_at) revised FROM (SELECT hub.*,s.origin FROM sale_hub hub JOIN commercial_sales s ON s.id=hub.id) h WHERE h.id=$1", [id])).rows[0];
   check(row, 'Venda não encontrada.', 404);
   return row;
 }
 export async function installments(db, id) {
   return (
     await db.query(
-      `SELECT i.*,i.due::text due,i.amount-COALESCE((SELECT sum(a.amount) FROM sale_allocations a JOIN sale_receipts r ON r.id=a.receipt_id WHERE r.sale_id=i.sale_id AND r.reversed_at IS NULL AND a.installment=i.installment),0) remaining FROM sale_installments i WHERE sale_id=$1 ORDER BY i.due NULLS LAST,i.number,i.installment`,
+      `SELECT i.*,i.due::text due,i.amount-COALESCE((SELECT sum(a.amount) FROM sale_allocations a JOIN sale_receipts r ON r.id=a.receipt_id WHERE r.sale_id=i.sale_id AND r.reversed_at IS NULL AND a.installment=i.installment),0) remaining,
+       (SELECT piece.value->>'bank_account_id' FROM commercial_sales s CROSS JOIN LATERAL jsonb_array_elements(s.payment_methods_snapshot) AS payment(value) CROSS JOIN LATERAL jsonb_array_elements(payment.value->'installments') AS piece(value) WHERE s.id=i.sale_id AND piece.value->>'id'=i.installment LIMIT 1) bank_account_id
+       FROM sale_installments i WHERE sale_id=$1 ORDER BY i.due NULLS LAST,i.number,i.installment`,
       [id],
     )
   ).rows;

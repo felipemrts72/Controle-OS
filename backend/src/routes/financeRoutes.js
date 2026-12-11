@@ -47,9 +47,15 @@ async function saveAccount(req){return transaction(async db=>{
 financeRoutes.post('/accounts',permit('accounts.manage'),run(saveAccount));
 financeRoutes.put('/accounts/:id',permit('accounts.manage'),run(saveAccount));
 financeRoutes.get('/receivables',permit('receivables.view'),requirePermission('commercial.sales.finance'),run(async req=>
-  (await query(`SELECT s.id sale_id,s.sale_number,s.customer_name_snapshot,i.installment,i.description,i.amount,i.due,i.method,
-    coalesce(a.received,0) received,i.amount-coalesce(a.received,0) balance
+  (await query(`SELECT s.id sale_id,s.sale_number,s.customer_name_snapshot,i.installment,
+    concat_ws(' · ',NULLIF(i.description,''),CASE i.method WHEN 'bank_slip' THEN 'Boleto' WHEN 'pix' THEN 'Pix' WHEN 'cash' THEN 'Dinheiro' WHEN 'credit_card' THEN 'Cartão de crédito' WHEN 'debit_card' THEN 'Cartão de débito' ELSE NULL END) description,
+    i.amount,i.due,i.method,
+    c.id charge_id,c.status charge_status,c.external_status charge_external_status,c.failure charge_failure,
+    c.payment_data charge_payment_data,
+    coalesce(a.received,0) received,i.amount-coalesce(a.received,0) balance,
+    CASE WHEN i.amount<=coalesce(a.received,0) THEN 'Recebida' WHEN i.due<(now() AT TIME ZONE 'America/Cuiaba')::date THEN 'Vencida' WHEN coalesce(a.received,0)>0 THEN 'Parcialmente recebida' ELSE 'Pendente' END status
     FROM commercial_sales s JOIN sale_installments i ON i.sale_id=s.id
+    LEFT JOIN LATERAL(SELECT id,status,external_status,failure,payment_data FROM finance_charges WHERE sale_id=s.id AND installment=i.installment AND status<>'cancelled' ORDER BY created_at DESC LIMIT 1)c ON true
     LEFT JOIN LATERAL(SELECT sum(x.amount) received FROM sale_allocations x JOIN sale_receipts r ON r.id=x.receipt_id WHERE r.sale_id=s.id AND x.installment=i.installment AND r.reversed_at IS NULL) a ON true
     WHERE s.status='confirmed' ORDER BY i.due NULLS LAST,s.id,i.installment LIMIT 30 OFFSET $1`,[(Math.max(1,parseInt(req.query.page)||1)-1)*30])).rows));
 financeRoutes.get('/overview',run(async req=>{

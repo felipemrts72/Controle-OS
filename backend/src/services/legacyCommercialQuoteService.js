@@ -37,6 +37,7 @@ export async function listCommercialQuoteOverview(query = {}) {
         (SELECT COUNT(*)::int FROM commercial_quote_items i WHERE i.commercial_quote_id=q.id) AS item_count,
         ARRAY[]::bigint[] AS duplicate_source_numbers
       FROM commercial_quotes q LEFT JOIN users u ON u.id=q.responsible_user_id
+      WHERE q.internal_pdv=false
       UNION ALL
       SELECT l.id,('ERP-'||l.source_legacy_number)::varchar AS quote_number,l.legacy_number AS commercial_number,
         l.customer_id,l.customer_name_snapshot,l.source_status AS status,l.quote_date,NULL::date AS valid_until,

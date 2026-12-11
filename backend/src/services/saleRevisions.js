@@ -171,7 +171,7 @@ async function context(db, id, lock = false) {
   );
   const shipped = volumes.filter((v) => v.shipped_at || v.label_status === 'shipped');
   const blockers = [];
-  if ((await row("SELECT 1 FROM finance_charges WHERE sale_id=$1 AND status NOT IN ('cancelled','received','confirmed') LIMIT 1")).length) blockers.push('Cancele as cobranças bancárias pendentes e aguarde a confirmação da instituição.');
+  if ((await row("SELECT 1 FROM finance_charges WHERE sale_id=$1 AND status NOT IN ('cancelled','received') LIMIT 1")).length) blockers.push('Cancele as cobranças pendentes; pagamentos confirmados pela instituição exigem conferência antes do cancelamento da venda.');
   if((await row('SELECT 1 FROM sale_fulfillments f JOIN commercial_sale_items i ON i.id=f.item_id WHERE i.commercial_sale_id=$1 LIMIT 1')).length)blockers.push('Há preparações, retiradas ou envios registrados na expedição.');
   if (started.length)
     blockers.push(
@@ -245,6 +245,7 @@ export async function reviseSale(id, op, b, u) {
   return transaction(async (db) => {
     const c = await context(db, id, true),
       { s, q, o } = c;
+    if (op === 'revert') check(s.origin !== 'pdv', 'Venda direta não possui orçamento para reversão.', 409);
     check(s.status === 'confirmed', 'A venda já foi encerrada.', 409);
     check(b.token === c.token, 'A venda mudou. Feche e reabra a conferência.', 409);
     if (['cancel', 'revert'].includes(op)) {

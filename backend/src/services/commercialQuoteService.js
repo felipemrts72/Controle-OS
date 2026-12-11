@@ -14,6 +14,7 @@ import { getCompanyPdfData } from './companySettingsService.js';
 import { createOfficialQuoteDocument } from './commercialQuoteDocumentService.js';
 import { UNIDENTIFIED_CUSTOMER } from './commercialQuoteDocumentDataService.js';
 import { createSaleForApprovedQuote } from './commercialSaleService.js';
+import { missingBoletoCustomerFields, missingPixCustomerFields } from './chargeCustomerValidation.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -517,8 +518,7 @@ function buildHeaderPayload(body) {
   };
 }
 
-export async function createCommercialQuote(body, user) {
-  return transaction(async (client) => {
+async function createQuoteInTransaction(client, body, user, internalPdvRequestId = null) {
     const company = await currentCompanyDocumentSnapshot(client);
     const header = buildHeaderPayload(body);
     const customer = await resolveCustomer(client, body);
@@ -544,6 +544,7 @@ export async function createCommercialQuote(body, user) {
         calculation.totals.freight_amount, calculation.totals.total],
     );
     const quote = result.rows[0];
+    if (internalPdvRequestId) await client.query('UPDATE commercial_quotes SET internal_pdv=true,pdv_request_id=$2 WHERE id=$1', [quote.id, internalPdvRequestId]);
     await client.query('UPDATE commercial_quotes SET delivery=$2 WHERE id=$1',[quote.id,deliveryData(body.delivery)]);
     await client.query('UPDATE commercial_quotes SET manufacturing_enabled=$1,promised_date=$3 WHERE id=$2', [body.manufacturing_enabled === true, quote.id,productionDate(body.promised_date)]);
     await insertItems(client, quote.id, calculation.items);
@@ -554,6 +555,49 @@ export async function createCommercialQuote(body, user) {
       newValue: { quote_number: quoteNumber, commercial_number: commercialNumber, status: 'draft', customer_id: customer.id, total: quote.total }, userId: user.id,
     });
     return getCommercialQuote(quote.id, client);
+}
+
+export async function createCommercialQuote(body, user) {
+  return transaction((client) => createQuoteInTransaction(client, body, user));
+}
+
+export async function createDirectSale(body, user) {
+  assertUuid(body.request_id, 'request_id');
+  if (!Array.isArray(body.payment_methods) || !body.payment_methods.length) throw httpError(400, 'Informe a forma e a condição de pagamento.');
+  const integrated=body.payment_methods.some(method=>method.method_type==='bank_slip'||method.method_type==='pix_dynamic');
+  if (integrated && !hasPermission(user,'finance.charges.issue')) throw httpError(403,'Sem permissão para emitir cobranças.');
+  return transaction(async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['pdv:' + body.request_id]);
+    const existing = (await client.query('SELECT s.* FROM commercial_sales s JOIN commercial_quotes q ON q.id=s.commercial_quote_id WHERE q.pdv_request_id=$1', [body.request_id])).rows[0];
+    if (existing) return existing;
+    if (integrated) {
+      if (!body.customer_id) throw httpError(400,'Selecione um cliente identificado para cobrança integrada.');
+      const customer=(await client.query('SELECT * FROM customers WHERE id=$1 AND is_active=true',[body.customer_id])).rows[0];
+      if (!customer) throw httpError(400,'Cliente não encontrado ou inativo.');
+      const snapshot={id:customer.id,name:customer.name,tax_id:customer.tax_id,phone:customer.phone,whatsapp:customer.whatsapp,email:customer.email,address:{zip_code:customer.zip_code,street:customer.address,number:customer.address_number,neighborhood:customer.neighborhood,city:customer.city,state:customer.state}};
+      const missing=body.payment_methods.some(method=>method.method_type==='bank_slip')?missingBoletoCustomerFields(snapshot):missingPixCustomerFields(snapshot);
+      if (missing.length) throw httpError(400,'Complete o cadastro para cobrança: '+missing.join(', ')+'.');
+    }
+    const integrations=integrated?(await client.query(`SELECT a.id account_id,i.boleto_enabled,i.pix_enabled,a.default_boleto,a.default_pix,
+      p.default_boleto_account_id,p.default_pix_account_id FROM finance_integrations i
+      JOIN finance_accounts a ON a.id=i.account_id LEFT JOIN finance_asaas_preferences p ON p.integration_id=i.id
+      WHERE i.provider='asaas' AND i.environment='production' AND i.enabled AND i.production_authorized AND i.tested_at IS NOT NULL AND a.active`,[])).rows:[];
+    const payment_methods=body.payment_methods.map(method=>{
+      if (!['bank_slip','pix_dynamic'].includes(method.method_type)) return method;
+      const boleto=method.method_type==='bank_slip';
+      const options=integrations.filter(row=>boleto?row.boleto_enabled:row.pix_enabled);
+      const preferred=integrations.map(row=>boleto?row.default_boleto_account_id:row.default_pix_account_id).find(Boolean);
+      const choice=method.bank_account_id?options.find(row=>row.account_id===method.bank_account_id):options.find(row=>row.account_id===preferred)||options.find(row=>boleto?row.default_boleto:row.default_pix)||options[0];
+      if (!choice) throw httpError(409,'Nenhuma integração Asaas autorizada está disponível para '+(boleto?'boleto':'Pix dinâmico')+'.');
+      return {...method,method_type:boleto?'bank_slip':'pix',description:boleto?'Boleto':'Pix dinâmico Asaas',installments:[{bank_account_id:choice.account_id}]};
+    });
+    const quote = await createQuoteInTransaction(client, { ...body,payment_methods, manufacturing_enabled: false, delivery: body.delivery || { mode: 'retirada' } }, user, body.request_id);
+    const updated = (await client.query("UPDATE commercial_quotes SET status='approved',approved_at=now(),approved_by=$2,updated_by=$2,updated_at=now() WHERE id=$1 RETURNING *", [quote.id, user.id])).rows[0];
+    const sale = await createSaleForApprovedQuote(client, updated, user.id, { direct: true });
+    await client.query("UPDATE commercial_sales SET origin='pdv' WHERE id=$1", [sale.id]);
+    await insertHistory(client, quote.id, 'approved', user.id, 'draft', 'approved', { commercial_sale_id: sale.id, source: 'pdv' });
+    await logAudit(client, { entityType: 'commercial_sale', entityId: sale.id, action: 'create_direct_sale', newValue: { quote_id: quote.id, sale_number: sale.sale_number }, userId: user.id });
+    return { ...sale, origin: 'pdv' };
   });
 }
 
@@ -561,7 +605,7 @@ export async function listCommercialQuotes(queryParams = {}) {
   const page = Math.max(1, Number.parseInt(queryParams.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, Number.parseInt(queryParams.limit, 10) || 20));
   const params = [];
-  const filters = [];
+  const filters = ['q.internal_pdv = false'];
   const search = cleanText(queryParams.search, 180, 'search');
   if (search) {
     params.push(`%${search}%`);

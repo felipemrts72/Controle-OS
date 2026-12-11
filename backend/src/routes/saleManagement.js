@@ -15,6 +15,7 @@ import { query,transaction } from '../database/pool.js';
 import { requirePermission } from '../middlewares/authMiddleware.js';
 import { verifyVacationFile } from '../services/vacationDocumentService.js';
 import { can, check, uuid, header, salesList, installments, receive, reverse } from '../services/saleHub.js';
+import { saleCommercialPdf } from '../services/pdf/saleCommercialPdfService.js';
 const rows = async (sql, id) => (await query(sql, [id])).rows;
 const json = (fn) => (req, res, next) =>
   Promise.resolve()
@@ -23,6 +24,7 @@ const json = (fn) => (req, res, next) =>
     .catch(next);
 const salesPerm = (key) => requirePermission('commercial.sales.' + key);
 export function mountHub(r) {
+  r.get('/:id/commercial-pdf',async(req,res,next)=>{try{check(uuid(req.params.id),'Venda inválida.');const pdf=await saleCommercialPdf(req.params.id);check(pdf,'Venda não encontrada.',404);res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition',`inline; filename="Venda-${req.params.id}.pdf"`);res.setHeader('Cache-Control','private, no-store');res.send(pdf)}catch(error){next(error)}});
   r.get('/:id/delivery',json(req=>saleDelivery(req.params.id)));
   r.put('/:id/delivery',salesPerm('edit'),json(req=>updateDelivery(req.params.id,req.body,req.user)));
   r.get(

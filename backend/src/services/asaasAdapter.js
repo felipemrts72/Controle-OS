@@ -13,7 +13,9 @@ export function asaasAdapter({environment,apiKey},transport=fetch){
   return {
     test:()=>request('/customers?limit=1'),
     customers:tax=>request('/customers?cpfCnpj='+encodeURIComponent(tax)),
+    customer:id=>request('/customers/'+encodeURIComponent(id)),
     createCustomer:data=>request('/customers','POST',data),
+    updateCustomer:(id,data)=>request('/customers/'+encodeURIComponent(id),'PUT',data),
     find:reference=>request('/payments?externalReference='+encodeURIComponent(reference)),
     create:data=>request('/payments','POST',data),
     get:id=>request('/payments/'+encodeURIComponent(id)),
