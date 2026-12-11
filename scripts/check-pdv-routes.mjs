@@ -17,6 +17,7 @@ try {
     ['GET','/api/commercial/sales/pdv/customers?q=semclienteavaliacao',null,200],
     ['GET','/api/commercial/sales/pdv/banks',null,200],
     ['GET','/api/commercial/sales/pdv/cep/123',null,400],
+    ['GET','/api/commercial/customers/cep/123',null,400],
     ['POST','/api/commercial/sales/pdv/customers',{},400],
     ['POST','/api/commercial/sales/pdv',{},400],
     ['POST','/api/commercial/customers',{},400],
