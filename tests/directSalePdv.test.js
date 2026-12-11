@@ -16,7 +16,8 @@ test('boleto exige contato alternativo e endereço; Pix dinâmico exige identida
   const customer={id:randomUUID(),name:'Cliente Teste',tax_id:'52998224725',phone:'65999999999',address:{zip_code:'78530000',street:'Rua Teste',number:'S/N',neighborhood:'Centro',city:'Peixoto de Azevedo',state:'MT'}};
   assert.deepEqual(missingBoletoCustomerFields(customer),[]);
   assert.deepEqual(missingPixCustomerFields(customer),[]);
-  assert.ok(missingBoletoCustomerFields({...customer,phone:null,email:null}).includes('telefone ou e-mail válido'));
+  assert.ok(missingBoletoCustomerFields({...customer,phone:null,whatsapp:null,email:null}).includes('telefone, WhatsApp ou e-mail válido'));
+  assert.deepEqual(missingBoletoCustomerFields({...customer,phone:null,whatsapp:'65999999999',email:null}),[]);
   assert.deepEqual(missingBoletoCustomerFields({...customer,phone:null,email:'teste@example.com'}),[]);
 });
 
