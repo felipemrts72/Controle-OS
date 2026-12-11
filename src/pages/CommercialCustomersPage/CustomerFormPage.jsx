@@ -60,7 +60,7 @@ export function CustomerFormPage({ mode }) {
     setForm((current) => ({ ...current, [name]: nextValue,...(name==='name'&&!tradeEdited.current?{trade_name:nextValue}:{}) }));
   }
 
-  async function lookupZip(){setCepBusy(true);setError('');try{const data=(await api.get('/commercial/customers/cep/'+form.zip_code)).data;if(!data.found){setError('CEP não encontrado. Preencha o endereço manualmente.');return;}setForm(current=>({...current,address:data.address||current.address,neighborhood:data.neighborhood||current.neighborhood,city:data.city||current.city,state:data.state||current.state}));}catch{setError('Consulta de CEP indisponível. Preencha o endereço manualmente.')}finally{setCepBusy(false)}}
+  async function lookupZip(){if(form.zip_code.length!==8){setError('Informe um CEP com oito dígitos.');return;}setCepBusy(true);setError('');try{const data=(await api.get('/commercial/customers/cep/'+form.zip_code)).data;if(!data.found){setError(data.message||'CEP não encontrado. Preencha o endereço manualmente.');return;}setForm(current=>({...current,address:current.address||data.address,neighborhood:current.neighborhood||data.neighborhood,city:current.city||data.city,state:current.state||data.state}));}catch(error){setError(error.response?.data?.message||'Consulta de CEP indisponível. Preencha o endereço manualmente.')}finally{setCepBusy(false)}}
   function advance(event){if(event.key!=='Enter'||event.shiftKey||event.target.tagName==='TEXTAREA'||event.target.tagName==='SELECT')return;event.preventDefault();const controls=[...event.currentTarget.querySelectorAll('input:not([disabled]),select:not([disabled]),textarea:not([disabled])')];controls[controls.indexOf(event.target)+1]?.focus()}
 
   async function submit(event) {
@@ -144,8 +144,7 @@ export function CustomerFormPage({ mode }) {
         <section className="panel commercial-customer-form__section">
           <h2>Endereço</h2>
           <div className="form-grid">
-            {field('zip_code', 'CEP', { maxLength: 9 })}
-            {!disabled&&<button className="button" type="button" disabled={cepBusy||form.zip_code.length!==8} onClick={lookupZip}>{cepBusy?'Consultando…':'Buscar CEP'}</button>}
+            <div className="commercial-customer-form__zip">{field('zip_code', 'CEP', { maxLength: 9 })}{!disabled&&<button className="button" type="button" disabled={cepBusy||form.zip_code.length!==8} onClick={lookupZip}>{cepBusy?'Consultando…':'Buscar CEP'}</button>}</div>
             {field('address', 'Logradouro', { maxLength: 180 })}
             {field('address_number', 'Número', { maxLength: 30 })}
             {field('complement', 'Complemento', { maxLength: 120 })}

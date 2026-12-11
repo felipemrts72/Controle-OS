@@ -90,6 +90,10 @@
   grid-column: 1 / -1;
 }
 
+.commercial-customer-form__zip { display:flex;align-items:end;gap:8px;min-width:0; }
+.commercial-customer-form__zip .field { flex:1;min-width:0; }
+.commercial-customer-form__zip .button { flex:none; }
+
 .commercial-customer-form__textarea {
   min-height: 110px;
   resize: vertical;
