@@ -13,9 +13,9 @@ try{
   const admin=(await pool.query("SELECT u.*,r.slug role_slug FROM users u JOIN roles r ON r.id=u.role_id WHERE r.slug='admin' AND u.is_active AND u.approval_status='approved' LIMIT 1")).rows[0];
   assert.ok(admin,'Administrador local necessário para teste visual.');
   const user=await buildAuthUser(admin),token=jwt.sign({id:user.id},process.env.JWT_SECRET||'dev-secret',{expiresIn:'10m'});
-  vite=await createServer({server:{middlewareMode:true},define:{'import.meta.env.VITE_API_URL':JSON.stringify('/api')}});app.use(vite.middlewares);
-  server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.on('listening',resolve));
-  const origin='http://127.0.0.1:'+server.address().port;
+  if(!process.env.PDV_UI_BASE){vite=await createServer({server:{middlewareMode:true},define:{'import.meta.env.VITE_API_URL':JSON.stringify('/api')}});app.use(vite.middlewares);
+  server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.on('listening',resolve))}
+  const origin=process.env.PDV_UI_BASE||'http://127.0.0.1:'+server.address().port;
   for(const [engine,name,viewport,isMobile] of [[chromium,'edge-desktop',{width:1440,height:900},false],[chromium,'edge-ipad',{width:768,height:1024},true],[chromium,'edge-ipad-landscape',{width:1024,height:768},true],[chromium,'edge-iphone',{width:390,height:844},true],[webkit,'webkit-ipad',{width:768,height:1024},true],[webkit,'webkit-ipad-landscape',{width:1024,height:768},true],[webkit,'webkit-iphone',{width:390,height:844},true]]){
     const browser=await engine.launch(name.startsWith('edge')?{channel:'msedge',headless:true}:{headless:true});
     try{const context=await browser.newContext({viewport,isMobile,deviceScaleFactor:1});const page=await context.newPage();const errors=[];page.on('pageerror',error=>errors.push(error.message));
