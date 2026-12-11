@@ -47,6 +47,9 @@ test('PDV usa orçamento interno individual e repete a mesma venda pela chave de
     }
     const mixed=await createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'cash',amount:'5.00',first_due_date:'2026-12-10'},{method_type:'pix',amount:'15.00',first_due_date:'2026-12-10'}]},user);
     assert.equal(mixed.payment_methods_snapshot.length,2);
+    const scheduled=await createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'cash',amount:'20.00',installment_count:2,first_due_date:'2026-12-10',installments:[{amount:'8.00',due_date:'2026-12-11'},{amount:'12.00',due_date:'2027-01-15'}]}]},user);
+    assert.deepEqual(scheduled.payment_methods_snapshot[0].installments.map(piece=>[piece.amount,piece.due_date.slice(0,10)]),[['8.00','2026-12-11'],['12.00','2027-01-15']]);
+    await assert.rejects(createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'cash',amount:'20.00',installment_count:2,first_due_date:'2026-12-10',installments:[{amount:'8.00'},{amount:'11.00'}]}]},user),error=>error.status===400&&/soma das parcelas/.test(error.message));
     await assert.rejects(createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'bank_slip',amount:'20.00',first_due_date:'2026-12-10'}]},user),error=>error.status===403);
     await assert.rejects(createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'bank_slip',amount:'20.00',first_due_date:'2026-12-10'}]}, {...user,permissions:[...user.permissions,'finance.charges.issue']}),error=>error.status===400&&/cliente identificado/.test(error.message));
   }finally{pool.connect=realConnect;await client.query('ROLLBACK');client.release();}

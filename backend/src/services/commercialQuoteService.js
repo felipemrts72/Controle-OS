@@ -390,9 +390,20 @@ function buildPaymentMethods(methods, totalValue) {
     const installmentCount = Number.parseInt(method.installment_count, 10) || 1;
     if (installmentCount < 1 || installmentCount > 120) throw httpError(400, 'Quantidade de parcelas inválida.', { field: `payment_methods.${index}.installment_count` });
     const firstDueDate = parseDate(method.first_due_date, `payment_methods.${index}.first_due_date`);
-    const installments = distributeInstallments(amountCents, installmentCount).map((amount, installmentIndex) => ({
+    if (method.installments && (!Array.isArray(method.installments) || method.installments.length !== installmentCount))
+      throw httpError(400, 'Informe todas as parcelas da condição de pagamento.', { field: `payment_methods.${index}.installments` });
+    const planned = distributeInstallments(amountCents, installmentCount);
+    const customAmounts = method.installments?.some(piece => piece.amount !== undefined && piece.amount !== null && piece.amount !== '');
+    if (customAmounts && method.installments.some(piece => piece.amount === undefined || piece.amount === null || piece.amount === ''))
+      throw httpError(400, 'Informe o valor de cada parcela.', { field: `payment_methods.${index}.installments` });
+    const amounts = customAmounts ? method.installments.map((piece, pieceIndex) => decimalToUnits(piece.amount, 2, `payment_methods.${index}.installments.${pieceIndex}.amount`, { positive: true })) : planned;
+    if (amounts.reduce((sum, amount) => sum + amount, 0n) !== amountCents)
+      throw httpError(400, 'A soma das parcelas deve corresponder ao valor da forma de pagamento.', { field: `payment_methods.${index}.installments` });
+    const installments = amounts.map((amount, installmentIndex) => ({
       installment_number: installmentIndex + 1,
-      due_date: addMonths(firstDueDate, installmentIndex),
+      due_date: method.installments?.[installmentIndex]?.due_date
+        ? parseDate(method.installments[installmentIndex].due_date, `payment_methods.${index}.installments.${installmentIndex}.due_date`)
+        : addMonths(firstDueDate, installmentIndex),
       amount: unitsToDecimal(amount, 2),
       bank_account_id: method.installments?.[installmentIndex]?.bank_account_id || null,
       payment_type: method.installments?.[installmentIndex]?.payment_type || methodType,
@@ -589,7 +600,8 @@ export async function createDirectSale(body, user) {
       const preferred=integrations.map(row=>boleto?row.default_boleto_account_id:row.default_pix_account_id).find(Boolean);
       const choice=method.bank_account_id?options.find(row=>row.account_id===method.bank_account_id):options.find(row=>row.account_id===preferred)||options.find(row=>boleto?row.default_boleto:row.default_pix)||options[0];
       if (!choice) throw httpError(409,'Nenhuma integração Asaas autorizada está disponível para '+(boleto?'boleto':'Pix dinâmico')+'.');
-      return {...method,method_type:boleto?'bank_slip':'pix',description:boleto?'Boleto':'Pix dinâmico Asaas',installments:[{bank_account_id:choice.account_id}]};
+      const count=Number.parseInt(method.installment_count,10)||1;
+      return {...method,method_type:boleto?'bank_slip':'pix',description:boleto?'Boleto':'Pix dinâmico Asaas',installments:Array.from({length:count},(_,index)=>({...method.installments?.[index],bank_account_id:choice.account_id}))};
     });
     const quote = await createQuoteInTransaction(client, { ...body,payment_methods, manufacturing_enabled: false, delivery: body.delivery || { mode: 'retirada' } }, user, body.request_id);
     const updated = (await client.query("UPDATE commercial_quotes SET status='approved',approved_at=now(),approved_by=$2,updated_by=$2,updated_at=now() WHERE id=$1 RETURNING *", [quote.id, user.id])).rows[0];
