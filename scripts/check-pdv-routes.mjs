@@ -22,5 +22,6 @@ try {
     ['POST','/api/commercial/customers',{},400],
   ];
   for(const [method,path,body,expected] of cases){const response=await fetch(base+path,{method,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});assert.equal(response.status,expected,`${method} ${path}: ${response.status}`);console.log(`${method} ${path.split('?')[0]} ${response.status}`)}
+  if(process.env.PDV_CHECK_ZIP){const response=await fetch(base+`/api/commercial/sales/pdv/cep/${process.env.PDV_CHECK_ZIP}`,{headers:{Authorization:`Bearer ${token}`}});const data=await response.json();console.log(`GET CEP real ${response.status} found=${data.found===true}`);assert.equal(response.status,200);assert.equal(data.found,true)}
   const unauthenticated=await fetch(base+'/api/commercial/sales/pdv/banks');assert.equal(unauthenticated.status,401);console.log('GET PDV sem autenticação 401');
 } finally {if(server)await new Promise(resolve=>server.close(resolve));await pool.end()}
