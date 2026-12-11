@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Download, Plus, Search, SlidersHorizontal, Zap } from 'lucide-react';
 import { DataTable } from '../../components/DataTable/DataTable.jsx';
 import { useToast } from '../../components/ToastProvider/ToastProvider.jsx';
@@ -12,6 +12,8 @@ import { CompensationModal } from './CompensationModal.jsx';
 import './EmployeesPage.css';
 
 export function EmployeesPage() {
+  const location=useLocation();
+  const [params,setParams]=useSearchParams();
   const toast = useToast();
   const user = getStoredUser();
   const canCreate = canAccessPermission(user, 'employees.create');
@@ -21,7 +23,7 @@ export function EmployeesPage() {
   const [compensationOpen, setCompensationOpen] = useState(false);
   const [employees, setEmployees] = useState([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(()=>Math.max(1,Number(params.get('page'))||1));
   const [jobTitles, setJobTitles] = useState([]);
   const [sectors, setSectors] = useState([]);
   const [showDates, setShowDates] = useState(false);
@@ -31,7 +33,7 @@ export function EmployeesPage() {
   const [pendingReportEmployees, setPendingReportEmployees] = useState([]);
   const [loadingPendingReport, setLoadingPendingReport] = useState(false);
   const [downloadingPendingReport, setDownloadingPendingReport] = useState(false);
-  const [filters, setFilters] = useState({ search: '', cpf: '', status: '', job_title: '', sector_id: '', admission_from: '', admission_to: '' });
+  const [filters, setFilters] = useState(()=>Object.fromEntries(['search','cpf','status','job_title','sector_id','admission_from','admission_to'].map(key=>[key,params.get(key)||''])));
   const [applied, setApplied] = useState(filters);
 
   async function load(nextFilters = applied, nextPage = page) {
@@ -50,8 +52,11 @@ export function EmployeesPage() {
   }
 
   useEffect(() => {
-    load(filters, 1);
+    load(filters, page);
   }, []);
+  useEffect(()=>{if(!loading&&location.state?.restoreScroll!=null)requestAnimationFrame(()=>window.scrollTo(0,location.state.restoreScroll))},[loading,location.state]);
+  const listState=()=>({from:'/funcionarios'+location.search,scrollY:window.scrollY});
+  const writeUrl=(nextFilters,nextPage)=>{const query=new URLSearchParams();for(const [key,value] of Object.entries(nextFilters))if(value)query.set(key,value);if(nextPage>1)query.set('page',String(nextPage));setParams(query)};
 
   function changeFilter(event) {
     setFilters((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -65,6 +70,7 @@ export function EmployeesPage() {
     }
     setApplied({ ...filters });
     setPage(1);
+    writeUrl(filters,1);
     load(filters, 1);
   }
 
@@ -73,11 +79,13 @@ export function EmployeesPage() {
     setFilters(empty);
     setApplied(empty);
     setPage(1);
+    writeUrl(empty,1);
     load(empty, 1);
   }
 
   function changePage(nextPage) {
     setPage(nextPage);
+    writeUrl(applied,nextPage);
     load(applied, nextPage);
   }
 
@@ -125,7 +133,7 @@ export function EmployeesPage() {
       label: 'Nome',
       render: (row) => (
         <div className="employees-page__name">
-          <Link to={`/funcionarios/${row.id}`}>{row.full_name}</Link>
+          <Link to={`/funcionarios/${row.id}`} state={listState()}>{row.full_name}</Link>
           {!row.profile_completed && <span className="employees-page__badge">Ficha incompleta</span>}
         </div>
       ),
@@ -140,7 +148,7 @@ export function EmployeesPage() {
       label: 'Ações',
       render: (row) => (
         <div className="employees-page__actions">
-          <Link className="button" to={`/funcionarios/${row.id}`}>{canEdit ? 'Abrir / editar' : 'Ver'}</Link>
+          <Link className="button" to={`/funcionarios/${row.id}`} state={listState()}>{canEdit ? 'Abrir / editar' : 'Ver'}</Link>
         </div>
       ),
     },

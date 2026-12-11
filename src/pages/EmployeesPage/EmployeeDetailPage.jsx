@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Download, Save, Upload } from 'lucide-react';
 import { api, getStoredUser } from '../../services/api.js';
 import { useToast } from '../../components/ToastProvider/ToastProvider.jsx';
@@ -60,6 +60,7 @@ function SectionFields({ form, setField, disabled, fields }) {
 }
 
 export function EmployeeDetailPage() {
+  const location=useLocation();
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const toast = useToast();
@@ -366,7 +367,7 @@ export function EmployeeDetailPage() {
     <section className="page employees-page">
       <div className="page__header employees-page__detail-header">
         <div>
-          <Link className="employees-page__back" to="/funcionarios">Funcionários</Link>
+          <Link className="employees-page__back" to={location.state?.from||'/funcionarios'} state={{restoreScroll:location.state?.scrollY}}>Funcionários</Link>
           <h1 className="page__title">{employee.full_name}</h1>
           <div className="employees-page__meta">
             <span className={`employees-page__status employees-page__status_${employee.employment_status}`}>{statusLabels[employee.employment_status] || employee.employment_status}</span>

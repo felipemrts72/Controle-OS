@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, apiErrorMessage } from '../../services/api.js';
 import { localDay } from '../../../shared/calendar.js';
 import { PAYMENT_TYPES } from '../CommercialQuotesPage/quoteUi.js';
 import { allowed, date, money } from './SalesPage.jsx';
+import { asaasStatusLabel } from '../../../shared/asaasStatus.js';
 const forms = ['Pix', 'Transferência bancária', 'Dinheiro', 'Cartão', 'Boleto', 'Cheque', 'Outra'];
 export async function download(url, name) {
   const { data } = await api.get(url, { responseType: 'blob' });
@@ -26,6 +27,13 @@ export async function upload(path, file, financial, receipt, replace=false) {
   });
 }
 const fileTypes = '.pdf,.jpg,.jpeg,.png';
+function SaleChargePanel({saleId,schedule}) {
+  const [charges,setCharges]=useState([]),[options,setOptions]=useState([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[version,reload]=useState(0);
+  useEffect(()=>{if(!allowed('finance.receivables.view'))return;let active=true;Promise.all([api.get('/finance/charges',{params:{sale_id:saleId}}),api.get('/finance/charge-options')]).then(([c,o])=>{if(active){setCharges(c.data);setOptions(o.data)}}).catch(e=>active&&setError(apiErrorMessage(e)));return()=>{active=false}},[saleId,version]);
+  if(!allowed('finance.receivables.view'))return null;
+  async function perform(fn){setBusy(true);setError('');try{await fn();reload(v=>v+1)}catch(e){setError(apiErrorMessage(e))}finally{setBusy(false)}}
+  return <section><h3>Cobranças bancárias</h3>{error&&<p role="alert">{error}</p>}{schedule.filter(s=>s.method==='bank_slip'||s.method==='pix'&&s.bank_account_id).map(slot=>{const charge=charges.find(c=>c.installment===slot.installment&&c.status!=='cancelled');const method=slot.method==='bank_slip'?'BOLETO':'PIX';const eligible=options.filter(o=>method==='BOLETO'?o.boleto_enabled:o.pix_enabled);const preferred=eligible.find(o=>o.account_id===slot.bank_account_id)||eligible.find(o=>method==='BOLETO'?o.default_boleto:o.default_pix)||eligible[0];return <div className="sh-line" key={slot.installment}><div><strong>{slot.description} · {method==='BOLETO'?'Boleto':'Pix dinâmico'}</strong><small>{charge?asaasStatusLabel(charge.status==='cancelled'?'cancelled':charge.external_status||charge.status):'Sem cobrança emitida'}</small>{charge?.failure&&<small role="alert">{charge.failure}</small>}</div><div className="sh-actions">{charge?.payment_data?.bankSlipUrl&&<a className="button" href={charge.payment_data.bankSlipUrl} target="_blank" rel="noreferrer">Visualizar boleto</a>}{charge?.payment_data?.pix?.payload&&<button className="button" onClick={()=>navigator.clipboard.writeText(charge.payment_data.pix.payload)}>Copiar Pix</button>}{charge&&<button className="button" disabled={busy} onClick={()=>perform(()=>api.post('/finance/charges/'+charge.id+'/refresh'))}>Consultar situação</button>}{!charge&&Number(slot.remaining)>0&&allowed('finance.charges.issue')&&<button className="button button_primary" disabled={busy||!preferred} onClick={()=>perform(()=>api.post('/finance/sales/'+saleId+'/charges',{installment:slot.installment,integration_id:preferred.id,method,confirmed:true}))}>Emitir cobrança</button>}</div></div>})}</section>;
+}
 export function Finance({ h, data, path, refresh, opened, setOpen,start }) {
   const [draft, set] = useState(() => ({
       amount: '',
@@ -95,6 +103,7 @@ export function Finance({ h, data, path, refresh, opened, setOpen,start }) {
           <strong>{money(s.amount)}</strong>
         </div>
       ))}
+      <SaleChargePanel saleId={h.id} schedule={data.schedule}/>
       <div className="sh-bar">
         <h3>Recebimentos</h3>
         {!opened &&
@@ -300,7 +309,8 @@ export function Documents({ path, h, data, refresh }) {
   }
   return (
     <>
-      {allowed('commercial.quotes.view') && allowed('finance') && (h.status==='confirmed'||h.archived_document) && (
+      <div className="sh-line"><strong>Comprovante comercial não fiscal · Venda #{h.sale_number}</strong><button disabled={busy} onClick={()=>act(()=>download(path+'/commercial-pdf','Venda-'+h.sale_number+'.pdf'))}>Baixar PDF da venda</button></div>
+      {h.origin!=='pdv'&&allowed('commercial.quotes.view') && allowed('finance') && (h.status==='confirmed'||h.archived_document) && (
         <div className="sh-line">
           <strong>Orçamento #{h.commercial_number}</strong>
           <button

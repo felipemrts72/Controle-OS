@@ -4,11 +4,14 @@ import { useNavigate } from 'react-router-dom';
 import { getStoredUser, logout } from '../../services/api.js';
 import './Header.css';
 import { CalendarBell } from '../../calendar/Notifications.jsx';
+import { canAccessPermission } from '../../utils/permissions.js';
+import { DirectSaleModal } from '../DirectSaleModal.jsx';
 
 export function Header() {
   const navigate = useNavigate();
   const user = getStoredUser();
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
+  const [pdvOpen,setPdvOpen] = useState(false);
 
   function toggleTheme() {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
@@ -22,7 +25,8 @@ export function Header() {
   }
 
   return (
-    <header className="header">
+    <><header className="header">
+      {canAccessPermission(user,'commercial.sales.create')&&<button className="button button_primary header__new-sale" type="button" onClick={()=>setPdvOpen(true)}>+ Nova venda</button>}
       <div>
         <strong>{user?.name || 'Usuário'}</strong>
         <span className="header__role">{user?.role_name || user?.role_slug || user?.role || ''}</span>
@@ -34,6 +38,6 @@ export function Header() {
       <button className="header__button" type="button" onClick={handleLogout} title="Sair">
         <LogOut size={18} />
       </button>
-    </header>
+    </header>{pdvOpen&&<DirectSaleModal onClose={()=>setPdvOpen(false)}/>}</>
   );
 }

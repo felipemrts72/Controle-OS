@@ -56,7 +56,7 @@ function General({ h, data }) {
             [c.phone, c.whatsapp, c.email, c.city || c.location].filter(Boolean).join(' · ') ||
               'Contato não informado',
           ],
-          ['Orçamento de origem', '#' + h.commercial_number],
+          ['Origem', h.origin==='pdv'?'Venda direta / PDV':'Orçamento #'+h.commercial_number],
         ]}
       />
       <h3>Produtos vendidos</h3>
@@ -281,10 +281,10 @@ export function SaleDetailPage() {
               <small>
                 Venda #{h.sale_number} · {h.status === 'confirmed' ? 'Confirmada' : h.status==='reverted'?'Conversão revertida':'Cancelada'}
               </small>
-              <h1>{h.customer_name_snapshot}</h1>{h.revised&&<small>Nova conversão de orçamento revisado</small>}
+              <h1>{h.customer_name_snapshot}</h1>{h.origin!=='pdv'&&h.revised&&<small>Nova conversão de orçamento revisado</small>}
             </div>
             <div className="sh-actions">
-              {allowed('commercial.quotes.view') && (
+              {h.origin!=='pdv'&&allowed('commercial.quotes.view') && (
                 <Link className="button" to={'/comercial/orcamentos/' + h.commercial_quote_id}>
                   <FileText size={16} />
                   Orçamento #{h.commercial_number}
@@ -292,8 +292,8 @@ export function SaleDetailPage() {
               )}
               {h.status==='confirmed'&&<details className="sh-action-menu"><summary>Ações</summary><div>
               {allowed('edit')&&<button onClick={e=>{e.currentTarget.closest('details').open=false;showDelivery(true)}}>Editar entrega e retirada</button>}
-              {Object.entries({info:allowed('edit'),terms:allowed('terms')&&allowed('finance'),date:allowed('edit')&&(h.order_id?allowed('orders.edit'):allowed('commercial.quotes.edit')),revert:allowed('revert'),cancel:allowed('cancel')}).filter(([,ok])=>ok).map(([key])=><button key={key} className={['cancel','revert'].includes(key)?'sh-critical':''} onClick={e=>{e.currentTarget.closest('details').open=false;start(key)}}>{titles[key]}</button>)}
-              {allowed('commercial.quotes.view')&&allowed('commercial.quotes.edit')&&(!h.order_id||allowed('orders.edit'))&&<Link to={'/comercial/orcamentos/'+h.commercial_quote_id+'?planejamento=1'}>Revisar planejamento de fabricação</Link>}</div></details>}
+              {Object.entries({info:allowed('edit'),terms:allowed('terms')&&allowed('finance'),date:allowed('edit')&&(h.order_id?allowed('orders.edit'):allowed('commercial.quotes.edit')),revert:h.origin!=='pdv'&&allowed('revert'),cancel:allowed('cancel')}).filter(([,ok])=>ok).map(([key])=><button key={key} className={['cancel','revert'].includes(key)?'sh-critical':''} onClick={e=>{e.currentTarget.closest('details').open=false;start(key)}}>{titles[key]}</button>)}
+              {h.origin!=='pdv'&&allowed('commercial.quotes.view')&&allowed('commercial.quotes.edit')&&(!h.order_id||allowed('orders.edit'))&&<Link to={'/comercial/orcamentos/'+h.commercial_quote_id+'?planejamento=1'}>Revisar planejamento de fabricação</Link>}</div></details>}
               {h.order_id && (
                 <Link className="button" to={'/os/' + h.order_id}>
                   <ClipboardList size={16} />

@@ -1,0 +1,53 @@
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { pool } from '../backend/src/database/pool.js';
+import { createDirectSale } from '../backend/src/services/commercialQuoteService.js';
+import { missingBoletoCustomerFields, missingPixCustomerFields } from '../backend/src/services/chargeCustomerValidation.js';
+import { saleCommercialPdf } from '../backend/src/services/pdf/saleCommercialPdfService.js';
+after(async()=>pool.end());
+
+test('consumidor padrão não atende boleto nem Pix dinâmico',()=>{
+  assert.ok(missingBoletoCustomerFields({name:'Consumidor padrão'}).includes('cliente identificado'));
+  assert.ok(missingPixCustomerFields({name:'Consumidor padrão'}).includes('CPF ou CNPJ válido'));
+});
+
+test('boleto exige contato alternativo e endereço; Pix dinâmico exige identidade',()=>{
+  const customer={id:randomUUID(),name:'Cliente Teste',tax_id:'52998224725',phone:'65999999999',address:{zip_code:'78530000',street:'Rua Teste',number:'S/N',neighborhood:'Centro',city:'Peixoto de Azevedo',state:'MT'}};
+  assert.deepEqual(missingBoletoCustomerFields(customer),[]);
+  assert.deepEqual(missingPixCustomerFields(customer),[]);
+  assert.ok(missingBoletoCustomerFields({...customer,phone:null,email:null}).includes('telefone ou e-mail válido'));
+  assert.deepEqual(missingBoletoCustomerFields({...customer,phone:null,email:'teste@example.com'}),[]);
+});
+
+test('PDV usa orçamento interno individual e repete a mesma venda pela chave de requisição',async()=>{
+  const client=await pool.connect();const realConnect=pool.connect.bind(pool);
+  await client.query('BEGIN');
+  pool.connect=async()=>({query:(...args)=>{const command=String(args[0]).trim().toUpperCase();return ['BEGIN','COMMIT','ROLLBACK'].includes(command)?Promise.resolve({rows:[],rowCount:0}):client.query(...args)},release(){}});
+  try{
+    const userId=(await client.query('SELECT id FROM users WHERE is_active=true ORDER BY id LIMIT 1')).rows[0]?.id;
+    assert.ok(userId,'É necessário um usuário local para o teste.');
+    const user={id:userId,username:'synthetic-pdv',permissions:['commercial.sales.create']};
+    const request_id=randomUUID();
+    const input={request_id,customer_name:'Consumidor padrão',items:[{name:'Peça de teste isolado',quantity:'2',unit_price:'10.00',discount_amount:'0',save_product:false}],payment_methods:[{method_type:'cash',amount:'20.00',installment_count:1,first_due_date:'2026-12-10'}],delivery:{mode:'retirada'}};
+    const sale=await createDirectSale(input,user);
+    const repeated=await createDirectSale(input,user);
+    assert.equal(repeated.id,sale.id);
+    assert.equal(sale.origin,'pdv');
+    const quote=(await client.query('SELECT internal_pdv,pdv_request_id FROM commercial_quotes WHERE id=$1',[sale.commercial_quote_id])).rows[0];
+    assert.equal(quote.internal_pdv,true);
+    assert.equal(quote.pdv_request_id,request_id);
+    assert.equal((await client.query('SELECT count(*)::int n FROM commercial_sales WHERE commercial_quote_id=$1',[sale.commercial_quote_id])).rows[0].n,1);
+    const pdf=await saleCommercialPdf(sale.id,client);
+    assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+    for(const method of ['pix','debit_card','credit_card']){
+      const next=await createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:method,amount:'20.00',installment_count:1,first_due_date:'2026-12-10'}]},user);
+      assert.equal(next.origin,'pdv');
+      assert.equal(next.payment_methods_snapshot[0].method_type,method);
+    }
+    const mixed=await createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'cash',amount:'5.00',first_due_date:'2026-12-10'},{method_type:'pix',amount:'15.00',first_due_date:'2026-12-10'}]},user);
+    assert.equal(mixed.payment_methods_snapshot.length,2);
+    await assert.rejects(createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'bank_slip',amount:'20.00',first_due_date:'2026-12-10'}]},user),error=>error.status===403);
+    await assert.rejects(createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'bank_slip',amount:'20.00',first_due_date:'2026-12-10'}]}, {...user,permissions:[...user.permissions,'finance.charges.issue']}),error=>error.status===400&&/cliente identificado/.test(error.message));
+  }finally{pool.connect=realConnect;await client.query('ROLLBACK');client.release();}
+});

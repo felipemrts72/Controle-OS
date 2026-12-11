@@ -231,6 +231,7 @@ export function SalesPage() {
                 {field('deliveryFrom', 'Entrega de', 'date')}
                 {field('deliveryTo', 'Entrega até', 'date')}
                 {field('responsible', 'Responsável comercial', 'search')}
+                {options('origin','Origem',[['pdv','Venda direta / PDV'],['quote','Conversão de orçamento']])}
                 {options('status', 'Comercial', [
                   ['confirmed', 'Confirmada'],
                   ['cancelled', 'Cancelada'],['reverted','Conversão revertida'],
@@ -320,7 +321,7 @@ export function SalesPage() {
                     Venda #{row.sale_number} · {date(row.approved_at)}
                   </small>
                   <strong>{row.customer_name_snapshot}</strong>
-                  <small>Orçamento #{row.commercial_number}{row.status==='confirmed'?'':row.status==='reverted'?' · Revertida':' · Cancelada'}</small>
+                  <small>{row.origin==='pdv'?'Venda direta / PDV':'Orçamento #'+row.commercial_number}{row.status==='confirmed'?'':row.status==='reverted'?' · Revertida':' · Cancelada'}</small>
                 </div>
                 <div>
                   <small>Previsão de entrega</small>
