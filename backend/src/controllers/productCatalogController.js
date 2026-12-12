@@ -11,7 +11,7 @@ export const showCommercialProduct = handler((req) => service.getCatalogByCommer
 export const storeCommercialProduct = handler((req) => service.createCommercialProduct(req.body, req.user), 201);
 export const updateCommercialProduct = handler((req) => service.updateCommercialProduct(req.params.commercialProductId, req.body, req.user));
 export const quickOperationalProduct = handler((req) => service.quickOperationalProduct(req.body, req.user));
-export const operationalProducts = handler((req) => service.listOperationalProductOptions(req.query.q));
+export const operationalProducts = handler((req) => service.listOperationalProductOptions(req.query.q,req.query.include_inactive==='true'));
 export const manufacturingSectors = handler(() => service.listManufacturingSectors());
 export const showByProduct = handler((req) => service.getCatalogByProduct(req.params.productId, req.user));
 export const store = handler((req) => service.createCatalog(req.body, req.user), 201);

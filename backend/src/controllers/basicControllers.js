@@ -186,6 +186,12 @@ export async function listProducts(req, res, next) {
       const reviewStatus = String(req.query.review_status || '').trim();
       const productType = String(req.query.product_type || '').trim();
       const sectorId = String(req.query.sector_id || '').trim();
+      const activeFilter=String(req.query.active||'active');
+      const codeFilter=String(req.query.code||'');
+      const unitFilter=String(req.query.unit||'').slice(0,20);
+      const commercialFilter=String(req.query.commercial_link||'');
+      const treeFilter=String(req.query.tree_use||'');
+      const duplicateFilter=String(req.query.duplicates||'');
       const allowedReviewStatuses = new Set(['', 'pending_review', 'approved']);
       if (!allowedReviewStatuses.has(reviewStatus)) {
         throw httpError(400, 'Filtro de revisão inválido.', { code: 'PRODUCT_REVIEW_FILTER_INVALID', field: 'review_status' });
@@ -195,7 +201,17 @@ export async function listProducts(req, res, next) {
       }
 
       const params = [];
-      const filters = ['COALESCE(p.is_active, TRUE) = TRUE'];
+      const filters = ['TRUE'];
+      if(activeFilter==='active')filters.push('p.is_active=TRUE');
+      else if(activeFilter==='inactive')filters.push('p.is_active=FALSE');
+      else if(activeFilter!=='all')throw httpError(400,'Filtro de situação inválido.');
+      if(codeFilter==='with')filters.push("NULLIF(btrim(p.internal_code),'') IS NOT NULL");
+      if(codeFilter==='without')filters.push("NULLIF(btrim(p.internal_code),'') IS NULL");
+      if(unitFilter){params.push(unitFilter);filters.push(`p.measurement_unit_code=$${params.length}`)}
+      if(commercialFilter==='with')filters.push('EXISTS(SELECT 1 FROM commercial_products cp WHERE cp.operational_product_id=p.id)');
+      if(commercialFilter==='without')filters.push('NOT EXISTS(SELECT 1 FROM commercial_products cp WHERE cp.operational_product_id=p.id)');
+      if(treeFilter==='with')filters.push('EXISTS(SELECT 1 FROM product_components pc WHERE pc.product_id=p.id OR pc.material_product_id=p.id)');
+      if(duplicateFilter==='with')filters.push('EXISTS(SELECT 1 FROM products other WHERE other.id<>p.id AND lower(btrim(other.name))=lower(btrim(p.name)))');
       if (search) {
         params.push(`%${search}%`);
         filters.push(`(p.name ILIKE $${params.length} OR p.internal_code ILIKE $${params.length})`);
@@ -501,6 +517,9 @@ export async function saveProduct(req, res, next) {
   try {
     const result = await transaction(async (client) => {
       const measurementUnitCode = await normalizeMeasurementUnitCode(req.body.measurement_unit_code, client);
+      const rawUnitWeight=req.body.unit_weight_kg;
+      const unitWeight=rawUnitWeight===undefined?undefined:rawUnitWeight===null||rawUnitWeight===''?null:String(rawUnitWeight).trim().replace(',','.');
+      if(unitWeight!==undefined&&unitWeight!==null&&!/^\d{1,9}(?:\.\d{1,3})?$/.test(unitWeight))throw httpError(400,'Peso unitário inválido. Informe até três casas decimais em kg.',{field:'unit_weight_kg'});
       const typeResult = await client.query('SELECT * FROM product_types WHERE code = $1 AND is_active = TRUE', [req.body.type]);
       if (!typeResult.rows[0]) throw httpError(400, 'Tipo de produto inválido ou inativo.', { code: 'PRODUCT_TYPE_NOT_FOUND', field: 'type' });
 
@@ -548,14 +567,14 @@ export async function saveProduct(req, res, next) {
       }
       const product = req.params.id
         ? await client.query(
-          `UPDATE products SET name = $1, type = $2, sector_id = $3, default_volume_quantity = $4, default_total_weight_kg = $5, is_active = $6, measurement_unit_code=$7,review_status=$8::varchar(30),reviewed_by=CASE WHEN review_status='pending_review' AND $8::varchar(30)='approved' THEN $9 ELSE reviewed_by END,reviewed_at=CASE WHEN review_status='pending_review' AND $8::varchar(30)='approved' THEN NOW() ELSE reviewed_at END,operational_cost=$10,updated_at = NOW()
+          `UPDATE products SET name = $1, type = $2, sector_id = $3, default_volume_quantity = $4, default_total_weight_kg = $5, is_active = $6, measurement_unit_code=$7,review_status=$8::varchar(30),reviewed_by=CASE WHEN review_status='pending_review' AND $8::varchar(30)='approved' THEN $9 ELSE reviewed_by END,reviewed_at=CASE WHEN review_status='pending_review' AND $8::varchar(30)='approved' THEN NOW() ELSE reviewed_at END,operational_cost=$10,unit_weight_kg=$12,updated_at = NOW()
            WHERE id = $11 RETURNING *`,
-          [req.body.name, req.body.type, sectorId, req.body.default_volume_quantity, req.body.default_total_weight_kg, req.body.is_active ?? true,measurementUnitCode,reviewStatus,req.user?.id,operationalCost,req.params.id],
+          [req.body.name, req.body.type, sectorId, req.body.default_volume_quantity, req.body.default_total_weight_kg, req.body.is_active ?? true,measurementUnitCode,reviewStatus,req.user?.id,operationalCost,req.params.id,unitWeight===undefined?previous?.unit_weight_kg:unitWeight],
         )
         : await client.query(
-          `INSERT INTO products (name, type, sector_id, default_volume_quantity, default_total_weight_kg,measurement_unit_code,review_status,creation_origin,operational_cost)
-           VALUES ($1, $2, $3, $4, $5,$6,'approved','manual',$7) RETURNING *`,
-          [req.body.name, req.body.type, sectorId, req.body.default_volume_quantity, req.body.default_total_weight_kg,measurementUnitCode,operationalCost],
+          `INSERT INTO products (name, type, sector_id, default_volume_quantity, default_total_weight_kg,measurement_unit_code,review_status,creation_origin,operational_cost,unit_weight_kg)
+           VALUES ($1, $2, $3, $4, $5,$6,'approved','manual',$7,$8) RETURNING *`,
+          [req.body.name, req.body.type, sectorId, req.body.default_volume_quantity, req.body.default_total_weight_kg,measurementUnitCode,operationalCost,unitWeight??null],
         );
       if (!product.rows[0]) throw httpError(404, 'Produto não encontrado.');
       await syncProductComponents(client, product.rows[0].id, components, existingComponents);

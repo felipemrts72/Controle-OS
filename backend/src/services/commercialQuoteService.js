@@ -15,6 +15,7 @@ import { createOfficialQuoteDocument } from './commercialQuoteDocumentService.js
 import { UNIDENTIFIED_CUSTOMER } from './commercialQuoteDocumentDataService.js';
 import { createSaleForApprovedQuote } from './commercialSaleService.js';
 import { missingBoletoCustomerFields, missingPixCustomerFields } from './chargeCustomerValidation.js';
+import { normalizeCommercialQuantity } from '../../../shared/commercialQuantity.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -212,9 +213,11 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
   if (commercialProductIds.length) {
     const result = await client.query(
       `SELECT cp.id,cp.name,cp.commercial_code,cp.commercial_description,cp.is_active,
+        COALESCE(p.measurement_unit_code,'UN') measurement_unit_code,p.unit_weight_kg,
         catalog.id AS product_catalog_id,catalog.reference_price,catalog.sop_discount_type,catalog.sop_discount_value,
         catalog.active_version_id AS product_catalog_version_id
        FROM commercial_products cp
+       LEFT JOIN products p ON p.id=cp.operational_product_id
        LEFT JOIN product_catalogs catalog ON catalog.commercial_product_id=cp.id
        WHERE cp.id=ANY($1::uuid[])`, [commercialProductIds],
     );
@@ -222,7 +225,7 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
   }
   if (productIds.length) {
     const result = await client.query(
-      `SELECT p.id, p.name, p.internal_code, p.measurement_unit_code, p.is_active,
+      `SELECT p.id, p.name, p.internal_code, p.measurement_unit_code, p.unit_weight_kg,p.is_active,
         catalog.id AS product_catalog_id,catalog.reference_price,catalog.commercial_description,
         catalog.sop_discount_type,catalog.sop_discount_value,catalog.active_version_id AS product_catalog_version_id
        FROM products p
@@ -234,8 +237,20 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
   }
 
   const resultItems = [];
+  const previousItems=existingQuoteId?(await client.query('SELECT id,quantity FROM commercial_quote_items WHERE commercial_quote_id=$1',[existingQuoteId])).rows:[];
+  const previousQuantity=new Map(previousItems.map(row=>[String(row.id),Number(row.quantity)]));
   for (let index = 0; index < calculated.length; index += 1) {
     const item = calculated[index];
+    if(item.unit_weight_kg!==undefined&&item.unit_weight_kg!==null&&item.unit_weight_kg!==''){
+      const weight=String(item.unit_weight_kg).replace(',','.');
+      if(!/^\d{1,9}(?:\.\d{1,3})?$/.test(weight))throw httpError(400,'Peso unitário inválido.',{field:`items.${index}.unit_weight_kg`});
+      item.unit_weight_kg=weight;
+    }else item.unit_weight_kg=null;
+    const linked=item.commercial_product_id?commercialProductMap.get(String(item.commercial_product_id)):item.product_id?productMap.get(String(item.product_id)):null;
+    const unit=linked?.measurement_unit_code||item.unit||'UN';
+    if(!(item.id&&previousQuantity.has(String(item.id))&&previousQuantity.get(String(item.id))===Number(item.quantity))){
+      try{normalizeCommercialQuantity(items[index].quantity,unit)}catch(error){throw httpError(400,error.message,{field:`items.${index}.quantity`})}
+    }
     const quantityUnits = decimalToUnits(item.quantity, 3, `items.${index}.quantity`, { positive: true });
     const subtotalCents = decimalToUnits(item.subtotal, 2, `items.${index}.subtotal`);
     const effectiveCents = (subtotalCents * 1000n + quantityUnits / 2n) / quantityUnits;
@@ -252,7 +267,8 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
         product_name_snapshot: product.name,
         commercial_product_code_snapshot: product.commercial_code || null,
         commercial_product_name_snapshot: product.name,
-        measurement_unit_snapshot: cleanText(item.unit, 20, `items.${index}.unit`),
+        measurement_unit_snapshot: product.measurement_unit_code || 'UN',
+        unit_weight_kg_snapshot: product.unit_weight_kg,
         description_snapshot: cleanText(item.description, null, `items.${index}.description`) || product.commercial_description || product.name,
         commercial_description_snapshot: product.commercial_description || null,
         product_catalog_id: product.product_catalog_id || null,
@@ -283,7 +299,8 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
         product_name_snapshot: product.name,
         commercial_product_code_snapshot: null,
         commercial_product_name_snapshot: null,
-        measurement_unit_snapshot: product.measurement_unit_code || null,
+        measurement_unit_snapshot: product.measurement_unit_code || 'UN',
+        unit_weight_kg_snapshot: product.unit_weight_kg,
         description_snapshot: cleanText(item.description, null, `items.${index}.description`)
           || product.commercial_description || product.name,
         commercial_description_snapshot: null,
@@ -322,7 +339,8 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
         ...item, item_type: 'product', product_id: null, commercial_product_id: created.id,
         product_code_snapshot: manualCode, product_name_snapshot: manualName,
         commercial_product_code_snapshot: manualCode, commercial_product_name_snapshot: manualName,
-        measurement_unit_snapshot: cleanText(item.unit, 20, `items.${index}.unit`),
+        measurement_unit_snapshot: cleanText(item.unit, 20, `items.${index}.unit`) || 'UN',
+        unit_weight_kg_snapshot: item.unit_weight_kg ?? null,
         description_snapshot: manualDescription, commercial_description_snapshot: manualDescription,
         save_product_requested: true, product_catalog_id: catalog.id, product_catalog_version_id: null,
         reference_price_snapshot: item.unit_price, sop_discount_type_snapshot: null,
@@ -340,7 +358,8 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
       product_name_snapshot: manualName,
       commercial_product_code_snapshot: null,
       commercial_product_name_snapshot: null,
-      measurement_unit_snapshot: cleanText(item.unit, 20, `items.${index}.unit`),
+      measurement_unit_snapshot: cleanText(item.unit, 20, `items.${index}.unit`) || 'UN',
+      unit_weight_kg_snapshot: item.unit_weight_kg ?? null,
       description_snapshot: cleanText(item.description, null, `items.${index}.description`),
       commercial_description_snapshot: null,
       save_product_requested: item.save_product !== false,
@@ -472,15 +491,15 @@ async function insertItems(client, quoteId, items) {
         quantity, unit_price, gross_subtotal, unit_discount_amount, discount_amount, subtotal,
         product_catalog_id,product_catalog_version_id,reference_price_snapshot,
         sop_discount_type_snapshot,sop_discount_value_snapshot,sop_minimum_price_snapshot,
-        effective_unit_price,is_outside_sop,save_product_requested,manufacturing_plan
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)`,
+        effective_unit_price,is_outside_sop,save_product_requested,manufacturing_plan,unit_weight_kg_snapshot
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)`,
       [quoteId, index + 1, item.item_type, item.product_id, item.commercial_product_id, item.product_code_snapshot,
         item.product_name_snapshot, item.measurement_unit_snapshot, item.description_snapshot,
         item.commercial_product_code_snapshot,item.commercial_product_name_snapshot,item.commercial_description_snapshot,
         item.quantity, item.unit_price, item.gross_subtotal, item.unit_discount_amount, item.discount_amount, item.subtotal,
         item.product_catalog_id,item.product_catalog_version_id,item.reference_price_snapshot,
         item.sop_discount_type_snapshot,item.sop_discount_value_snapshot,item.sop_minimum_price_snapshot,
-        item.effective_unit_price,item.is_outside_sop,item.save_product_requested !== false,JSON.stringify(item.manufacturing_plan || null)],
+        item.effective_unit_price,item.is_outside_sop,item.save_product_requested !== false,JSON.stringify(item.manufacturing_plan || null),item.unit_weight_kg_snapshot],
     );
   }
 }
@@ -604,6 +623,12 @@ export async function createDirectSale(body, user) {
       return {...method,method_type:boleto?'bank_slip':'pix',description:boleto?'Boleto':'Pix dinâmico Asaas',installments:Array.from({length:count},(_,index)=>({...method.installments?.[index],bank_account_id:choice.account_id}))};
     });
     const quote = await createQuoteInTransaction(client, { ...body,payment_methods, manufacturing_enabled: false, delivery: body.delivery || { mode: 'retirada' } }, user, body.request_id);
+    for(const item of quote.items||[]){
+      const changedPrice=item.commercial_product_id&&item.reference_price_snapshot!=null&&decimalToUnits(item.unit_price,2,'unit_price')!==decimalToUnits(item.reference_price_snapshot,2,'reference_price');
+      const discounted=decimalToUnits(item.unit_discount_amount||0,2,'discount_amount')>0n;
+      if((changedPrice||discounted)&&!hasPermission(user,'commercial.quotes.edit'))throw httpError(403,'Alterar preço ou desconto exige permissão comercial de edição.');
+      if(item.is_outside_sop&&!hasPermission(user,'commercial.catalog.sop.edit'))throw httpError(403,'Preço abaixo da SOP Comercial. Solicite autorização de quem pode editar os limites comerciais.');
+    }
     const updated = (await client.query("UPDATE commercial_quotes SET status='approved',approved_at=now(),approved_by=$2,updated_by=$2,updated_at=now() WHERE id=$1 RETURNING *", [quote.id, user.id])).rows[0];
     const sale = await createSaleForApprovedQuote(client, updated, user.id, { direct: true });
     await client.query("UPDATE commercial_sales SET origin='pdv' WHERE id=$1", [sale.id]);
@@ -931,14 +956,14 @@ export async function duplicateCommercialQuote(id, user) {
         quantity, unit_price, gross_subtotal, unit_discount_amount, discount_amount, subtotal,
         product_catalog_id,product_catalog_version_id,reference_price_snapshot,sop_discount_type_snapshot,
         sop_discount_value_snapshot,sop_minimum_price_snapshot,effective_unit_price,is_outside_sop,
-        save_product_requested,manufacturing_plan
+        save_product_requested,manufacturing_plan,unit_weight_kg_snapshot
        ) SELECT $1, line_order, item_type, product_id, commercial_product_id, product_code_snapshot,
         product_name_snapshot, measurement_unit_snapshot, description_snapshot,
         commercial_product_code_snapshot,commercial_product_name_snapshot,commercial_description_snapshot,
         quantity, unit_price, gross_subtotal, unit_discount_amount, discount_amount, subtotal,
         product_catalog_id,product_catalog_version_id,reference_price_snapshot,sop_discount_type_snapshot,
         sop_discount_value_snapshot,sop_minimum_price_snapshot,effective_unit_price,is_outside_sop,
-        save_product_requested,manufacturing_plan
+        save_product_requested,manufacturing_plan,unit_weight_kg_snapshot
        FROM commercial_quote_items WHERE commercial_quote_id = $2`, [duplicated.id, id],
     );
     for (const method of source.payment_methods) {
@@ -975,15 +1000,17 @@ export async function searchCommercialQuoteProducts(search = '', user = null) {
   const result = await pool.query(
     `SELECT * FROM (
        SELECT cp.id,cp.id AS commercial_product_id,NULL::uuid AS product_id,'commercial'::text AS origin_type,
-        cp.commercial_code AS code,cp.name,NULL::varchar AS unit,cp.commercial_description AS description,
+        cp.commercial_code AS code,cp.name,COALESCE(p.measurement_unit_code,'UN') AS unit,
+        p.internal_code,p.unit_weight_kg,cp.commercial_description AS description,
         catalog.reference_price,catalog.id AS product_catalog_id,catalog.active_version_id AS product_catalog_version_id,
         catalog.sop_discount_type,catalog.sop_discount_value,version.version_number AS catalog_version_number,
         version.commercial_title AS catalog_title,0 AS origin_order
        FROM commercial_products cp
+       LEFT JOIN products p ON p.id=cp.operational_product_id
        LEFT JOIN product_catalogs catalog ON catalog.commercial_product_id=cp.id
        LEFT JOIN product_catalog_versions version ON version.id=catalog.active_version_id
        WHERE cp.is_active=TRUE
-         AND ($1='' OR cp.name ILIKE $2 OR COALESCE(cp.commercial_code,'') ILIKE $2)
+         AND ($1='' OR cp.name ILIKE $2 OR COALESCE(cp.commercial_code,'') ILIKE $2 OR COALESCE(p.internal_code,'') ILIKE $2)
      ) choices
      ORDER BY origin_order,CASE WHEN LOWER(COALESCE(code,''))=LOWER($1) THEN 0 ELSE 1 END,name
      LIMIT 40`,

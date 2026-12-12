@@ -32,12 +32,18 @@ test('PDV usa orçamento interno individual e repete a mesma venda pela chave de
     const request_id=randomUUID();
     const input={request_id,customer_name:'Consumidor padrão',items:[{name:'Peça de teste isolado',quantity:'2',unit_price:'10.00',discount_amount:'0',save_product:false}],payment_methods:[{method_type:'cash',amount:'20.00',installment_count:1,first_due_date:'2026-12-10'}],delivery:{mode:'retirada'}};
     const sale=await createDirectSale(input,user);
+    await assert.rejects(createDirectSale({...input,request_id:randomUUID(),items:[{...input.items[0],quantity:'1.001'}]},user),error=>error.status===400&&/inteiro positivo/.test(error.message));
+    await assert.rejects(createDirectSale({...input,request_id:randomUUID(),items:[{...input.items[0],unit:'KG',quantity:'1.234'}]},user),error=>error.status===400&&/2 casas/.test(error.message));
+    const weighted=await createDirectSale({...input,request_id:randomUUID(),items:[{...input.items[0],unit:'KG',quantity:'1.25',unit_price:'16.00',unit_weight_kg:null}],delivery:{mode:'transportadora',estimated_weight_kg:1.25,weight_missing_items:0},payment_methods:[{method_type:'cash',amount:'20.00',installment_count:1,first_due_date:'2026-12-10'}]},user);
+    assert.equal(weighted.delivery.estimated_weight_kg,1.25);
     const repeated=await createDirectSale(input,user);
     assert.equal(repeated.id,sale.id);
     assert.equal(sale.origin,'pdv');
     const quote=(await client.query('SELECT internal_pdv,pdv_request_id FROM commercial_quotes WHERE id=$1',[sale.commercial_quote_id])).rows[0];
     assert.equal(quote.internal_pdv,true);
     assert.equal(quote.pdv_request_id,request_id);
+    const manual=(await client.query('SELECT item_type,operational_product_id,commercial_product_id FROM commercial_sale_items WHERE commercial_sale_id=$1',[sale.id])).rows[0];
+    assert.equal(manual.item_type,'manual');assert.equal(manual.operational_product_id,null);assert.equal(manual.commercial_product_id,null);
     assert.equal((await client.query('SELECT count(*)::int n FROM commercial_sales WHERE commercial_quote_id=$1',[sale.commercial_quote_id])).rows[0].n,1);
     const pdf=await saleCommercialPdf(sale.id,client);
     assert.equal(pdf.subarray(0,5).toString(),'%PDF-');

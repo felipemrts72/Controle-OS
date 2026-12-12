@@ -171,14 +171,14 @@ export async function createSaleForApprovedQuote(client, quote, userId, { direct
         commercial_sale_id,commercial_quote_item_id,line_order,item_type,commercial_product_id,
         operational_product_id,product_code_snapshot,product_name_snapshot,measurement_unit_snapshot,
         description_snapshot,quantity,unit_price,unit_discount_amount,discount_amount,subtotal,
-        production_status,production_reason
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
+        production_status,production_reason,unit_weight_kg_snapshot
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
       [sale.id, item.id, item.line_order, item.item_type, item.commercial_product_id,
         item.operational_product_id, item.product_code_snapshot,
         item.commercial_product_name_snapshot || item.product_name_snapshot,
         item.measurement_unit_snapshot, item.commercial_description_snapshot || item.description_snapshot,
         item.quantity, item.unit_price, item.unit_discount_amount ?? 0, item.discount_amount,
-        item.subtotal, decision.status, decision.reason],
+        item.subtotal, decision.status, decision.reason,item.unit_weight_kg_snapshot],
     )).rows[0];
     saleItems.push(created);
   }

@@ -12,8 +12,10 @@ export function deliveryData(value = { mode: 'a_definir' }) {
     'state',
     'zip',
     'carrier',
+    'carrier_id',
     'contact',
     'notes',
+    'transport_notes',
   ]) {
     const v = value[field];
     if (v == null || v === '') continue;
@@ -22,6 +24,13 @@ export function deliveryData(value = { mode: 'a_definir' }) {
       'Revise o campo ' + field + '.',
     );
     if (v.trim()) data[field] = v.trim();
+  }
+  for(const field of ['estimated_weight_kg','gross_weight_kg','volume_quantity','weight_missing_items']){
+    const raw=value[field];if(raw===undefined||raw===null||raw==='')continue;
+    const normalized=String(raw).replace(',','.');
+    check(/^\d+(?:\.\d{1,3})?$/.test(normalized)&&Number(normalized)>=0,'Revise '+field+'.');
+    if(field==='volume_quantity'||field==='weight_missing_items')check(Number.isInteger(Number(normalized)),'Informe uma quantidade inteira de volumes ou itens sem peso.');
+    data[field]=Number(normalized);
   }
   if (data.state) {
     data.state = data.state.toUpperCase();

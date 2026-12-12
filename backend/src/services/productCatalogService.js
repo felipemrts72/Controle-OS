@@ -138,7 +138,7 @@ export async function listCatalogs(params = {}, user) {
   const result = await pool.query(
     `SELECT cp.id AS commercial_product_id,cp.name AS product_name,cp.name AS commercial_name,
       cp.commercial_code AS internal_code,cp.commercial_code,cp.commercial_number,cp.commercial_description,
-      cp.is_active,cp.source_system,cp.source_id,cp.operational_product_id,p.name AS operational_product_name,p.internal_code AS operational_product_code,
+      cp.is_active,cp.source_system,cp.source_id,cp.operational_product_id,p.name AS operational_product_name,p.internal_code AS operational_product_code,p.unit_weight_kg AS operational_unit_weight_kg,
       EXISTS(SELECT 1 FROM product_images pi WHERE pi.product_id=p.id) AS has_operational_photo,
       c.id,c.reference_price,c.commercial_description,c.sop_discount_type,c.sop_discount_value,c.active_version_id,c.updated_at,
       v.version_number AS active_version_number,v.commercial_title AS active_version_title,
@@ -161,7 +161,7 @@ export async function getCatalogByCommercialProduct(commercialProductId, user, d
     `SELECT c.*,cp.id AS commercial_product_id,cp.name AS product_name,cp.name AS commercial_name,
       cp.commercial_code,cp.commercial_number,cp.commercial_description AS product_commercial_description,cp.is_active,
       cp.operational_product_id,cp.source_system,cp.source_id,
-      p.name AS operational_product_name,p.internal_code AS operational_product_code
+      p.name AS operational_product_name,p.internal_code AS operational_product_code,p.unit_weight_kg AS operational_unit_weight_kg
      FROM commercial_products cp
      LEFT JOIN products p ON p.id=cp.operational_product_id
      LEFT JOIN product_catalogs c ON c.commercial_product_id=cp.id
@@ -285,12 +285,12 @@ export async function updateCommercialProduct(id, payload, user) {
   });
 }
 
-export async function listOperationalProductOptions(search = '') {
+export async function listOperationalProductOptions(search = '', includeInactive = false) {
   const value = text(search, 160, 'q') || '';
   return (await pool.query(
-    `SELECT id,name,internal_code FROM products WHERE is_active=TRUE
+    `SELECT id,name,internal_code,measurement_unit_code,type,is_active,unit_weight_kg FROM products WHERE ($2::boolean OR is_active=TRUE)
      AND ($1='' OR name ILIKE '%'||$1||'%' OR COALESCE(internal_code,'') ILIKE '%'||$1||'%')
-     ORDER BY name LIMIT 40`, [value],
+     ORDER BY is_active DESC, CASE WHEN lower(name)=lower($1) OR lower(internal_code)=lower($1) THEN 0 WHEN lower(name) LIKE lower($1)||'%' THEN 1 ELSE 2 END,name LIMIT 40`, [value,includeInactive],
   )).rows;
 }
 
