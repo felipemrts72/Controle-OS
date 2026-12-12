@@ -1,0 +1,12 @@
+import 'dotenv/config';
+import { spawn } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+const directory=resolve('tmp/db-backups');
+await mkdir(directory,{recursive:true});
+const output=resolve(directory,'pre-pdv-logistics-20261211.dump');
+const child=spawn('C:/Program Files/PostgreSQL/18/bin/pg_dump.exe',['--format=custom','--no-owner','--file',output,process.env.DATABASE_URL],{stdio:['ignore','ignore','pipe']});
+let errors='';child.stderr.on('data',chunk=>{errors+=chunk.toString()});
+const code=await new Promise(resolve=>child.on('exit',resolve));
+if(code!==0)throw Error('Backup failed: '+errors.slice(0,500));
+console.log(output);
