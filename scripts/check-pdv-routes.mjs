@@ -18,6 +18,7 @@ try {
     ['GET','/api/commercial/sales/pdv/banks',null,200],
     ['GET','/api/commercial/sales/pdv/carriers?q=semtransportadoraavaliacao',null,200],
     ['GET','/api/commercial/catalog/operational-products?q=semprodutoavaliacao',null,200],
+    ['GET','/api/products?paginated=true&active=inactive&tree_use=with',null,200],
     ['GET','/api/commercial/sales/pdv/cep/123',null,400],
     ['GET','/api/commercial/customers/cep/123',null,400],
     ['POST','/api/commercial/sales/pdv/customers',{},400],
