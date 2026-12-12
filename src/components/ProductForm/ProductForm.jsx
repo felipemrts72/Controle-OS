@@ -85,6 +85,7 @@ export function ProductForm({ initialProduct, onSubmit, onPhotoUploaded }) {
           <span className="field__label">Peso total padrão (kg)</span>
           <input className="field__input" type="number" min="0.01" step="0.01" name="default_total_weight_kg" value={form.default_total_weight_kg} onChange={change} required />
         </label>
+        <label className="field"><span className="field__label">Peso unitário do produto (kg)</span><input className="field__input" type="text" inputMode="decimal" name="unit_weight_kg" value={form.unit_weight_kg??''} onChange={change} placeholder="Desconhecido"/><small>Opcional. Usado para estimar o peso da venda; não altera o peso de embalagem.</small></label>
         {canViewCost && <label className="field">
           <span className="field__label">Custo operacional (R$)</span>
           <input className="field__input" type="number" min="0" step="0.01" name="operational_cost" value={form.operational_cost ?? ''} onChange={change} disabled={!canEditCost} required={canEditCost && (!initialProduct || (initialProduct.review_status === 'pending_review' && form.review_status === 'approved'))} />

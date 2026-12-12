@@ -35,3 +35,11 @@ O PDV abre em diálogo amplo sobre a página administrativa, preservando pesquis
 Ao concluir a venda, mostre número, valor, modalidade, situação do recebimento e resultado de cada emissão. Emissão de cobrança e recebimento são estados distintos. Use ações primárias azuis para concluir; consulta, cópia e download são ações secundárias. Confirmações extras são reservadas para cancelamento e outras operações irreversíveis, não para repetir a autorização dada na finalização da venda.
 
 Campos de cliente permanecem opcionais no cadastro comum quando a operação não os exige. Para boleto, destaque exatamente os campos faltantes junto ao formulário. A consulta de CEP é acionada por botão e nunca bloqueia a digitação manual. Em listas, mantenha filtros, ordenação, página e rolagem ao abrir e voltar de um registro.
+
+## Quantidade, valores e logística comercial
+
+Mostre a unidade junto da quantidade. Em vendas e orçamentos, unidades indivisíveis usam passos inteiros; KG usa centésimos e vírgula na digitação. Valide também no servidor sem alterar a precisão das árvores de fabricação. Valores em reais aparecem com duas casas decimais, sem controles nativos que ocultem os dígitos. Uma única forma de pagamento acompanha o total; em pagamentos mistos, mostre o saldo a distribuir.
+
+No PDV, preserve a largura do diálogo e use linhas compactas para produto, quantidade, preço, desconto e subtotal. Ações secundárias por item podem usar ícones com nome acessível. Itens manuais devem ser claramente identificados e não criam cadastro ou estoque por padrão.
+
+O peso unitário pertence ao Produto operacional e pode estar ausente. No envio, mostre a estimativa e indique se faltam pesos; não substitua o peso informado manualmente. Transportadora e endereço de entrega pertencem à venda e podem ser completados na Expedição. A busca de Produto operacional deve ser progressiva, com identificação de código, unidade, tipo e situação; preserve o vínculo selecionado até uma alteração explícita.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, getStoredUser } from '../../services/api.js';
 import { ConfirmModal } from '../../components/ConfirmModal/ConfirmModal.jsx';
@@ -9,7 +9,8 @@ import { canAccessPermission } from '../../utils/permissions.js';
 import './ProductsPage.css';
 
 const PAGE_LIMIT = 20;
-const emptyFilters = { review_status: '', product_type: '', sector_id: '' };
+const emptyFilters = { review_status: '', product_type: '', sector_id: '',active:'active',code:'',unit:'',commercial_link:'',tree_use:'',duplicates:'' };
+const savedList=()=>{try{return JSON.parse(sessionStorage.getItem('olimen-products-list')||'{}')}catch{return {}}};
 
 function formatDate(value) {
   if (!value) return '—';
@@ -27,10 +28,14 @@ export function ProductsPage() {
   const [products, setProducts] = useState([]);
   const [productTypes, setProductTypes] = useState([]);
   const [sectors, setSectors] = useState([]);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState(emptyFilters);
-  const [page, setPage] = useState(1);
+  const [searchInput, setSearchInput] = useState(()=>savedList().search||'');
+  const [search, setSearch] = useState(()=>savedList().search||'');
+  const [filters, setFilters] = useState(()=>({...emptyFilters,...savedList().filters}));
+  const [page, setPage] = useState(()=>savedList().page||1);
+  const firstSearchEffect=useRef(true);
+  const initialListState=useRef(savedList());
+  useEffect(()=>{sessionStorage.setItem('olimen-products-list',JSON.stringify({search,filters,page,scrollY:window.scrollY}))},[search,filters,page]);
+  useEffect(()=>{if(initialListState.current.scrollY)requestAnimationFrame(()=>window.scrollTo(0,initialListState.current.scrollY));return()=>{const state=savedList();sessionStorage.setItem('olimen-products-list',JSON.stringify({...state,scrollY:window.scrollY}))}},[]);
   const [pagination, setPagination] = useState({ page: 1, limit: PAGE_LIMIT, total: 0, total_pages: 0 });
   const [reloadKey, setReloadKey] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -40,6 +45,7 @@ export function ProductsPage() {
   const [photoProduct, setPhotoProduct] = useState(null);
 
   useEffect(() => {
+    if(firstSearchEffect.current){firstSearchEffect.current=false;return}
     let active = true;
     Promise.all([
       api.get('/products/types'),
@@ -77,12 +83,14 @@ export function ProductsPage() {
         review_status: filters.review_status || undefined,
         product_type: filters.product_type || undefined,
         sector_id: filters.sector_id || undefined,
+        active:filters.active,code:filters.code||undefined,unit:filters.unit||undefined,commercial_link:filters.commercial_link||undefined,tree_use:filters.tree_use||undefined,duplicates:filters.duplicates||undefined,
       },
       signal: controller.signal,
     }).then((response) => {
       if (!active) return;
       setProducts(response.data.items);
       setPagination(response.data);
+      if(initialListState.current.scrollY){const target=initialListState.current.scrollY;requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,target)));initialListState.current.scrollY=0}
     }).catch((requestError) => {
       if (!active || requestError.code === 'ERR_CANCELED') return;
       setError(requestError.response?.data?.message || 'Não foi possível carregar os Produtos.');
@@ -131,7 +139,7 @@ export function ProductsPage() {
     }
   }
 
-  const hasFilters = Boolean(search || filters.review_status || filters.product_type || filters.sector_id);
+  const hasFilters = Boolean(search || Object.entries(filters).some(([key,value])=>value&&!(key==='active'&&value==='active')));
   const firstResult = pagination.total ? ((pagination.page - 1) * pagination.limit) + 1 : 0;
   const lastResult = Math.min(pagination.page * pagination.limit, pagination.total);
   const hasActions = canEdit || canDelete;
@@ -148,7 +156,7 @@ export function ProductsPage() {
         </div>
       ),
     },
-    { key: 'type', label: 'Tipo', render: (row) => row.type_name || row.product_type?.name || row.type || '—' },
+    { key: 'type', label: 'Tipo', render: (row) => <span className={'products-page__type products-page__type_'+String(row.type||'other').replace(/[^a-z_]/g,'')}>{row.type_name || row.product_type?.name || row.type || '—'}</span> },
     { key: 'sector_name', label: 'Setor responsável', render: (row) => row.sector_name || '—' },
     { key: 'default_volume_quantity', label: 'Volumes', className: 'products-page__secondary-column' },
     { key: 'default_total_weight_kg', label: 'Peso total', className: 'products-page__secondary-column', render: (row) => `${row.default_total_weight_kg} kg` },
@@ -232,6 +240,12 @@ export function ProductsPage() {
               {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
             </select>
           </label>
+          <label className="field"><span className="field__label">Situação</span><select className="field__input" name="active" value={filters.active} onChange={changeFilter}><option value="active">Ativos</option><option value="inactive">Inativos</option><option value="all">Todos</option></select></label>
+          <label className="field"><span className="field__label">Unidade</span><select className="field__input" name="unit" value={filters.unit} onChange={changeFilter}><option value="">Todas</option>{['UN','PC','CJ','JG','KG','CONJ','KIT','G'].map(unit=><option key={unit} value={unit}>{unit}</option>)}</select></label>
+          <label className="field"><span className="field__label">Código interno</span><select className="field__input" name="code" value={filters.code} onChange={changeFilter}><option value="">Todos</option><option value="with">Com código</option><option value="without">Sem código</option></select></label>
+          <label className="field"><span className="field__label">Vínculo comercial</span><select className="field__input" name="commercial_link" value={filters.commercial_link} onChange={changeFilter}><option value="">Todos</option><option value="with">Com vínculo</option><option value="without">Sem vínculo</option></select></label>
+          <label className="field"><span className="field__label">Uso em árvore</span><select className="field__input" name="tree_use" value={filters.tree_use} onChange={changeFilter}><option value="">Todos</option><option value="with">Usado em árvore</option></select></label>
+          <label className="field"><span className="field__label">Nomes idênticos</span><select className="field__input" name="duplicates" value={filters.duplicates} onChange={changeFilter}><option value="">Todos</option><option value="with">Possíveis duplicados</option></select></label>
           <div className="products-page__filter-actions">
             <button className="button button_primary" type="submit">Buscar</button>
             <button className="button products-page__clear-button" type="button" onClick={clearFilters}>Limpar</button>

@@ -233,3 +233,4 @@
     padding-right: 12px;
   }
 }
+.products-page__type{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;border:1px solid var(--color-border);font-size:.8rem;white-space:nowrap}.products-page__type_manufactured{color:var(--color-primary);background:var(--color-primary-soft)}.products-page__type_resale{color:var(--color-success,#168a5b)}.products-page__type_material_prima{color:var(--color-warning,#9a6a08)}
