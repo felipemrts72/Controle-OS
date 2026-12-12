@@ -210,7 +210,7 @@ export async function listProducts(req, res, next) {
       if(unitFilter){params.push(unitFilter);filters.push(`p.measurement_unit_code=$${params.length}`)}
       if(commercialFilter==='with')filters.push('EXISTS(SELECT 1 FROM commercial_products cp WHERE cp.operational_product_id=p.id)');
       if(commercialFilter==='without')filters.push('NOT EXISTS(SELECT 1 FROM commercial_products cp WHERE cp.operational_product_id=p.id)');
-      if(treeFilter==='with')filters.push('EXISTS(SELECT 1 FROM product_components pc WHERE pc.product_id=p.id OR pc.material_product_id=p.id)');
+      if(treeFilter==='with')filters.push('(EXISTS(SELECT 1 FROM product_components pc WHERE pc.product_id=p.id OR pc.material_product_id=p.id) OR EXISTS(SELECT 1 FROM product_tree_nodes n WHERE n.product_id=p.id OR n.tree_id=p.id))');
       if(duplicateFilter==='with')filters.push('EXISTS(SELECT 1 FROM products other WHERE other.id<>p.id AND lower(btrim(other.name))=lower(btrim(p.name)))');
       if (search) {
         params.push(`%${search}%`);
