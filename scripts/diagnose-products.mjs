@@ -23,7 +23,7 @@ try{
     const sameUnit=new Set(items.map(item=>item.measurement_unit_code||'')).size===1;
     const confidence=sameName&&sameUnit?'Alta':sameUnit?'Média':'Baixa';
     const suggested=[...items].sort((a,b)=>(b.commercial_links+b.tree_uses+b.production_uses+b.sale_uses+b.quote_uses)-(a.commercial_links+a.tree_uses+a.production_uses+a.sale_uses+a.quote_uses))[0];
-    return items.map(item=>({group:key,confidence,reason:sameName?'Nome idêntico':sameUnit?'Nome normalizado idêntico':'Nome normalizado idêntico; unidade divergente',suggested_id:suggested.id,suggestion_reason:'Maior número de vínculos e usos conhecidos; requer revisão humana',...item}));
+    return items.map(item=>({group:key,confidence,reason:sameName&&sameUnit?'Nome e unidade idênticos':sameName?'Nome idêntico; unidade divergente':sameUnit?'Nome normalizado idêntico':'Nome normalizado idêntico; unidade divergente',suggested_id:suggested.id,suggestion_reason:'Maior número de vínculos e usos conhecidos; requer revisão humana',stock_balance:'não disponível',stock_movements:'não disponível',...item}));
   });
   const fuzzy=[];
   for(let left=0;left<products.length;left++)for(let right=left+1;right<products.length;right++){
@@ -31,7 +31,7 @@ try{
     if(ak===bk||ak.length<8||bk.length<8||ak.split(' ')[0]!==bk.split(' ')[0])continue;
     const score=similarity(ak,bk);if(score<.84)continue;
     const main=[a,b].sort((x,y)=>(y.commercial_links+y.tree_uses+y.production_uses+y.sale_uses+y.quote_uses)-(x.commercial_links+x.tree_uses+x.production_uses+x.sale_uses+x.quote_uses))[0];
-    for(const item of [a,b])fuzzy.push({group:`SEMELHANÇA ${a.id.slice(0,8)} / ${b.id.slice(0,8)}`,confidence:'Baixa',reason:`Semelhança textual ${Math.round(score*100)}%; conferir dimensões, material e especificação`,suggested_id:main.id,suggestion_reason:'Maior número de vínculos conhecidos; requer revisão humana',...item});
+    for(const item of [a,b])fuzzy.push({group:`SEMELHANÇA ${a.id.slice(0,8)} / ${b.id.slice(0,8)}`,confidence:'Baixa',reason:`Semelhança textual ${Math.round(score*100)}%; conferir dimensões, material e especificação`,suggested_id:main.id,suggestion_reason:'Maior número de vínculos conhecidos; requer revisão humana',stock_balance:'não disponível',stock_movements:'não disponível',...item});
   }
   const duplicates=[...exactDuplicates,...fuzzy];
   const statuses=(await pool.query('SELECT status,count(*)::int count FROM internal_orders GROUP BY status ORDER BY status')).rows;
@@ -42,7 +42,7 @@ try{
   const codeGroups=Object.groupBy(products.filter(p=>p.internal_code),p=>normalize(p.internal_code));
   const summary={date:'2026-12-11',total:products.length,active:products.filter(p=>p.is_active).length,inactive:products.filter(p=>!p.is_active).length,without_code:products.filter(p=>!p.internal_code).length,repeated_code_groups:Object.values(codeGroups).filter(items=>items.length>1).length,without_unit:products.filter(p=>!p.measurement_unit_code).length,not_approved:products.filter(p=>p.review_status!=='approved').length,without_identified_use:products.filter(p=>p.commercial_links+p.tree_uses+p.production_uses+p.quote_uses+p.sale_uses===0).length,used_in_trees:products.filter(p=>p.tree_uses>0).length,used_in_production:products.filter(p=>p.production_uses>0).length,used_in_quotes:products.filter(p=>p.quote_uses>0).length,used_in_sales:products.filter(p=>p.sale_uses>0).length,duplicate_groups:[...groups.values()].filter(items=>items.length>1).length,duplicate_records:exactDuplicates.length,fuzzy_pairs:fuzzy.length/2,commercial_without_operational:(await pool.query('SELECT count(*)::int count FROM commercial_products WHERE operational_product_id IS NULL')).rows[0].count,operational_with_multiple_commercial:products.filter(p=>p.commercial_links>1).length,orders_by_status:statuses,orders_by_year:orderYears,orders_without_items:ordersWithoutItems,orders_without_commercial_link:orphanOrders,product_reference_tables:productReferenceTables,stock_balance_note:'Nenhuma tabela de saldo ou movimentação foi identificada pelos nomes stock, inventory ou movement; não inferir saldo zero.'};
   await mkdir(output,{recursive:true});
-  const columns=['group','confidence','reason','id','internal_code','name','measurement_unit_code','type','is_active','review_status','commercial_links','tree_uses','production_uses','quote_uses','sale_uses','suggested_id','suggestion_reason'];
+  const columns=['group','confidence','reason','id','internal_code','name','measurement_unit_code','type','is_active','review_status','stock_balance','stock_movements','commercial_links','tree_uses','production_uses','quote_uses','sale_uses','suggested_id','suggestion_reason'];
   await writeFile(resolve(output,'possible-duplicates.csv'),[columns.map(csv).join(','),...duplicates.map(row=>columns.map(column=>csv(row[column])).join(','))].join('\r\n'),'utf8');
   await writeFile(resolve(output,'summary.json'),JSON.stringify(summary,null,2),'utf8');
   console.log(JSON.stringify(summary));
