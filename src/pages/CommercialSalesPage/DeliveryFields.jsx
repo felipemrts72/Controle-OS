@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, apiErrorMessage } from '../../services/api.js';
 import { deliveryModes, addressSuggestion } from '../../../shared/saleDelivery.js';
 import './Delivery.css';
-export function DeliveryFields({ value, onChange, customer, identify = false }) {
+export function DeliveryFields({ value, onChange, customer, identify = false, showLogistics = true }) {
   const d = value || { mode: 'a_definir' },
     ship = ['transportadora', 'frota_propria'].includes(d.mode);
   const patch = (v) => onChange({ ...d, ...v });
@@ -43,6 +43,7 @@ export function DeliveryFields({ value, onChange, customer, identify = false }) 
           {field('zip', 'CEP')}
           {d.mode === 'transportadora' && field('carrier', 'Transportadora')}
           {field('contact', 'Contato do destinatário')}
+          {showLogistics&&<><label>Peso estimado informado (kg)<input type="text" inputMode="decimal" value={d.estimated_weight_kg??''} onChange={e=>patch({estimated_weight_kg:e.target.value})}/></label><label>Peso bruto (kg)<input type="text" inputMode="decimal" value={d.gross_weight_kg??''} onChange={e=>patch({gross_weight_kg:e.target.value})}/></label><label>Volumes estimados<input type="number" min="1" step="1" value={d.volume_quantity??''} onChange={e=>patch({volume_quantity:e.target.value})}/></label></>}
         </>
       )}
       {d.mode === 'retirada' && field('recipient', 'Pessoa prevista para retirada')}
