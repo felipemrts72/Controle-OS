@@ -36,6 +36,9 @@ test('PDV usa orçamento interno individual e repete a mesma venda pela chave de
     await assert.rejects(createDirectSale({...input,request_id:randomUUID(),items:[{...input.items[0],unit:'KG',quantity:'1.234'}]},user),error=>error.status===400&&/2 casas/.test(error.message));
     const weighted=await createDirectSale({...input,request_id:randomUUID(),items:[{...input.items[0],unit:'KG',quantity:'1.25',unit_price:'16.00',unit_weight_kg:null}],delivery:{mode:'transportadora',estimated_weight_kg:1.25,weight_missing_items:0},payment_methods:[{method_type:'cash',amount:'20.00',installment_count:1,first_due_date:'2026-12-10'}]},user);
     assert.equal(weighted.delivery.estimated_weight_kg,1.25);
+    const unitWeighted=await createDirectSale({...input,request_id:randomUUID(),items:[{...input.items[0],unit_weight_kg:'1.250'}],delivery:{mode:'transportadora',estimated_weight_kg:2.5,weight_missing_items:0}},user);
+    const weightSnapshot=(await client.query('SELECT unit_weight_kg_snapshot,operational_product_id FROM commercial_sale_items WHERE commercial_sale_id=$1',[unitWeighted.id])).rows[0];
+    assert.equal(Number(weightSnapshot.unit_weight_kg_snapshot),1.25);assert.equal(weightSnapshot.operational_product_id,null);
     const repeated=await createDirectSale(input,user);
     assert.equal(repeated.id,sale.id);
     assert.equal(sale.origin,'pdv');
