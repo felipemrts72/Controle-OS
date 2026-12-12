@@ -30,6 +30,7 @@ export function deliveryData(value = { mode: 'a_definir' }) {
     const normalized=String(raw).replace(',','.');
     check(/^\d+(?:\.\d{1,3})?$/.test(normalized)&&Number(normalized)>=0,'Revise '+field+'.');
     if(field==='volume_quantity'||field==='weight_missing_items')check(Number.isInteger(Number(normalized)),'Informe uma quantidade inteira de volumes ou itens sem peso.');
+    if(field==='volume_quantity')check(Number(normalized)>0,'Informe ao menos um volume.');
     data[field]=Number(normalized);
   }
   if (data.state) {
