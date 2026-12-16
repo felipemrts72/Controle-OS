@@ -11,7 +11,7 @@ export function drawHorizontalLine(doc, layout, { color = THEME.blueLine, width 
 export function drawCenteredImage(doc, image, { x, y = doc.y, width, height, background = null, radius = 0 } = {}) {
   if (!image?.buffer) return 0;
   if (background) doc.save().roundedRect(x, y, width, height, radius).fill(background).restore();
-  doc.image(image.buffer, x, y, { fit: [width, height], align: 'center', valign: 'center' });
+  doc.image(image.opened || image.buffer, x, y, { fit: [width, height], align: 'center', valign: 'center' });
   return height;
 }
 

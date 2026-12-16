@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { optimizeCatalogImage } from './pdf/catalogImageOptimization.js';
 
 const UNIDENTIFIED_CUSTOMER = 'Cliente não identificado';
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -135,7 +136,7 @@ async function loadCatalogImage(image) {
   if (!absolutePath) return null;
   try {
     const original = await fs.readFile(absolutePath);
-    const buffer = image.mime_type === 'image/webp' ? await sharp(original).png().toBuffer() : original;
+    const buffer = await optimizeCatalogImage(original);
     return { buffer, sha256: createHash('sha256').update(original).digest('hex') };
   } catch (error) {
     if (error.code !== 'ENOENT') console.warn(`[PDF] Não foi possível carregar imagem congelada do Catálogo ${image.id}: ${error.message}`);

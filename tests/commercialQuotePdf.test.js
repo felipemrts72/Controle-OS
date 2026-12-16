@@ -231,3 +231,13 @@ test('condição de entrega do PDF usa somente a modalidade definida', () => {
     assert.ok(!JSON.stringify(data).includes('NOTA LOGÍSTICA INTERNA'));
   }
 });
+
+test('cache de prévia compartilha geração e invalida por conteúdo comercial',async()=>{
+ const database={query:async()=>({rows:[{representative_signature:null}]})};
+ const quote=quoteFixture({id:'cache-preview-test',notes:'Condição original'});
+ const [first,second]=await Promise.all([buildQuotePreview(quote,database),buildQuotePreview(quote,database)]);
+ assert.equal(first.pdf,second.pdf);
+ const changed=await buildQuotePreview({...quote,notes:'Condição comercial alterada'},database);
+ assert.notEqual(changed.pdf,first.pdf);
+ assert.notDeepEqual(changed.pdf,first.pdf);
+});

@@ -4,7 +4,7 @@ export function imageAsset(doc, value) {
   if (!Buffer.isBuffer(buffer) || !buffer.length) return null;
   try {
     const opened = doc.openImage(buffer);
-    return { buffer, width: opened.width, height: opened.height };
+    return { buffer, opened, width: opened.width, height: opened.height };
   } catch {
     return null;
   }

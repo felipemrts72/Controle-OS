@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { UniversalPdfLayout } from './universal/layout.js';
 import { imageAsset } from './universal/image.js';
+import { optimizePdfBrandImage } from './catalogImageOptimization.js';
 import {
   renderQuote, drawCommercialSignatureFooters, displayNumber,
 } from './universal/renderQuote.js';
@@ -28,11 +29,12 @@ function prepareCatalogs(doc, data, imageAssets) {
 
 // O pipeline documental do OliMen continua chamando a mesma função. Somente a
 // composição foi substituída pelo renderer portado do ERP Universal.
-function buildCommercialPdf(data, company, {
+async function buildCommercialPdf(data, company, {
   emittedAt = new Date(),
   catalogImageAssets = {},
   onLayout = null,
 } = {}, catalogOnly = false) {
+  company={...company,logo:await optimizePdfBrandImage(company?.logo)};
   return new Promise((resolve, reject) => {
     const companyName = company?.nome_fantasia || company?.razao_social || '';
     const doc = new PDFDocument({

@@ -5,6 +5,9 @@ import { buildQuoteDocumentData, loadFrozenQuoteCatalogs } from './commercialQuo
 import { buildOrcamentoPdf } from './pdf/orcamentoPdfService.js';
 import { sanitizePdfFilename } from './pdf/pdfDocument.js';
 import { getRepresentativeSignature } from './companySettingsService.js';
+const previewCache=new Map(),pendingPreviews=new Map();
+let previewBytes=0;
+const previewLimit=32*1024*1024;
 
 async function companyForPdf(quote, database) {
   return {
@@ -22,9 +25,17 @@ function commercialFilename(quote) {
 export async function buildQuotePreview(quote, database = pool) {
   const { catalogs, imageAssets } = await loadFrozenQuoteCatalogs(database, quote);
   const data = buildQuoteDocumentData(quote, { catalogs });
-  const pdf = await buildOrcamentoPdf(data, await companyForPdf(quote, database), {
-    catalogImageAssets: imageAssets,
-  });
+  const company=await companyForPdf(quote,database);
+  const hash=createHash('sha256').update(JSON.stringify([quote.id,quote.updated_at,data,company]));
+  for(const [id,buffer] of Object.entries(imageAssets).sort(([a],[b])=>a.localeCompare(b)))hash.update(id).update(buffer);
+  const key=hash.digest('hex');
+  let pdf=previewCache.get(key);
+  if(!pdf){
+    let pending=pendingPreviews.get(key);
+    if(!pending){pending=buildOrcamentoPdf(data,company,{catalogImageAssets:imageAssets}).finally(()=>pendingPreviews.delete(key));pendingPreviews.set(key,pending);}
+    pdf=await pending;
+    if(!previewCache.has(key)&&pdf.length<=previewLimit){while(previewBytes+pdf.length>previewLimit&&previewCache.size){const first=previewCache.keys().next().value;previewBytes-=previewCache.get(first).length;previewCache.delete(first);}previewCache.set(key,pdf);previewBytes+=pdf.length;}
+  }
   return { pdf, data, filename: commercialFilename(quote) };
 }
 
