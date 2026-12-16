@@ -1,0 +1,67 @@
+{
+  "checked_at": "2026-12-16T15:11:16.281Z",
+  "origin": "https://os.torneadorauniversal.com.br",
+  "asset": "/assets/index-D0LfMMo7.js",
+  "units": 26,
+  "products": 219,
+  "active": 208,
+  "inactive": 11,
+  "without_unit": 166,
+  "without_code": 110,
+  "without_weight": 219,
+  "without_identified_use": 33,
+  "commercial_without_link": 32,
+  "multiple_commercial_links": 12,
+  "duplicate_groups": 75,
+  "baseline_groups": 75,
+  "in_progress_orders": 2,
+  "migrations": [
+    "20261214_measurement_unit_governance.sql",
+    "20261214_product_organization.sql",
+    "20261215_commercial_link_reviews.sql",
+    "20261215_commercial_product_unit.sql",
+    "20261215_product_merge_ledger.sql",
+    "20261215_product_organization_permissions.sql",
+    "20261215_product_organization_reviews.sql",
+    "20261215_sale_installment_method.sql"
+  ],
+  "timings": [
+    {
+      "path": "/health",
+      "ms": 211
+    },
+    {
+      "path": "/measurement-units",
+      "ms": 194
+    },
+    {
+      "path": "/products/organization",
+      "ms": 557
+    },
+    {
+      "path": "/products/organization/context",
+      "ms": 127
+    },
+    {
+      "path": "/products/organization/duplicates",
+      "ms": 779
+    },
+    {
+      "path": "/products/organization/units",
+      "ms": 123
+    },
+    {
+      "path": "/measurement-units/audit",
+      "ms": 108
+    },
+    {
+      "path": "/products/organization/merges",
+      "ms": 115
+    },
+    {
+      "path": "/internal-orders/history?status=in_progress&limit=100",
+      "ms": 127
+    }
+  ],
+  "anonymous_access_blocked": true
+}

@@ -27,6 +27,15 @@
     "historical": true
   },
   {
+    "table_name": "commercial_products",
+    "column_name": "measurement_unit_code",
+    "original": null,
+    "count": 32,
+    "canonical": null,
+    "status": "missing",
+    "historical": false
+  },
+  {
     "table_name": "commercial_quote_items",
     "column_name": "measurement_unit_snapshot",
     "original": "1",
@@ -40,8 +49,8 @@
     "column_name": "measurement_unit_snapshot",
     "original": "CJ",
     "count": 2,
-    "canonical": null,
-    "status": "pending_review",
+    "canonical": "CJ",
+    "status": "canonical",
     "historical": true
   },
   {

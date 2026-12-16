@@ -1,0 +1,31 @@
+{
+  "checked_at": "2026-12-16T15:10:18.089Z",
+  "engine": "Chromium Edge headless",
+  "dialog_intercepted": true,
+  "results": [
+    {
+      "sample": 1,
+      "download_start_ms": 2959,
+      "download_feedback_ms": 3,
+      "print_feedback_ms": 2.3999999910593033,
+      "print_iframe_loaded_ms": 1596.2999999970198,
+      "print_ready_ms": 1847
+    },
+    {
+      "sample": 2,
+      "download_start_ms": 1821,
+      "download_feedback_ms": 2.4000000059604645,
+      "print_feedback_ms": 2.2999999970197678,
+      "print_iframe_loaded_ms": 1756.9000000059605,
+      "print_ready_ms": 2008.2000000029802
+    },
+    {
+      "sample": 3,
+      "download_start_ms": 428,
+      "download_feedback_ms": 1.1000000089406967,
+      "print_feedback_ms": 1.0999999940395355,
+      "print_iframe_loaded_ms": 422.8999999910593,
+      "print_ready_ms": 673.3999999910593
+    }
+  ]
+}

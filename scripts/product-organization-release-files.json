@@ -99,5 +99,11 @@
   "scripts/verify-product-organization-release.mjs",
   ".gitignore",
   "backend/src/services/pdf/saleCommercialPdfService.js",
-  "scripts/apply-product-organization-migrations.mjs"
+  "scripts/apply-product-organization-migrations.mjs",
+  "scripts/benchmark-document-browser.mjs",
+  "reports/product-organization-2026-12-15/browser-performance.json",
+  "reports/product-organization-2026-12-15/http-performance-after.jsonl",
+  "reports/product-organization-2026-12-15/release-verification.json",
+  "reports/product-organization-2026-12-15/visual-results.json",
+  "reports/product-organization-2026-12-15/implementation.md"
 ]

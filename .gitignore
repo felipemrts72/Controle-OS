@@ -16,3 +16,5 @@ label-test-*.pdf
 tmp/organization-visual/
 tmp/pdv-smoke/
 tmp/db-backups/
+tmp/document-http-after.jsonl
+tmp/organization-ui-final.json

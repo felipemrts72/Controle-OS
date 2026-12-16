@@ -1,0 +1,658 @@
+[
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "light",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "dark",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "light",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "dark",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "light",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "light",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "light",
+    "path": "pdv-completion",
+    "feedback_ms": 7.9000000059604645
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "dark",
+    "path": "pdv-completion",
+    "feedback_ms": 7.9000000059604645
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "light",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "dark",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "light",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "dark",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "light",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "dark",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "light",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "light",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "light",
+    "path": "pdv-completion",
+    "feedback_ms": 7.5999999940395355
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "dark",
+    "path": "pdv-completion",
+    "feedback_ms": 7.5999999940395355
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "light",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "dark",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad-landscape",
+    "theme": "light",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad-landscape",
+    "theme": "dark",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad-landscape",
+    "theme": "light",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad-landscape",
+    "theme": "dark",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad-landscape",
+    "theme": "light",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad-landscape",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad-landscape",
+    "theme": "light",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad-landscape",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad-landscape",
+    "theme": "light",
+    "path": "pdv-completion",
+    "feedback_ms": 7.600000008940697
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad-landscape",
+    "theme": "dark",
+    "path": "pdv-completion",
+    "feedback_ms": 7.600000008940697
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad-landscape",
+    "theme": "light",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad-landscape",
+    "theme": "dark",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "light",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "dark",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "light",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "dark",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "light",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "light",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "light",
+    "path": "pdv-completion",
+    "feedback_ms": 8.799999997019768
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "dark",
+    "path": "pdv-completion",
+    "feedback_ms": 8.799999997019768
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "light",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "dark",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "light",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "dark",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "light",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "dark",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "light",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "light",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "light",
+    "path": "pdv-completion",
+    "feedback_ms": 25
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "dark",
+    "path": "pdv-completion",
+    "feedback_ms": 25
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "light",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "dark",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "light",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "dark",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "light",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "dark",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "light",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "light",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "light",
+    "path": "pdv-completion",
+    "feedback_ms": 12
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "dark",
+    "path": "pdv-completion",
+    "feedback_ms": 12
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "light",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "dark",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad-landscape",
+    "theme": "light",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad-landscape",
+    "theme": "dark",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad-landscape",
+    "theme": "light",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad-landscape",
+    "theme": "dark",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad-landscape",
+    "theme": "light",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad-landscape",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad-landscape",
+    "theme": "light",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad-landscape",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad-landscape",
+    "theme": "light",
+    "path": "pdv-completion",
+    "feedback_ms": 14
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad-landscape",
+    "theme": "dark",
+    "path": "pdv-completion",
+    "feedback_ms": 14
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad-landscape",
+    "theme": "light",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad-landscape",
+    "theme": "dark",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "light",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "dark",
+    "path": "/organizacao-cadastral",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "light",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "dark",
+    "path": "/configuracoes/unidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "light",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/vinculos",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "light",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "dark",
+    "path": "/organizacao-cadastral/duplicidades",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "light",
+    "path": "pdv-completion",
+    "feedback_ms": 7
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "dark",
+    "path": "pdv-completion",
+    "feedback_ms": 7
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "light",
+    "path": "boleto-completion-mock"
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "dark",
+    "path": "boleto-completion-mock"
+  }
+]

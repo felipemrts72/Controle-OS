@@ -27,3 +27,28 @@ O backend local gerou os comprovantes em 12–54 ms. Os endpoints de orçamento 
 As metas de geração de documentos simples e primeiro byte foram atendidas nas amostras locais. As metas de transferência pública e abertura de impressão precisam da medição após publicação e dependem também do tamanho do catálogo e da conexão. Não se declara a demora do notebook resolvida apenas por essas medições.
 
 O tempo do provedor Asaas não foi incluído nesses números: os comprovantes internos não consultam a Asaas durante a geração. Abertura de boletos oficiais e homologação financeira devem ser medidas separadamente, sem emitir cobranças reais de teste.
+
+## Após publicação — 16/12/2026
+
+| Amostra | Primeiro byte público | Transferência completa | Tamanho |
+|---|---:|---:|---:|
+| Comprovantes simples, 3 amostras | 117–211 ms | 117–212 ms | 2,4–2,6 KB |
+| Orçamento A | 176 ms | 2.612 ms | 1.629.201 bytes |
+| Orçamento B | 247 ms | 2.587 ms | 2.615.754 bytes |
+| Orçamento C | 201 ms | 523 ms | 393.345 bytes |
+
+Medição adicional na interface pública, Chromium/Edge headless, notebook servidor, sessão autenticada de leitura:
+
+| Orçamento | Feedback do download | Download iniciado | Feedback de impressão | Iframe carregado | Preparado para chamar impressão |
+|---|---:|---:|---:|---:|---:|
+| A | 3,0 ms | 2.959 ms | 2,4 ms | 1.596 ms | 1.847 ms |
+| B | 2,4 ms | 1.821 ms | 2,3 ms | 1.757 ms | 2.008 ms |
+| C | 1,1 ms | 428 ms | 1,1 ms | 423 ms | 673 ms |
+
+O diálogo foi interceptado no momento da chamada a `print`; nenhum trabalho foi enviado à impressora. Esses tempos medem a preparação no navegador, não a interação humana no diálogo do sistema ou a impressão física. O download foi cancelado depois do evento de início, sem salvar documentos privados no relatório. Todas as gravações de API foram bloqueadas durante essa medição. Não houve requisições financeiras de emissão.
+
+As amostras medidas atenderam às metas de feedback, início de download e preparação de impressão. Isso não garante os mesmos tempos em toda conexão ou equipamento. Não foi feita medição de um boleto real do provedor: não havia cobranças persistidas disponíveis para esse teste e não se emitiu cobrança de teste em produção.
+
+Geração interna dos comprovantes após publicação: 10,6–47,3 ms; quatro consultas por documento, individualmente entre 0,3 e 5,8 ms; CPU de 0–62 ms de usuário e 0–16 ms de sistema, variação de RSS entre 1,0 e 4,5 MB. Processo publicado observado com aproximadamente 112 MB no backend e 73 MB no frontend, sem reinício espontâneo. Os PDFs usam fontes locais do PDFKit, sem carregamento de fonte externa. Não se identificou espera de banco, timeout ou repetição automática como causa principal nas amostras reproduzidas. O fluxo de download anterior revogava o blob imediatamente; agora permite o início do consumo pelo navegador.
+
+Evidências: `http-performance-after.jsonl`, `browser-performance.json` e `release-verification.json`, nesta pasta. Dados de cliente, conteúdo documental e credenciais não foram incluídos.
