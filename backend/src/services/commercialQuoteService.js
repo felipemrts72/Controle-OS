@@ -16,6 +16,7 @@ import { UNIDENTIFIED_CUSTOMER } from './commercialQuoteDocumentDataService.js';
 import { createSaleForApprovedQuote } from './commercialSaleService.js';
 import { missingBoletoCustomerFields, missingPixCustomerFields } from './chargeCustomerValidation.js';
 import { normalizeCommercialQuantity } from '../../../shared/commercialQuantity.js';
+import { resolveMeasurementUnit } from './measurementUnitService.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -213,7 +214,7 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
   if (commercialProductIds.length) {
     const result = await client.query(
       `SELECT cp.id,cp.name,cp.commercial_code,cp.commercial_description,cp.is_active,
-        COALESCE(p.measurement_unit_code,'UN') measurement_unit_code,p.unit_weight_kg,
+        CASE WHEN cp.operational_product_id IS NULL THEN cp.measurement_unit_code ELSE p.measurement_unit_code END measurement_unit_code,cp.operational_product_id,p.is_active operational_is_active,p.unit_weight_kg,
         catalog.id AS product_catalog_id,catalog.reference_price,catalog.sop_discount_type,catalog.sop_discount_value,
         catalog.active_version_id AS product_catalog_version_id
        FROM commercial_products cp
@@ -237,8 +238,8 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
   }
 
   const resultItems = [];
-  const previousItems=existingQuoteId?(await client.query('SELECT id,quantity FROM commercial_quote_items WHERE commercial_quote_id=$1',[existingQuoteId])).rows:[];
-  const previousQuantity=new Map(previousItems.map(row=>[String(row.id),Number(row.quantity)]));
+  const previousItems=existingQuoteId?(await client.query('SELECT id,quantity,product_id,commercial_product_id,measurement_unit_snapshot FROM commercial_quote_items WHERE commercial_quote_id=$1',[existingQuoteId])).rows:[];
+  const previousQuantity=new Map(previousItems.map(row=>[String(row.id),row]));
   for (let index = 0; index < calculated.length; index += 1) {
     const item = calculated[index];
     if(item.unit_weight_kg!==undefined&&item.unit_weight_kg!==null&&item.unit_weight_kg!==''){
@@ -248,8 +249,14 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
     }else item.unit_weight_kg=null;
     const linked=item.commercial_product_id?commercialProductMap.get(String(item.commercial_product_id)):item.product_id?productMap.get(String(item.product_id)):null;
     const unit=linked?.measurement_unit_code||item.unit||'UN';
-    if(!(item.id&&previousQuantity.has(String(item.id))&&previousQuantity.get(String(item.id))===Number(item.quantity))){
-      try{normalizeCommercialQuantity(items[index].quantity,unit)}catch(error){throw httpError(400,error.message,{field:`items.${index}.quantity`})}
+    const oldItem=previousQuantity.get(String(item.id));
+    const unchanged=oldItem&&Number(oldItem.quantity)===Number(item.quantity)&&String(oldItem.product_id||'')===String(item.product_id||'')&&String(oldItem.commercial_product_id||'')===String(item.commercial_product_id||'')&&(!item.unit||item.unit===oldItem.measurement_unit_snapshot);
+    if(!unchanged){
+      if(linked?.operational_product_id&&linked.operational_is_active===false)throw httpError(409,'Produto operacional inativo; revise o vínculo comercial.');
+      if(linked && !linked.measurement_unit_code)throw httpError(409,'Regularize a unidade do produto antes de uma nova operação comercial.');
+      const configuredUnit=await resolveMeasurementUnit(unit,client);
+      item.unit=configuredUnit.code;
+      try{normalizeCommercialQuantity(items[index].quantity,configuredUnit)}catch(error){throw httpError(400,error.message,{field:`items.${index}.quantity`})}
     }
     const quantityUnits = decimalToUnits(item.quantity, 3, `items.${index}.quantity`, { positive: true });
     const subtotalCents = decimalToUnits(item.subtotal, 2, `items.${index}.subtotal`);
@@ -267,7 +274,7 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
         product_name_snapshot: product.name,
         commercial_product_code_snapshot: product.commercial_code || null,
         commercial_product_name_snapshot: product.name,
-        measurement_unit_snapshot: product.measurement_unit_code || 'UN',
+        measurement_unit_snapshot: product.measurement_unit_code || item.unit || 'UN',
         unit_weight_kg_snapshot: product.unit_weight_kg,
         description_snapshot: cleanText(item.description, null, `items.${index}.description`) || product.commercial_description || product.name,
         commercial_description_snapshot: product.commercial_description || null,
@@ -299,7 +306,7 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
         product_name_snapshot: product.name,
         commercial_product_code_snapshot: null,
         commercial_product_name_snapshot: null,
-        measurement_unit_snapshot: product.measurement_unit_code || 'UN',
+        measurement_unit_snapshot: product.measurement_unit_code || item.unit || 'UN',
         unit_weight_kg_snapshot: product.unit_weight_kg,
         description_snapshot: cleanText(item.description, null, `items.${index}.description`)
           || product.commercial_description || product.name,
@@ -328,8 +335,8 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
       const manualCode = cleanText(item.code, 80, `items.${index}.code`);
       const manualDescription = cleanText(item.description, null, `items.${index}.description`);
       const created = (await client.query(
-        `INSERT INTO commercial_products(name,commercial_code,commercial_description,created_by,updated_by)
-         VALUES($1,$2,$3,$4,$4) RETURNING *`, [manualName, manualCode, manualDescription, userId],
+        `INSERT INTO commercial_products(name,commercial_code,commercial_description,created_by,updated_by,measurement_unit_code)
+         VALUES($1,$2,$3,$4,$4,$5) RETURNING *`, [manualName, manualCode, manualDescription, userId,item.unit],
       )).rows[0];
       const catalog = (await client.query(
         `INSERT INTO product_catalogs(commercial_product_id,reference_price,commercial_description,created_by,updated_by)
@@ -606,7 +613,7 @@ export async function createDirectSale(body, user) {
       if (!customer) throw httpError(400,'Cliente não encontrado ou inativo.');
       const snapshot={id:customer.id,name:customer.name,tax_id:customer.tax_id,phone:customer.phone,whatsapp:customer.whatsapp,email:customer.email,address:{zip_code:customer.zip_code,street:customer.address,number:customer.address_number,neighborhood:customer.neighborhood,city:customer.city,state:customer.state}};
       const missing=body.payment_methods.some(method=>method.method_type==='bank_slip')?missingBoletoCustomerFields(snapshot):missingPixCustomerFields(snapshot);
-      if (missing.length) throw httpError(400,'Complete o cadastro para cobrança: '+missing.join(', ')+'.');
+      if (missing.length) throw httpError(400,'Complete o cadastro para cobrança: '+missing.join(', ')+'.',{code:'CHARGE_CUSTOMER_INCOMPLETE',details:{customer_id:customer.id,require_boleto:body.payment_methods.some(method=>method.method_type==='bank_slip'),missing}});
     }
     const integrations=integrated?(await client.query(`SELECT a.id account_id,i.boleto_enabled,i.pix_enabled,a.default_boleto,a.default_pix,
       p.default_boleto_account_id,p.default_pix_account_id FROM finance_integrations i
@@ -851,9 +858,21 @@ export async function changeCommercialQuoteStatus(id, newStatus, user, options =
     const result = await client.query('SELECT * FROM commercial_quotes WHERE id = $1 FOR UPDATE', [id]);
     const current = result.rows[0];
     if (!current) throw httpError(404, 'Orçamento não encontrado.');
+    let saleCustomer=null;
     if (newStatus === 'approved' && current.status !== 'approved') {
       if (typeof options.manufacture !== 'boolean' || options.confirmed !== true) throw httpError(400, 'Confirme a conversão em venda com ou sem fabricação.');
       if (!options.expected_updated_at || new Date(options.expected_updated_at).getTime() !== new Date(current.updated_at).getTime()) throw httpError(409, 'O orçamento foi atualizado. Reabra a confirmação.');
+      const integrated=(await client.query(`SELECT COALESCE(i.payment_type,m.method_type) method FROM commercial_quote_payment_methods m LEFT JOIN commercial_quote_installments i ON i.payment_method_id=m.id WHERE m.commercial_quote_id=$1 AND (COALESCE(i.payment_type,m.method_type)='bank_slip' OR (COALESCE(i.payment_type,m.method_type)='pix' AND i.bank_account_id IS NOT NULL))`,[id])).rows;
+      if(integrated.length){
+        if(options.customer_id&&current.customer_id&&options.customer_id!==current.customer_id)throw httpError(409,'Revise o orçamento antes de trocar o cliente desta conversão.');
+        const customerId=options.customer_id||current.customer_id;
+        const customer=customerId?(await client.query('SELECT * FROM customers WHERE id=$1 AND is_active=TRUE',[customerId])).rows[0]:null;
+        const snapshot=customer?buildCustomerSnapshot(customer):{};
+        const requireBoleto=integrated.some(m=>m.method==='bank_slip');
+        const missing=requireBoleto?missingBoletoCustomerFields(snapshot):missingPixCustomerFields(snapshot);
+        if(missing.length)throw httpError(400,'Complete o cadastro para cobrança: '+missing.join(', ')+'.',{code:'CHARGE_CUSTOMER_INCOMPLETE',details:{customer_id:customerId||null,require_boleto:requireBoleto,missing}});
+        saleCustomer=snapshot;
+      }
     }
     if (current.status === newStatus) {
       if (newStatus === 'approved') {
@@ -893,7 +912,7 @@ export async function changeCommercialQuoteStatus(id, newStatus, user, options =
       await client.query('UPDATE commercial_quotes SET delivery=$2 WHERE id=$1',[id,delivery]);
       updated.rows[0].delivery=delivery;
       if(options.promised_date!==undefined) await client.query('UPDATE commercial_quotes SET promised_date=$1 WHERE id=$2',[productionDate(options.promised_date),id]);
-      sale = await createSaleForApprovedQuote(client, updated.rows[0], user.id);
+      sale = await createSaleForApprovedQuote(client, {...updated.rows[0],...(saleCustomer?{customer_id:saleCustomer.id,customer_snapshot:saleCustomer,customer_name_snapshot:saleCustomer.name}:{})}, user.id);
       await carryCredit(client,sale,options,user);
       await issueQuoteManufacturing(id, options, user, client);
     }
@@ -1000,7 +1019,7 @@ export async function searchCommercialQuoteProducts(search = '', user = null) {
   const result = await pool.query(
     `SELECT * FROM (
        SELECT cp.id,cp.id AS commercial_product_id,NULL::uuid AS product_id,'commercial'::text AS origin_type,
-        cp.commercial_code AS code,cp.name,COALESCE(p.measurement_unit_code,'UN') AS unit,
+        cp.commercial_code AS code,cp.name,CASE WHEN cp.operational_product_id IS NULL THEN cp.measurement_unit_code ELSE p.measurement_unit_code END AS unit,
         p.internal_code,p.unit_weight_kg,cp.commercial_description AS description,
         catalog.reference_price,catalog.id AS product_catalog_id,catalog.active_version_id AS product_catalog_version_id,
         catalog.sop_discount_type,catalog.sop_discount_value,version.version_number AS catalog_version_number,
@@ -1009,7 +1028,7 @@ export async function searchCommercialQuoteProducts(search = '', user = null) {
        LEFT JOIN products p ON p.id=cp.operational_product_id
        LEFT JOIN product_catalogs catalog ON catalog.commercial_product_id=cp.id
        LEFT JOIN product_catalog_versions version ON version.id=catalog.active_version_id
-       WHERE cp.is_active=TRUE
+       WHERE cp.is_active=TRUE AND (cp.operational_product_id IS NULL OR p.is_active=TRUE)
          AND ($1='' OR cp.name ILIKE $2 OR COALESCE(cp.commercial_code,'') ILIKE $2 OR COALESCE(p.internal_code,'') ILIKE $2)
      ) choices
      ORDER BY origin_order,CASE WHEN LOWER(COALESCE(code,''))=LOWER($1) THEN 0 ELSE 1 END,name

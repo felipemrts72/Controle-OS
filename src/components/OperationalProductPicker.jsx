@@ -1,0 +1,9 @@
+import { useId,useState } from 'react';
+export function OperationalProductPicker({products,value,onSelect}){
+ const id=useId(),[search,setSearch]=useState(''),[open,setOpen]=useState(false),[active,setActive]=useState(0);
+ const query=search.trim().toLocaleLowerCase('pt-BR');
+ const options=products.filter(p=>p.is_active&&(!query||`${p.name} ${p.internal_code||''}`.toLocaleLowerCase('pt-BR').includes(query))).sort((a,b)=>Number(b.internal_code?.toLowerCase()===query)-Number(a.internal_code?.toLowerCase()===query)||Number(b.name.toLowerCase().startsWith(query))-Number(a.name.toLowerCase().startsWith(query))||a.name.localeCompare(b.name)).slice(0,20);
+ const selected=products.find(p=>p.id===value);
+ function pick(p){onSelect(p);setSearch('');setOpen(false);setActive(0)}
+ return <div><label className="field"><span className="field__label">Produto operacional</span><input className="field__input" role="combobox" aria-expanded={open} aria-controls={id} aria-activedescendant={open&&options[active]?id+'-'+active:undefined} value={search} placeholder={selected?`${selected.internal_code||'Sem código'} · ${selected.name}`:'Pesquisar nome ou código'} onFocus={()=>setOpen(true)} onChange={e=>{setSearch(e.target.value);setOpen(true);setActive(0)}} onKeyDown={e=>{if(e.key==='Escape')setOpen(false);if(e.key==='ArrowDown'){e.preventDefault();setActive(i=>Math.min(i+1,options.length-1))}if(e.key==='ArrowUp'){e.preventDefault();setActive(i=>Math.max(0,i-1))}if(e.key==='Enter'&&open&&options[active]){e.preventDefault();pick(options[active])}}}/></label>{open&&<div id={id} role="listbox">{options.map((p,i)=><button className="button" id={id+'-'+i} role="option" aria-selected={active===i} type="button" key={p.id} onClick={()=>pick(p)}>{p.internal_code||'Sem código'} · {p.name} · {p.measurement_unit_code||'Sem unidade'} · {p.type}</button>)}{!options.length&&<p>Nenhum produto ativo encontrado.</p>}</div>}</div>;
+}

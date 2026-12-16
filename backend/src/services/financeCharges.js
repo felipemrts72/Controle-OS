@@ -1,3 +1,4 @@
+import { boletoInstructions } from './boletoInstructions.js';
 import {query,transaction,pool} from '../database/pool.js';
 import {check,installments,receive} from './saleHub.js';
 import {decryptFinancialSecret} from './financeSecrets.js';
@@ -21,6 +22,7 @@ export async function requestCharge(saleId,b,user){return transaction(async db=>
  check(b.confirmed===true,'Confirme a emissão da cobrança.');
  const current=(await db.query("SELECT id FROM finance_charges WHERE sale_id=$1 AND installment=$2 AND status<>'cancelled'",[saleId,b.installment])).rows[0];
  if(current)return current;
+ if(b.automatic===true){const cancelled=(await db.query("SELECT id FROM finance_charges WHERE sale_id=$1 AND installment=$2 AND status='cancelled' ORDER BY created_at DESC LIMIT 1",[saleId,b.installment])).rows[0];if(cancelled)return cancelled;}
  const result=(await db.query(`INSERT INTO finance_charges(sale_id,installment,account_id,integration_id,method,amount,due_on,actor)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,[saleId,b.installment,integration.account_id,integration.id,b.method,slot.remaining,slot.due,user.id])).rows[0];
  await financeAudit(db,saleId,'charge_requested',user,null,{...result,installment:b.installment});return result;
@@ -99,6 +101,10 @@ export async function processCharge(chargeId=null){
    const status=cancelledPayment(payment)?'cancelled':c.status==='cancelled'&&c.external_status!=='RESTORE_PENDING'?'cancelled':['RECEIVED','CONFIRMED'].includes(payment.status)?payment.status.toLowerCase():'issued';
    await client.query(`UPDATE finance_charges SET external_id=$2,external_status=$3,status=CASE WHEN status='cancel_pending' AND $4='issued' THEN status ELSE $4 END,payment_data=$5,failure=NULL,updated_at=now(),next_attempt=CASE WHEN $4='cancelled' THEN now()+interval '1 year' ELSE now()+interval '15 minutes' END WHERE id=$1`,[c.id,payment.id,status==='cancelled'?'DELETED':remoteStatus,status,status==='cancelled'?{}:{invoiceUrl:payment.invoiceUrl,bankSlipUrl:payment.bankSlipUrl,value:payment.value,netValue:payment.netValue,paymentDate:payment.paymentDate,creditDate:payment.creditDate,interest:payment.interest,fine:payment.fine,pix:payment.pix}]);
    if(status==='received'&&integration.auto_receipts_enabled)await settleCharge(c,payment);
+   if(c.method==='BOLETO'&&status==='issued'&&needsPaymentInstructions(payment)){
+    try{const instructions=await boletoInstructions(api,payment);if(instructions)await client.query('UPDATE finance_charges SET payment_data=payment_data || $2::jsonb WHERE id=$1',[c.id,JSON.stringify(instructions)]);}
+    catch{await client.query("UPDATE finance_charges SET failure='Cobrança emitida; linha digitável temporariamente indisponível.' WHERE id=$1",[c.id]);}
+   }
    if(c.method==='PIX'&&status==='issued'&&needsPaymentInstructions(payment)){
     try{const pix=await api.pix(payment.id);await client.query("UPDATE finance_charges SET payment_data=payment_data || $2::jsonb WHERE id=$1",[c.id,JSON.stringify({pix:{payload:pix.payload,encodedImage:pix.encodedImage,expirationDate:pix.expirationDate}})])}
     catch{await client.query("UPDATE finance_charges SET failure='Situação atualizada; QR Code Pix temporariamente indisponível.' WHERE id=$1",[c.id])}

@@ -9,6 +9,10 @@ import './OrderHistoryPage.css';
 const filters = [
   { value: 'todos', label: 'Todos' },
   { value: 'andamento', label: 'Em andamento' },
+  { value: 'pending', label: 'Abertas' },
+  { value: 'in_progress', label: 'Em produção' },
+  { value: 'ready_for_label', label: 'Prontas para etiquetas' },
+  { value: 'partially_shipped', label: 'Parcialmente expedidas' },
   { value: 'finalizadas', label: 'Finalizadas / expedidas' },
   { value: 'excluidas', label: 'Excluídas' },
 ];
@@ -28,6 +32,7 @@ function formatWeight(value) {
 export function OrderHistoryPage() {
   const toast = useToast();
   const [orders, setOrders] = useState([]);
+  const [extra,setExtra]=useState({commercial_link:'',from:'',until:'',product:'',sector:''});
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -39,7 +44,7 @@ export function OrderHistoryPage() {
     try {
       setLoading(true);
       const response = await api.get('/internal-orders/history', {
-        params: { page: nextPage, limit: 30, status: nextStatus },
+        params: { page: nextPage, limit: 30, status: nextStatus,...extra },
       });
       setOrders(response.data.items);
       setPage(response.data.page);
@@ -90,7 +95,7 @@ export function OrderHistoryPage() {
             {filters.map((filter) => <option key={filter.value} value={filter.value}>{filter.label}</option>)}
           </select>
         </label>
-        <span>{total} ordem(ns) encontrada(s)</span>
+        <label className="field"><span>Vínculo comercial</span><select className="field__input" value={extra.commercial_link} onChange={e=>setExtra(c=>({...c,commercial_link:e.target.value}))}><option value="">Todos</option><option value="with">Com vínculo</option><option value="without">Sem vínculo</option></select></label>{[['from','De','date'],['until','Até','date'],['product','Produto ou código','text'],['sector','Setor','text']].map(([key,label,type])=><label className="field" key={key}><span>{label}</span><input className="field__input" type={type} value={extra[key]} onChange={e=>setExtra(c=>({...c,[key]:e.target.value}))}/></label>)}<button className="button" disabled={loading} onClick={()=>loadHistory(1,status)}>Aplicar filtros</button><span>{total} ordem(ns) encontrada(s)</span>
       </div>
 
       <div className="panel">

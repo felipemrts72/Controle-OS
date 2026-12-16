@@ -39,6 +39,14 @@ import { AdvancesReportsPage } from '../pages/AdvancesPage/AdvancesReportsPage.j
 import { AdvanceGeneralReportPage } from '../pages/AdvancesPage/AdvanceGeneralReportPage.jsx';
 import { AdvanceIndividualReportPage } from '../pages/AdvancesPage/AdvanceIndividualReportPage.jsx';
 import { CompanySettingsPage } from '../pages/CompanySettingsPage/CompanySettingsPage.jsx';
+import { MeasurementUnitsPage } from '../pages/MeasurementUnitsPage.jsx';
+import { ProductOrganizationPage } from '../pages/ProductOrganizationPage.jsx';
+import { ProductDuplicatesPage } from '../pages/ProductDuplicatesPage.jsx';
+import { CommercialLinkReviewPage } from '../pages/CommercialLinkReviewPage.jsx';
+import { ProductOrganizationHistoryPage } from '../pages/ProductOrganizationHistoryPage.jsx';
+import { UnitNormalizationPage } from '../pages/UnitNormalizationPage.jsx';
+import { ProductMergeHistoryPage } from '../pages/ProductMergeHistoryPage.jsx';
+import { configureCommercialUnits } from '../../shared/commercialQuantity.js';
 import { AwardsPage } from '../pages/AwardsPage/AwardsPage.jsx';
 import { PurchasesPage } from '../pages/PurchasesPage/PurchasesPage.jsx';
 import { CustomersPage } from '../pages/CommercialCustomersPage/CustomersPage.jsx';
@@ -115,6 +123,8 @@ export function AppRoutes() {
       try {
         const response = await api.get('/auth/me');
         setSession(token, response.data.user);
+        const units=await api.get('/measurement-units');
+        configureCommercialUnits(units.data);
       } catch (error) {
         if (error.response?.status === 401 && getStoredToken()) clearSession();
       } finally {
@@ -168,6 +178,12 @@ export function AppRoutes() {
         <Route path="/os/:id/editar" element={<RoleRoute permission="orders.edit"><InternalOrderEditPage /></RoleRoute>} />
         <Route path="/os/:id" element={<RoleRoute permission="orders.view"><InternalOrderDetailPage /></RoleRoute>} />
         <Route path="/produtos" element={<RoleRoute permission="products.view"><ProductsPage /></RoleRoute>} />
+        <Route path="/organizacao-cadastral" element={<RoleRoute permission="products.organization.manage"><ProductOrganizationPage /></RoleRoute>} />
+        <Route path="/organizacao-cadastral/duplicidades" element={<RoleRoute permission="products.organization.manage"><ProductDuplicatesPage /></RoleRoute>} />
+        <Route path="/organizacao-cadastral/vinculos" element={<RoleRoute permission="products.organization.manage"><CommercialLinkReviewPage /></RoleRoute>} />
+        <Route path="/organizacao-cadastral/historico" element={<RoleRoute permission="products.organization.manage"><ProductOrganizationHistoryPage /></RoleRoute>} />
+        <Route path="/organizacao-cadastral/unidades" element={<RoleRoute permission="products.organization.manage"><UnitNormalizationPage /></RoleRoute>} />
+        <Route path="/organizacao-cadastral/mesclagens" element={<RoleRoute permission="products.merge.manage"><ProductMergeHistoryPage /></RoleRoute>} />
         <Route path="/produtos/tipos" element={<RoleRoute permission="products.types.manage"><ProductTypesPage /></RoleRoute>} />
         <Route path="/produtos/novo" element={<RoleRoute permission="products.create"><ProductFormPage /></RoleRoute>} />
         <Route path="/produtos/:id" element={<RoleRoute permission="products.edit"><ProductFormPage /></RoleRoute>} />
@@ -180,6 +196,7 @@ export function AppRoutes() {
         <Route path="/usuarios" element={<RoleRoute permission="users.view"><UsersPage /></RoleRoute>} />
         <Route path="/roles" element={<RoleRoute permission="roles.view"><RolesPage /></RoleRoute>} />
         <Route path="/configuracoes/empresa" element={<RoleRoute permission="company_settings.view"><CompanySettingsPage /></RoleRoute>} />
+        <Route path="/configuracoes/unidades" element={<RoleRoute permission="measurement_units.manage"><MeasurementUnitsPage /></RoleRoute>} />
         <Route path="/configuracoes/ponto-tvs" element={<RoleRoute permission="company_settings.edit"><Suspense fallback={<p>Carregando programação…</p>}><PontoSettings /></Suspense></RoleRoute>} />
         <Route path="/premios" element={<RoleRoute permission="awards.view"><AwardsPage /></RoleRoute>} />
         <Route path="/funcionarios" element={<RoleRoute permission="employees.view"><EmployeesPage /></RoleRoute>} />

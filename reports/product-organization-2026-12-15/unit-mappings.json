@@ -1,0 +1,362 @@
+[
+  {
+    "table_name": "commercial_legacy_quote_items",
+    "column_name": "measurement_unit_snapshot",
+    "original": "PAR",
+    "count": 1,
+    "canonical": "PAR",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "commercial_legacy_quote_items",
+    "column_name": "measurement_unit_snapshot",
+    "original": "UN",
+    "count": 107,
+    "canonical": "UN",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "commercial_legacy_quote_items",
+    "column_name": "measurement_unit_snapshot",
+    "original": null,
+    "count": 4,
+    "canonical": null,
+    "status": "missing",
+    "historical": true
+  },
+  {
+    "table_name": "commercial_quote_items",
+    "column_name": "measurement_unit_snapshot",
+    "original": "1",
+    "count": 1,
+    "canonical": null,
+    "status": "pending_review",
+    "historical": true
+  },
+  {
+    "table_name": "commercial_quote_items",
+    "column_name": "measurement_unit_snapshot",
+    "original": "CJ",
+    "count": 2,
+    "canonical": null,
+    "status": "pending_review",
+    "historical": true
+  },
+  {
+    "table_name": "commercial_quote_items",
+    "column_name": "measurement_unit_snapshot",
+    "original": "CONJ",
+    "count": 5,
+    "canonical": "CONJ",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "commercial_quote_items",
+    "column_name": "measurement_unit_snapshot",
+    "original": "JG",
+    "count": 2,
+    "canonical": "JG",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "commercial_quote_items",
+    "column_name": "measurement_unit_snapshot",
+    "original": "KIT",
+    "count": 1,
+    "canonical": "KIT",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "commercial_quote_items",
+    "column_name": "measurement_unit_snapshot",
+    "original": "PAR",
+    "count": 2,
+    "canonical": "PAR",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "commercial_quote_items",
+    "column_name": "measurement_unit_snapshot",
+    "original": "UN",
+    "count": 194,
+    "canonical": "UN",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "commercial_quote_items",
+    "column_name": "measurement_unit_snapshot",
+    "original": null,
+    "count": 7,
+    "canonical": null,
+    "status": "missing",
+    "historical": true
+  },
+  {
+    "table_name": "commercial_sale_items",
+    "column_name": "measurement_unit_snapshot",
+    "original": "UN",
+    "count": 9,
+    "canonical": "UN",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "internal_tasks",
+    "column_name": "measurement_unit_code",
+    "original": "CONJ",
+    "count": 1,
+    "canonical": "CONJ",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "internal_tasks",
+    "column_name": "measurement_unit_code",
+    "original": "JG",
+    "count": 1,
+    "canonical": "JG",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "internal_tasks",
+    "column_name": "measurement_unit_code",
+    "original": "KIT",
+    "count": 1,
+    "canonical": "KIT",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "internal_tasks",
+    "column_name": "measurement_unit_code",
+    "original": "UN",
+    "count": 15,
+    "canonical": "UN",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "internal_tasks",
+    "column_name": "measurement_unit_code",
+    "original": null,
+    "count": 150,
+    "canonical": null,
+    "status": "missing",
+    "historical": true
+  },
+  {
+    "table_name": "product_catalog_included_items",
+    "column_name": "unit",
+    "original": "UN",
+    "count": 9,
+    "canonical": "UN",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "product_catalog_included_items",
+    "column_name": "unit",
+    "original": null,
+    "count": 92,
+    "canonical": null,
+    "status": "missing",
+    "historical": true
+  },
+  {
+    "table_name": "product_catalog_specifications",
+    "column_name": "unit",
+    "original": null,
+    "count": 58,
+    "canonical": null,
+    "status": "missing",
+    "historical": true
+  },
+  {
+    "table_name": "product_tree_nodes",
+    "column_name": "unit_code",
+    "original": "CONJ",
+    "count": 1,
+    "canonical": "CONJ",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "product_tree_nodes",
+    "column_name": "unit_code",
+    "original": "JG",
+    "count": 1,
+    "canonical": "JG",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "product_tree_nodes",
+    "column_name": "unit_code",
+    "original": "KIT",
+    "count": 1,
+    "canonical": "KIT",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "product_tree_nodes",
+    "column_name": "unit_code",
+    "original": "UN",
+    "count": 17,
+    "canonical": "UN",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "products",
+    "column_name": "measurement_unit_code",
+    "original": "CONJ",
+    "count": 5,
+    "canonical": "CONJ",
+    "status": "canonical",
+    "historical": false
+  },
+  {
+    "table_name": "products",
+    "column_name": "measurement_unit_code",
+    "original": "G",
+    "count": 1,
+    "canonical": "G",
+    "status": "canonical",
+    "historical": false
+  },
+  {
+    "table_name": "products",
+    "column_name": "measurement_unit_code",
+    "original": "JG",
+    "count": 3,
+    "canonical": "JG",
+    "status": "canonical",
+    "historical": false
+  },
+  {
+    "table_name": "products",
+    "column_name": "measurement_unit_code",
+    "original": "KIT",
+    "count": 4,
+    "canonical": "KIT",
+    "status": "canonical",
+    "historical": false
+  },
+  {
+    "table_name": "products",
+    "column_name": "measurement_unit_code",
+    "original": "PC",
+    "count": 1,
+    "canonical": "PC",
+    "status": "canonical",
+    "historical": false
+  },
+  {
+    "table_name": "products",
+    "column_name": "measurement_unit_code",
+    "original": "UN",
+    "count": 39,
+    "canonical": "UN",
+    "status": "canonical",
+    "historical": false
+  },
+  {
+    "table_name": "products",
+    "column_name": "measurement_unit_code",
+    "original": null,
+    "count": 166,
+    "canonical": null,
+    "status": "missing",
+    "historical": false
+  },
+  {
+    "table_name": "purchase_items",
+    "column_name": "unit",
+    "original": "un",
+    "count": 2,
+    "canonical": "UN",
+    "status": "equivalent",
+    "historical": true
+  },
+  {
+    "table_name": "purchase_items",
+    "column_name": "unit",
+    "original": "UND",
+    "count": 1,
+    "canonical": "UN",
+    "status": "equivalent",
+    "historical": true
+  },
+  {
+    "table_name": "purchase_quote_items",
+    "column_name": "unit",
+    "original": "UND",
+    "count": 1,
+    "canonical": "UN",
+    "status": "equivalent",
+    "historical": true
+  },
+  {
+    "table_name": "purchase_request_items",
+    "column_name": "unit",
+    "original": "un",
+    "count": 1,
+    "canonical": "UN",
+    "status": "equivalent",
+    "historical": true
+  },
+  {
+    "table_name": "purchase_request_items",
+    "column_name": "unit",
+    "original": "UND",
+    "count": 1,
+    "canonical": "UN",
+    "status": "equivalent",
+    "historical": true
+  },
+  {
+    "table_name": "sale_delivery_lines",
+    "column_name": "unit",
+    "original": "UN",
+    "count": 9,
+    "canonical": "UN",
+    "status": "canonical",
+    "historical": true
+  },
+  {
+    "table_name": "supplier_item_price_history",
+    "column_name": "unit",
+    "original": "un",
+    "count": 2,
+    "canonical": "UN",
+    "status": "equivalent",
+    "historical": true
+  },
+  {
+    "table_name": "supplier_item_price_history",
+    "column_name": "unit",
+    "original": "UND",
+    "count": 2,
+    "canonical": "UN",
+    "status": "equivalent",
+    "historical": true
+  },
+  {
+    "table_name": "supplier_proposal_items",
+    "column_name": "unit",
+    "original": "UND",
+    "count": 1,
+    "canonical": "UN",
+    "status": "equivalent",
+    "historical": true
+  }
+]

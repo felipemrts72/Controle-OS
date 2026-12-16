@@ -4,15 +4,10 @@ import { localDay } from '../../../shared/calendar.js';
 import { PAYMENT_TYPES } from '../CommercialQuotesPage/quoteUi.js';
 import { allowed, date, money } from './SalesPage.jsx';
 import { asaasStatusLabel } from '../../../shared/asaasStatus.js';
+import { downloadAuthenticatedFile, viewAuthenticatedPdf, printAuthenticatedPdf } from '../../utils/downloadAuthenticatedFile.js';
 const forms = ['Pix', 'Transferência bancária', 'Dinheiro', 'Cartão', 'Boleto', 'Cheque', 'Outra'];
 export async function download(url, name) {
-  const { data } = await api.get(url, { responseType: 'blob' });
-  const href = URL.createObjectURL(data),
-    a = document.createElement('a');
-  a.href = href;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(href), 60000);
+  return downloadAuthenticatedFile(url,name);
 }
 export async function upload(path, file, financial, receipt, replace=false) {
   if (!file || file.size > 10 * 1024 * 1024) throw new Error('Escolha um PDF, JPG ou PNG de até 10 MB.');
@@ -309,7 +304,7 @@ export function Documents({ path, h, data, refresh }) {
   }
   return (
     <>
-      <div className="sh-line"><strong>Comprovante comercial não fiscal · Venda #{h.sale_number}</strong><button disabled={busy} onClick={()=>act(()=>download(path+'/commercial-pdf','Venda-'+h.sale_number+'.pdf'))}>Baixar PDF da venda</button></div>
+      <div className="sh-line"><strong>Comprovante comercial não fiscal · Venda #{h.sale_number}</strong><button disabled={busy} onClick={()=>act(()=>download(path+'/commercial-pdf','Venda-'+h.sale_number+'.pdf'))}>{busy?'Preparando...':'Baixar PDF da venda'}</button><button disabled={busy} onClick={()=>act(()=>viewAuthenticatedPdf(path+'/commercial-pdf'))}>Visualizar</button><button disabled={busy} onClick={()=>act(()=>printAuthenticatedPdf(path+'/commercial-pdf'))}>Imprimir</button></div>
       {h.origin!=='pdv'&&allowed('commercial.quotes.view') && allowed('finance') && (h.status==='confirmed'||h.archived_document) && (
         <div className="sh-line">
           <strong>Orçamento #{h.commercial_number}</strong>

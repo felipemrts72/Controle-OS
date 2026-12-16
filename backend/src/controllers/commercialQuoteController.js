@@ -47,7 +47,7 @@ export const duplicateLegacy = handler(async (req) => concealQuoteSop(await dupl
 export const updateStatus = handler(async (req) => {
   if(req.body.status==='approved'&&!hasPermission(req.user,'finance.charges.issue')) {
     const required=(await pool.query(`SELECT 1 FROM commercial_quote_payment_methods m LEFT JOIN commercial_quote_installments i ON i.payment_method_id=m.id
-      WHERE m.commercial_quote_id=$1 AND (m.method_type='bank_slip' OR (m.method_type='pix' AND i.bank_account_id IS NOT NULL)) LIMIT 1`,[req.params.id])).rowCount;
+      WHERE m.commercial_quote_id=$1 AND (COALESCE(i.payment_type,m.method_type)='bank_slip' OR (COALESCE(i.payment_type,m.method_type)='pix' AND i.bank_account_id IS NOT NULL)) LIMIT 1`,[req.params.id])).rowCount;
     if(required){const error=new Error('Sem permissão para emitir as cobranças desta venda.');error.status=403;throw error;}
   }
   const quote=await changeCommercialQuoteStatus(req.params.id, req.body.status, req.user, req.body);

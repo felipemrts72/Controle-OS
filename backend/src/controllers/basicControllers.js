@@ -6,6 +6,8 @@ import { getProductManufacturingSteps, saveProductManufacturingSteps } from '../
 import { createProductImageUploadToken } from '../services/productImageService.js';
 import { hasPermission, isSuperAdmin } from '../services/permissionService.js';
 import { normalizeMeasurementUnitCode } from '../services/measurementUnitService.js';
+import { assertProductChangeSafety } from '../services/productSafetyService.js';
+import { nextInternalProductCode } from '../services/productCodeService.js';
 import {
   createSector as createSectorRecord,
   listSectors as listSectorRecords,
@@ -530,6 +532,7 @@ export async function saveProduct(req, res, next) {
 
       const previous=req.params.id?(await client.query('SELECT * FROM products WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0]:null;
       if (req.params.id && !previous) throw httpError(404, 'Produto não encontrado.');
+      await assertProductChangeSafety(client,previous,{...previous,...req.body,measurement_unit_code:measurementUnitCode});
       const canEditCost = hasPermission(req.user, 'products.cost.edit');
       if (req.body.operational_cost !== undefined && !canEditCost) throw httpError(403, 'Você não possui permissão para alterar o custo do Produto.');
       let operationalCost = previous?.operational_cost ?? null;
@@ -572,9 +575,9 @@ export async function saveProduct(req, res, next) {
           [req.body.name, req.body.type, sectorId, req.body.default_volume_quantity, req.body.default_total_weight_kg, req.body.is_active ?? true,measurementUnitCode,reviewStatus,req.user?.id,operationalCost,req.params.id,unitWeight===undefined?previous?.unit_weight_kg:unitWeight],
         )
         : await client.query(
-          `INSERT INTO products (name, type, sector_id, default_volume_quantity, default_total_weight_kg,measurement_unit_code,review_status,creation_origin,operational_cost,unit_weight_kg)
-           VALUES ($1, $2, $3, $4, $5,$6,'approved','manual',$7,$8) RETURNING *`,
-          [req.body.name, req.body.type, sectorId, req.body.default_volume_quantity, req.body.default_total_weight_kg,measurementUnitCode,operationalCost,unitWeight??null],
+          `INSERT INTO products (name, type, sector_id, default_volume_quantity, default_total_weight_kg,measurement_unit_code,review_status,creation_origin,operational_cost,unit_weight_kg,internal_code)
+           VALUES ($1, $2, $3, $4, $5,$6,'approved','manual',$7,$8,$9) RETURNING *`,
+          [req.body.name, req.body.type, sectorId, req.body.default_volume_quantity, req.body.default_total_weight_kg,measurementUnitCode,operationalCost,unitWeight??null,await nextInternalProductCode(client)],
         );
       if (!product.rows[0]) throw httpError(404, 'Produto não encontrado.');
       await syncProductComponents(client, product.rows[0].id, components, existingComponents);
@@ -599,6 +602,8 @@ export async function deleteProduct(req, res, next) {
       const current = await client.query('SELECT * FROM products WHERE id = $1', [req.params.id]);
       if (!current.rows[0]) throw httpError(404, 'Produto não encontrado.');
       if (current.rows[0].is_active === false) return;
+
+      await assertProductChangeSafety(client,current.rows[0],{...current.rows[0],is_active:false});
 
       const updated = await client.query(
         `UPDATE products

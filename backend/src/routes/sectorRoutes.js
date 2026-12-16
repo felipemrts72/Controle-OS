@@ -6,6 +6,7 @@ export const sectorRoutes = Router();
 sectorRoutes.use(authenticate);
 sectorRoutes.get('/', requireAnyPermission(
   'sectors.view',
+  'products.organization.manage',
   'products.view', 'products.create', 'products.edit',
   'orders.view', 'orders.create', 'orders.edit',
   'purchases.view', 'purchases.create_request',

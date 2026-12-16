@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { MeasurementUnitSelect } from '../MeasurementUnitSelect/MeasurementUnitSelect.jsx';
+import { useState,useRef } from 'react';
 import { api, getStoredUser } from '../../services/api.js';
 import { canAccessPermission } from '../../utils/permissions.js';
 import { ConfirmModal } from '../ConfirmModal/ConfirmModal.jsx';
@@ -14,6 +15,8 @@ export function PurchaseProductPicker({ product, onSelect }) {
   const [creating, setCreating] = useState(false);
   const [duplicate, setDuplicate] = useState(null);
   const [photo, setPhoto] = useState(null);
+  const [unit,setUnit]=useState('');
+  const [savingProduct,setSavingProduct]=useState(false),pendingProduct=useRef(false);
 
   async function load() {
     try {
@@ -24,8 +27,9 @@ export function PurchaseProductPicker({ product, onSelect }) {
   }
 
   async function create(confirmDuplicate = false) {
+    if(pendingProduct.current)return;pendingProduct.current=true;setSavingProduct(true);
     try {
-      const response = await api.post('/purchases/imports/products', { name: search, confirm_duplicate: confirmDuplicate });
+      const response = await api.post('/purchases/imports/products', { name: search, measurement_unit_code:unit, confirm_duplicate: confirmDuplicate });
       const saved = { ...response.data, has_photo: false };
       if (photo) {
         try {
@@ -78,9 +82,9 @@ export function PurchaseProductPicker({ product, onSelect }) {
         open={creating}
         title="Cadastrar produto preliminar"
         onCancel={() => { setCreating(false); setDuplicate(null); setPhoto(null); }}
-        actions={<button className="button button_primary" type="button" onClick={() => create(Boolean(duplicate))}>{duplicate ? 'Confirmar mesmo assim' : 'Criar e selecionar'}</button>}
+        actions={<button className="button button_primary" type="button" disabled={!unit||savingProduct} onClick={() => create(Boolean(duplicate))}>{duplicate ? 'Confirmar mesmo assim' : 'Criar e selecionar'}</button>}
       >
-        <p><strong>Nome:</strong> {search}</p>
+        <p><strong>Nome:</strong> {search}</p><MeasurementUnitSelect value={unit} onChange={e=>setUnit(e.target.value)}/>
         <label className="field">
           <span className="field__label">Foto do Produto (opcional)</span>
           <input className="field__input" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" onChange={(event) => {

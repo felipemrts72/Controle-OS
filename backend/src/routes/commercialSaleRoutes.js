@@ -1,7 +1,8 @@
 import { mountHub } from './saleManagement.js';
 import { Router } from 'express';
 import { index, show } from '../controllers/commercialSaleController.js';
-import { authenticate, requirePermission } from '../middlewares/authMiddleware.js';
+import { authenticate, requirePermission,requireAnyPermission } from '../middlewares/authMiddleware.js';
+import { hasPermission } from '../services/permissionService.js';
 import { createDirectSale, searchCommercialQuoteCustomers, searchCommercialQuoteProducts } from '../services/commercialQuoteService.js';
 import { automaticSaleCharges } from '../services/automaticSaleCharges.js';
 import { query } from '../database/pool.js';
@@ -11,6 +12,16 @@ import { lookupBrazilianZip } from '../services/cepLookup.js';
 
 export const commercialSaleRoutes = Router();
 commercialSaleRoutes.use(authenticate);
+const ownCompletion=async(req,res,next)=>{
+ try{
+  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(req.params.id))return res.status(400).json({message:'Venda inválida.'});
+  const found=(await query('SELECT 1 FROM commercial_sales WHERE id=$1 AND (approved_by=$2 OR $3::boolean)',[req.params.id,req.user.id,hasPermission(req.user,'commercial.sales.view')])).rowCount;
+  if(!found)return res.status(404).json({message:'Venda não encontrada.'});next();
+ }catch(error){next(error)}
+};
+commercialSaleRoutes.get('/completed/:id/commercial-pdf',requireAnyPermission('commercial.sales.create','commercial.quotes.approve','commercial.sales.view'),ownCompletion,async(req,res,next)=>{try{const pdf=await saleCommercialPdf(req.params.id);if(!pdf)return res.status(404).json({message:'Venda não encontrada.'});res.type('application/pdf').set('Cache-Control','private, no-store').send(pdf)}catch(error){next(error)}});
+commercialSaleRoutes.get('/completed/:id/charges',requireAnyPermission('commercial.sales.create','commercial.quotes.approve','commercial.sales.view'),ownCompletion,async(req,res,next)=>{try{res.set('Cache-Control','private, no-store').json((await query('SELECT id,installment,method,amount,due_on,status,external_status,payment_data,failure FROM finance_charges WHERE sale_id=$1 ORDER BY due_on,created_at',[req.params.id])).rows)}catch(error){next(error)}});
+commercialSaleRoutes.post('/completed/:id/retry-charges',requireAnyPermission('commercial.sales.create','commercial.quotes.approve','commercial.sales.view'),requirePermission('finance.charges.issue'),ownCompletion,async(req,res,next)=>{try{await query("UPDATE finance_charges SET next_attempt=now() WHERE sale_id=$1 AND status IN ('failed','uncertain','queued','processing')",[req.params.id]);res.json({charges:await automaticSaleCharges(req.params.id,req.user)})}catch(error){next(error)}});
 commercialSaleRoutes.get('/pdv/customers', requirePermission('commercial.sales.create'), async (req,res,next) => { try { res.json(await searchCommercialQuoteCustomers({q:req.query.q})); } catch(error) { next(error); } });
 commercialSaleRoutes.get('/pdv/customers/:id', requirePermission('commercial.sales.create'), async (req,res,next) => { try { res.json(await getCustomer(req.params.id)); } catch(error) { next(error); } });
 commercialSaleRoutes.post('/pdv/customers', requirePermission('commercial.sales.create'), async (req,res,next) => { try { res.status(201).json(await createCustomer(req.body,req.user.id)); } catch(error) { next(error); } });

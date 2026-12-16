@@ -1,4 +1,5 @@
 import { requiredQuantities, shouldManufacture } from '../../utils/manufacturingQuantities.js';
+import { validateIndustrialQuantity } from '../../../shared/industrialQuantity.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, getStoredUser } from '../../services/api.js';
@@ -119,6 +120,8 @@ export function ProductTreeEditor({ productId, planning = null, onPlanChange, qu
     event.preventDefault();
     const node = detail.node;
     const amount = String(node.quantity).replace(',', '.');
+    const original=tree.nodes.find(item=>item.key===node.key);
+    if(!planning&&(!original||original.unit_code!==node.unit_code||Number(original.quantity)!==Number(amount))){const unit=units.find(item=>item.code===node.unit_code);if(unit?.industrial_precision!==undefined)try{validateIndustrialQuantity(amount,unit)}catch(error){setDetailError(error.message);return;}}
     if (!planning && (!/^\d{1,12}(?:\.\d{1,6})?$/.test(amount) || Number(amount) <= 0 || !units.some((u) => u.code === node.unit_code))) {
       setDetailError('Informe uma unidade e uma quantidade positiva com até seis casas decimais.'); return;
     }

@@ -11,3 +11,8 @@ uploads/
 
 # PDFs de teste de etiquetas
 label-test-*.pdf
+
+# Generated validation artifacts and private database backups
+tmp/organization-visual/
+tmp/pdv-smoke/
+tmp/db-backups/

@@ -44,6 +44,9 @@ export const NAVIGATION_ENTRIES = [
   {
     type: 'module', id: 'stock', label: 'Estoque', icon: Package,
     items: [
+      { to: '/organizacao-cadastral', label: 'Organização cadastral', icon: ClipboardCheck, permission: 'products.organization.manage' },
+      { to: '/organizacao-cadastral/duplicidades', label: 'Revisão de duplicidades', icon: FileSearch, permission: 'products.organization.manage' },
+      { to: '/organizacao-cadastral/vinculos', label: 'Vínculos comerciais', icon: BookOpen, permission: 'products.organization.manage' },
       { to: '/produtos', label: 'Produtos', icon: Package, permission: 'products.view', match: (path) => path === '/produtos' || path.startsWith('/produtos/') },
     ],
   },
@@ -98,6 +101,7 @@ export const NAVIGATION_ENTRIES = [
       { to: '/roles', label: 'Perfis e permissões', icon: Users, permission: 'roles.view' },
       { to: '/setores', label: 'Setores', icon: Boxes, permission: 'sectors.view' },
       { to: '/configuracoes/empresa', label: 'Configurações da empresa', icon: Building2, permission: 'company_settings.view' },
+      { to: '/configuracoes/unidades', label: 'Unidades de medida', icon: Boxes, permission: 'measurement_units.manage' },
       { to: '/configuracoes/ponto-tvs', label: 'Sinalização de ponto nas TVs', icon: Tv, permission: 'company_settings.edit' },
     ],
   },

@@ -3,6 +3,7 @@ import { transaction } from '../database/pool.js';
 import { httpError } from '../utils/httpError.js';
 import { hasPermission } from './permissionService.js';
 import { logAudit } from './auditService.js';
+import { validateIndustrialQuantity } from '../../../shared/industrialQuantity.js';
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const normalized = (value) => value.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -117,9 +118,9 @@ export async function saveProductTree(productId, body, user, connection = null) 
     const previous = productId ? (await client.query('SELECT version FROM product_trees WHERE product_id=$1 FOR UPDATE', [productId])).rows[0] : null;
     if ((previous?.version || 0) !== body.version) throw httpError(409, 'A árvore foi alterada por outro usuário. Seu rascunho foi preservado; reabra a versão salva antes de tentar novamente.');
     const types = new Set((await client.query('SELECT code FROM product_types WHERE is_active=TRUE')).rows.map((r) => r.code));
-    const units = new Set((await client.query('SELECT code FROM measurement_units WHERE is_active=TRUE')).rows.map((r) => r.code));
+    const units = new Map((await client.query('SELECT code,industrial_precision FROM measurement_units WHERE is_active=TRUE')).rows.map((r) => [r.code,r]));
     const existing = new Map((await client.query('SELECT id,name,type,is_active,sector_id FROM products WHERE id=ANY($1::uuid[]) ORDER BY id FOR SHARE', [nodes.map((n) => n.product_id).filter(Boolean)])).rows.map((p) => [p.id, p]));
-    const previousNodes = new Map(productId ? (await client.query('SELECT id,product_id,sector_id FROM product_tree_nodes WHERE tree_id=$1', [productId])).rows.map((n) => [n.id, n]) : []);
+    const previousNodes = new Map(productId ? (await client.query('SELECT id,product_id,sector_id,quantity,unit_code FROM product_tree_nodes WHERE tree_id=$1', [productId])).rows.map((n) => [n.id, n]) : []);
     const sectors = new Map((await client.query('SELECT id,is_active FROM sectors ORDER BY id FOR SHARE')).rows.map((s) => [s.id, s]));
     for (const node of nodes) {
       const oldNode = previousNodes.get(node.key);
@@ -130,6 +131,7 @@ export async function saveProductTree(productId, body, user, connection = null) 
         throw httpError(400, 'Selecione um setor operacional ativo.');
       }
       if (!units.has(node.unit_code)) throw httpError(400, 'Unidade inválida ou inativa.');
+      if(!(oldNode&&oldNode.unit_code===node.unit_code&&Number(oldNode.quantity)===Number(node.quantity))){try{validateIndustrialQuantity(node.quantity,units.get(node.unit_code))}catch(error){throw httpError(400,error.message)}}
       if (node.product_id) {
         const product = existing.get(node.product_id);
         if (!product || !product.is_active) throw httpError(409, `Produto indisponível: ${node.product_id}. Remova ou substitua o componente.`);

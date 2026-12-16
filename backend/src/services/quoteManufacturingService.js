@@ -1,3 +1,4 @@
+import { validateIndustrialQuantity } from '../../../shared/industrialQuantity.js';
 import { quoteProductionTaskName } from './quoteProductionTaskNameService.js';
 import { recoverPlanningUnits } from './quoteManufacturingUnitService.js';
 import { productionDate } from '../utils/productionDate.js';
@@ -120,7 +121,7 @@ export async function manufacturingReview(client, quoteId, planned = false, pers
   const recovered=await recoverPlanningUnits(client,items);
   if(persistUnits) for(const item of recovered) await client.query('UPDATE commercial_quote_items SET manufacturing_plan=$1 WHERE id=$2',[JSON.stringify(item.manufacturing_plan),item.id]);
   const sectors=new Map((await client.query('SELECT id,name,is_active FROM sectors')).rows.map(s=>[s.id,s]));
-  const units=new Set((await client.query('SELECT code FROM measurement_units WHERE is_active=TRUE')).rows.map(u=>u.code));
+  const units=new Map((await client.query('SELECT code,industrial_precision FROM measurement_units WHERE is_active=TRUE')).rows.map(u=>[u.code,u]));
   const demands=[], errors=[];
   for(const item of items) {
     const plan=item.manufacturing_plan;
@@ -135,6 +136,7 @@ export async function manufacturingReview(client, quoteId, planned = false, pers
       if(!required || Number(required)<=0) errors.push(`${prefix}: revise as quantidades estruturais e do orçamento (até seis casas decimais).`);
       if(!amount || Number(amount)<=0) errors.push(`${prefix}: informe uma quantidade a fabricar maior que zero.`);
       if(!units.has(node.unit_code)) errors.push(`${prefix}: selecione uma unidade válida.`);
+      else if(amount&&Number(amount)>0){try{validateIndustrialQuantity(amount,units.get(node.unit_code))}catch(error){errors.push(`${prefix}: ${error.message}`)}}
       if(!sector?.is_active) errors.push(`${prefix}: selecione um setor ativo.`);
       const path=[];let parent=byKey.get(node.parent_key);while(parent){path.unshift(title(parent));parent=byKey.get(parent.parent_key);}
       demands.push({ item_id:item.id,line_order:item.line_order,root_name:item.product_name_snapshot,node_key:node.key,parent_key:node.parent_key,

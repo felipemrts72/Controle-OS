@@ -1,4 +1,5 @@
 import { api } from '../services/api.js';
+import { requestDocumentBlob } from './requestDocumentBlob.js';
 
 function filenameFromDisposition(disposition) {
   if (!disposition) return null;
@@ -12,7 +13,7 @@ function filenameFromDisposition(disposition) {
 }
 
 export async function downloadAuthenticatedFile(url, fallbackFilename = 'documento.pdf', config = {}) {
-  const response = await api.request({ method: 'get', url, ...config, responseType: 'blob' });
+  const response = await requestDocumentBlob(url,config);
   const receivedFilename = filenameFromDisposition(response.headers['content-disposition']) || fallbackFilename;
   const filename = String(receivedFilename).split(/[\\/]/).pop() || 'documento.pdf';
   const objectUrl = URL.createObjectURL(response.data);
@@ -25,7 +26,7 @@ export async function downloadAuthenticatedFile(url, fallbackFilename = 'documen
     link.click();
   } finally {
     link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
   }
   return filename;
 }
@@ -35,7 +36,7 @@ export async function viewAuthenticatedPdf(url) {
   if (!previewWindow) throw new Error('Permita pop-ups para visualizar o PDF.');
   previewWindow.document.title = 'Carregando PDF...';
   try {
-    const response = await api.get(url, { responseType: 'blob' });
+    const response = await requestDocumentBlob(url);
     const objectUrl = URL.createObjectURL(response.data);
     previewWindow.location.replace(objectUrl);
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 5 * 60 * 1000);
@@ -47,10 +48,10 @@ export async function viewAuthenticatedPdf(url) {
 }
 
 export async function printAuthenticatedPdf(url) {
-  const response = await api.get(url, { responseType: 'blob' });
+  const response = await requestDocumentBlob(url);
   const objectUrl = URL.createObjectURL(response.data);
   const frame = document.createElement('iframe');
-  frame.title = 'Impressão do orçamento';
+  frame.title = 'Impressão do documento comercial';
   frame.style.position = 'fixed';
   frame.style.width = '1px';
   frame.style.height = '1px';

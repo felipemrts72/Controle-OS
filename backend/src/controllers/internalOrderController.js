@@ -342,6 +342,18 @@ export async function listInternalOrderHistory(req, res, next) {
     const status = req.query.status || 'todos';
     const filters = [];
     const params = [];
+    const addFilter=(sql,value)=>{params.push(value);filters.push(sql.replaceAll('?',`$${params.length}`));};
+    const commercial=String(req.query.commercial_link||'');
+    if(commercial==='with')filters.push('(io.commercial_sale_id IS NOT NULL OR io.commercial_quote_id IS NOT NULL)');
+    else if(commercial==='without')filters.push('(io.commercial_sale_id IS NULL AND io.commercial_quote_id IS NULL)');
+    else if(commercial)throw httpError(400,'Filtro de vínculo inválido.');
+    for(const [key,operator] of [['from','>='],['until','<=']])if(req.query[key]){
+      const date=String(req.query[key]);
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw httpError(400,'Período inválido.');
+      addFilter(`io.created_at::date ${operator} ?::date`,date);
+    }
+    if(req.query.product)addFilter('EXISTS(SELECT 1 FROM sold_items si LEFT JOIN products p ON p.id=si.product_id WHERE si.internal_order_id=io.id AND (si.product_name_snapshot ILIKE ? OR p.internal_code ILIKE ?))','%'+String(req.query.product).slice(0,160)+'%');
+    if(req.query.sector)addFilter('EXISTS(SELECT 1 FROM sold_items si JOIN internal_tasks t ON t.sold_item_id=si.id JOIN sectors sc ON sc.id=t.sector_id WHERE si.internal_order_id=io.id AND sc.name ILIKE ?)','%'+String(req.query.sector).slice(0,100)+'%');
 
     if (status === 'excluidas') {
       filters.push("io.status = 'deleted'");
@@ -349,6 +361,10 @@ export async function listInternalOrderHistory(req, res, next) {
       filters.push("io.status = 'shipped'");
     } else if (status === 'andamento') {
       filters.push("COALESCE(io.status, 'pending') NOT IN ('shipped', 'deleted')");
+    } else if(['pending','in_progress','ready_for_label','partially_shipped','shipped','deleted'].includes(status)) {
+      addFilter('io.status=?',status);
+    } else if(status!=='todos') {
+      throw httpError(400,'Status inválido.');
     }
 
     const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';

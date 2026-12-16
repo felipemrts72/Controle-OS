@@ -8,6 +8,8 @@ import { httpError } from '../utils/httpError.js';
 import { logAudit } from './auditService.js';
 import { hasPermission } from './permissionService.js';
 import { ensureCommercialProductOperationalProduct, createQuickOperationalProduct } from './commercialProductOperationalService.js';
+import { normalizeMeasurementUnitCode } from './measurementUnitService.js';
+import { assertCommercialLinkChange } from './productSafetyService.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const uploadRoot = path.resolve(process.env.CATALOG_IMAGE_UPLOAD_DIR || path.join(projectRoot, 'uploads', 'commercial-catalog'));
@@ -161,6 +163,7 @@ export async function getCatalogByCommercialProduct(commercialProductId, user, d
     `SELECT c.*,cp.id AS commercial_product_id,cp.name AS product_name,cp.name AS commercial_name,
       cp.commercial_code,cp.commercial_number,cp.commercial_description AS product_commercial_description,cp.is_active,
       cp.operational_product_id,cp.source_system,cp.source_id,
+      CASE WHEN cp.operational_product_id IS NULL THEN cp.measurement_unit_code ELSE p.measurement_unit_code END measurement_unit_code,
       p.name AS operational_product_name,p.internal_code AS operational_product_code,p.unit_weight_kg AS operational_unit_weight_kg
      FROM commercial_products cp
      LEFT JOIN products p ON p.id=cp.operational_product_id
@@ -249,11 +252,13 @@ export async function createCommercialProduct(payload, user) {
     const normalized = normalizeCommercialProduct(payload);
     await assertUniqueCommercialName(client, normalized.name);
     await assertOperationalProduct(client, normalized.operationalProductId);
+    await assertCommercialLinkChange(client,{},normalized.operationalProductId);
+    const unit=normalized.operationalProductId?null:await normalizeMeasurementUnitCode(payload.measurement_unit_code,client);
     const created = (await client.query(
-      `INSERT INTO commercial_products(name,commercial_code,is_active,commercial_description,operational_product_id,created_by,updated_by)
-       VALUES($1,$2,$3,$4,$5,$6,$6) RETURNING *`,
+      `INSERT INTO commercial_products(name,commercial_code,is_active,commercial_description,operational_product_id,created_by,updated_by,measurement_unit_code)
+       VALUES($1,$2,$3,$4,$5,$6,$6,$7) RETURNING *`,
       [normalized.name, normalized.commercialCode, normalized.isActive, normalized.commercialDescription,
-        normalized.operationalProductId, user.id],
+        normalized.operationalProductId, user.id,unit],
     )).rows[0];
     await upsertCommercialBase(client, created.id, { ...payload, commercial_description: normalized.commercialDescription }, user);
     await logAudit(client, { entityType: 'commercial_product', entityId: created.id, action: 'create',
@@ -269,15 +274,18 @@ export async function updateCommercialProduct(id, payload, user) {
     if (!current) throw httpError(404, 'Produto Comercial não encontrado.');
     const normalized = normalizeCommercialProduct({ ...current, ...payload });
     normalized.operationalProductId ||= current.operational_product_id;
+    await assertCommercialLinkChange(client,current,normalized.operationalProductId);
     await assertUniqueCommercialName(client, normalized.name, id);
     await assertOperationalProduct(client, normalized.operationalProductId);
+    const unit=normalized.operationalProductId?null:await normalizeMeasurementUnitCode(payload.measurement_unit_code??current.measurement_unit_code,client);
     await client.query(
       `UPDATE commercial_products SET name=$1,commercial_code=$2,is_active=$3,commercial_description=$4,
-        operational_product_id=$5,updated_by=$6,updated_at=NOW() WHERE id=$7`,
+        operational_product_id=$5,updated_by=$6,measurement_unit_code=$8,updated_at=NOW() WHERE id=$7`,
       [normalized.name, normalized.commercialCode, normalized.isActive, normalized.commercialDescription,
-        normalized.operationalProductId, user.id, id],
+        normalized.operationalProductId, user.id, id,unit],
     );
     const existing = (await client.query('SELECT * FROM product_catalogs WHERE commercial_product_id=$1 FOR UPDATE', [id])).rows[0];
+    if(normalized.operationalProductId&&normalized.operationalProductId!==current.operational_product_id){await client.query('UPDATE product_catalogs SET product_id=$1,updated_by=$2,updated_at=NOW() WHERE commercial_product_id=$3',[normalized.operationalProductId,user.id,id]);}
     await upsertCommercialBase(client, id, { ...payload, commercial_description: normalized.commercialDescription }, user, existing);
     await logAudit(client, { entityType: 'commercial_product', entityId: id, action: 'update', previousValue: current,
       newValue: { name: normalized.name, operational_product_id: normalized.operationalProductId, is_active: normalized.isActive }, userId: user.id });

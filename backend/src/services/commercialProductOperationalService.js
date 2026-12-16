@@ -1,4 +1,5 @@
 import { httpError } from '../utils/httpError.js';
+import { normalizeMeasurementUnitCode } from './measurementUnitService.js';
 const NORMALIZED_NAME_SQL = "lower(regexp_replace(btrim(name), '[[:space:]]+', ' ', 'g'))";
 
 async function loadCommercialProduct(client, commercialProductId, lock = false) {
@@ -27,23 +28,24 @@ async function exactCandidates(client, commercialProduct) {
   return result.rows;
 }
 
-async function insertOperationalProduct(client, commercialProduct, sectorId = null) {
+async function insertOperationalProduct(client, commercialProduct, sectorId = null, unitCode = null) {
+  if(!unitCode)throw httpError(409,'Crie ou selecione explicitamente um produto operacional com unidade de medida antes de continuar.',{code:'OPERATIONAL_PRODUCT_UNIT_REQUIRED'});
   for (let attempt = 0; attempt < 1000; attempt += 1) {
     const code = String((await client.query("SELECT nextval('products_internal_code_seq') AS value")).rows[0].value);
     const result = await client.query(
       `INSERT INTO products(
          name,type,sector_id,default_volume_quantity,default_total_weight_kg,is_active,
          internal_code,measurement_unit_code,review_status,creation_origin,operational_cost
-       ) VALUES($1,'manufactured',$3,NULL,NULL,TRUE,$2,NULL,'pending_review','commercial',NULL)
+       ) VALUES($1,'manufactured',$3,NULL,NULL,TRUE,$2,$4,'pending_review','commercial',NULL)
        ON CONFLICT DO NOTHING RETURNING *`,
-      [commercialProduct.name, code, sectorId],
+      [commercialProduct.name, code, sectorId,unitCode],
     );
     if (result.rows[0]) return result.rows[0];
   }
   throw new Error('Não foi possível reservar um código interno após 1000 tentativas.');
 }
 
-export async function createQuickOperationalProduct(client, { name, sector_id: sectorId, commercial_product_id: commercialProductId }, user) {
+export async function createQuickOperationalProduct(client, { name, sector_id: sectorId, commercial_product_id: commercialProductId, measurement_unit_code:unitCode }, user) {
   name = String(name || '').trim();
   if (!name || name.length > 220) throw httpError(400, 'Informe um nome com até 220 caracteres.');
   if (!sectorId || !(await client.query('SELECT id FROM sectors WHERE id=$1 AND is_active=TRUE', [sectorId])).rowCount) throw httpError(400, 'Selecione um setor ativo.');
@@ -54,7 +56,8 @@ export async function createQuickOperationalProduct(client, { name, sector_id: s
       return (await ensureCommercialProductOperationalProduct(client, commercialProductId)).product;
     }
   }
-  const product = await insertOperationalProduct(client, { name }, sectorId);
+  const unit=await normalizeMeasurementUnitCode(unitCode,client);
+  const product = await insertOperationalProduct(client, { name }, sectorId,unit);
   if (commercialProductId) await client.query('UPDATE commercial_products SET operational_product_id=$1,updated_by=$2,updated_at=NOW() WHERE id=$3', [product.id, user.id, commercialProductId]);
   return product;
 }
@@ -79,23 +82,12 @@ export async function inspectCommercialProductOperationalLink(client, commercial
 export async function ensureCommercialProductOperationalProduct(client, commercialProductId, options = {}) {
   const decision = await inspectCommercialProductOperationalLink(client, commercialProductId, { lock: true });
   if (!decision) throw new Error('Produto Comercial não encontrado.');
-  // Catalog creation requires an explicit choice for name matches; historical
-  // regularization keeps its existing matching policy.
-  if (options.catalogCreation && !decision.commercialProduct.operational_product_id && !decision.commercialProduct.catalog_product_id) {
-    if (options.operationalProductId) {
-      const selected = (await client.query('SELECT * FROM products WHERE id=$1 AND is_active=TRUE', [options.operationalProductId])).rows[0];
-      if (!selected) throw httpError(400, 'Selecione um Produto do Estoque ativo.');
-      decision.action = 'link_existing';
-      decision.productId = selected.id;
-    } else {
-      if (decision.candidates.length && options.allowDuplicate !== true) throw httpError(409, 'Já existe um produto no Estoque com este nome. Selecione o existente ou confirme a criação de um novo.', {
-        code: 'OPERATIONAL_PRODUCT_NAME_EXISTS', details: { candidates: decision.candidates },
-      });
-      if (!options.sectorId || !(await client.query('SELECT id FROM sectors WHERE id=$1 AND is_active=TRUE', [options.sectorId])).rowCount) {
-        throw httpError(400, 'Selecione um setor ativo responsável pela fabricação.', { field: 'manufacturing_sector_id' });
-      }
-      decision.action = 'create';
-    }
+  if(decision.action!=='preserve'){
+    const selectedId=options.operationalProductId||decision.commercialProduct.catalog_product_id;
+    if(!selectedId)throw httpError(409,'Selecione explicitamente um produto operacional ou crie um cadastro com unidade e setor.',{code:'OPERATIONAL_PRODUCT_SELECTION_REQUIRED',details:{candidates:decision.candidates}});
+    const selected=(await client.query('SELECT * FROM products WHERE id=$1 AND is_active=TRUE',[selectedId])).rows[0];
+    if(!selected||!selected.measurement_unit_code)throw httpError(409,'Selecione um produto operacional ativo com unidade regularizada.');
+    decision.action='link_existing';decision.productId=selected.id;
   }
   if (decision.action === 'preserve') {
     const product = (await client.query('SELECT * FROM products WHERE id=$1', [decision.productId])).rows[0];
