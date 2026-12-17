@@ -13,7 +13,8 @@ try{
  const query='?q='+encodeURIComponent(sample.name),quote=await get('/commercial/quotes/products'+query),pdv=await get('/commercial/sales/pdv/products'+query);
  assert.deepEqual(quote.map(p=>p.id),pdv.map(p=>p.id));assert.ok(quote.some(p=>p.id===sample.id&&p.unit==='UN'&&p.unit_is_valid));assert.ok(quote.every(p=>p.commercial_product_id&&p.product_id===null));
  const catalog=await get('/commercial/catalog/products/'+sample.id);assert.equal(catalog.measurement_unit_code,'UN');
- const before=(await pool.query("SELECT count(*)::int total FROM audit_logs WHERE action='commercial_units_regularized' AND created_at>='2026-12-16T23:00:00Z'")).rows[0].total;
+ const before=(await pool.query("SELECT count(*)::int total FROM audit_logs WHERE action='commercial_units_regularized'")).rows[0].total;
+ const applied=JSON.parse(await fs.readFile('reports/commercial-unit-fix-2026-12-16/regularization.json','utf8'));assert.ok(before>=applied.materialized_commercial_units);
  const html=await(await fetch(origin+'/',{redirect:'error',signal:AbortSignal.timeout(15000)})).text(),local=await fs.readFile('dist/index.html','utf8'),asset=html.match(/\/assets\/index-[^"']+\.js/)?.[0];assert.ok(asset);assert.equal(asset,local.match(/\/assets\/index-[^"']+\.js/)?.[0]);
  const result={verified_at:new Date().toISOString(),origin,asset,...counts,regularization_audit_rows:before,shared_catalog_search_verified:true,previously_missing_commercial_product_searchable:true};
  await fs.writeFile('reports/commercial-unit-fix-2026-12-16/release-verification.json',JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result));
