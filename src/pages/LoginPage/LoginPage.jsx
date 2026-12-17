@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, setSession } from '../../services/api.js';
 import { useToast } from '../../components/ToastProvider/ToastProvider.jsx';
-import { getDefaultRoute } from '../../utils/permissions.js';
+import { getDefaultRoute, shouldOpenSellerPdv } from '../../utils/permissions.js';
 import './LoginPage.css';
 
 export function LoginPage() {
@@ -19,7 +19,8 @@ export function LoginPage() {
       setSession(response.data.token, response.data.user);
       toast.success('Login realizado com sucesso.');
       const target = state?.returnTo;
-      navigate(typeof target === 'string' && /^\/(?![\/\\])/.test(target) && target !== '/' ? target : getDefaultRoute(response.data.user), {replace:true});
+      const direct=typeof target === 'string' && /^\/(?![\/\\])/.test(target) && target !== '/';
+      navigate(direct?target:getDefaultRoute(response.data.user), {replace:true,state:{openSellerPdv:!direct&&shouldOpenSellerPdv(response.data.user)}});
     } catch {
       toast.error('Usuário ou senha inválidos.');
       setMessage('Usuário ou senha inválidos.');

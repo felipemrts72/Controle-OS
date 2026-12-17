@@ -1,3 +1,4 @@
+import { CommercialUnitDialog } from '../../components/CommercialUnitDialog.jsx';
 import { MeasurementUnitSelect,loadMeasurementUnits } from '../../components/MeasurementUnitSelect/MeasurementUnitSelect.jsx';
 import { MoneyInput } from '../../components/MoneyInput.jsx';
 import {InstallmentBankOptions} from '../../components/InstallmentBankOptions.jsx';
@@ -60,6 +61,8 @@ export function QuoteFormPage({ mode }) {
   const [productResults, setProductResults] = useState([]);
   const [productActive, setProductActive] = useState(-1);
   const [items, setItems] = useState([]);
+  const [unitRepair,setUnitRepair]=useState(null);
+  const canEditCatalog=canAccessPermission(getStoredUser(),'commercial.catalog.edit');
   const [payments, setPayments] = useState([emptyPayment()]);
   const [loading, setLoading] = useState(editing);
   const [saving, setSaving] = useState(false);
@@ -81,7 +84,7 @@ export function QuoteFormPage({ mode }) {
         setCustomer(quote.customer_id ? { id: quote.customer_id, name: quote.customer_name_snapshot, ...quote.customer_snapshot,trade_name: quote.customer_snapshot?.trade_name } : null);
         setCustomerQuery(quote.customer_name_snapshot === 'Cliente não identificado' ? '' : quote.customer_name_snapshot || '');
         setManufacturingEnabled(quote.manufacturing_enabled);
-        setItems(quote.items.map((item) => ({ id:item.id, manufacturing_plan:item.manufacturing_plan ? {...item.manufacturing_plan,save_tree:false}:null, item_type: item.item_type, product_id: item.product_id, commercial_product_id: item.commercial_product_id, code: item.commercial_product_code_snapshot || item.product_code_snapshot || '', name: item.commercial_product_name_snapshot || item.product_name_snapshot, unit: item.measurement_unit_snapshot || '', unit_weight_kg:item.unit_weight_kg_snapshot, description: item.commercial_description_snapshot || item.description_snapshot || '', quantity: editableNumber(item.quantity), unit_price: editableNumber(item.unit_price), discount_amount: unitDiscountForEditing(item), reference_price: item.reference_price_snapshot, sop_discount_type: item.sop_discount_type_snapshot, sop_discount_value: item.sop_discount_value_snapshot, sop_minimum_price: item.sop_minimum_price_snapshot, catalog_configured: Boolean(item.product_catalog_id), save_product: item.save_product_requested !== false })));
+        setItems(quote.items.map((item) => ({ id:item.id, manufacturing_plan:item.manufacturing_plan ? {...item.manufacturing_plan,save_tree:false}:null, item_type: item.item_type, product_id: item.product_id, commercial_product_id: item.commercial_product_id, code: item.commercial_product_code_snapshot || item.product_code_snapshot || '', name: item.commercial_product_name_snapshot || item.product_name_snapshot, unit: item.commercial_product_id?(item.current_commercial_unit||''):(item.measurement_unit_snapshot||''), unit_is_valid:item.commercial_product_id?item.current_commercial_unit_valid:undefined, unit_weight_kg:item.unit_weight_kg_snapshot, description: item.commercial_description_snapshot || item.description_snapshot || '', quantity: editableNumber(item.quantity), original_quantity:Number(item.quantity), original_unit:item.measurement_unit_snapshot, unit_price: editableNumber(item.unit_price), discount_amount: unitDiscountForEditing(item), reference_price: item.reference_price_snapshot, sop_discount_type: item.sop_discount_type_snapshot, sop_discount_value: item.sop_discount_value_snapshot, sop_minimum_price: item.sop_minimum_price_snapshot, catalog_configured: Boolean(item.product_catalog_id), save_product: item.save_product_requested !== false })));
         setPayments(quote.payment_methods.length ? quote.payment_methods.map((method) => ({ method_type: method.method_type, description: method.description, calculation_type: method.calculation_type, percentage: editableNumber(method.percentage), amount: editableNumber(method.amount), installment_count: editableNumber(method.installment_count), first_due_date: method.first_due_date ? String(method.first_due_date).slice(0, 10) : '', notes: method.notes || '',installments:method.installments||[] })) : [emptyPayment()]);
       } catch (requestError) { toast.error(requestError.response?.data?.message || 'Não foi possível carregar o orçamento.'); }
       finally { setLoading(false); }
@@ -145,7 +148,7 @@ export function QuoteFormPage({ mode }) {
   }
 
   function addProduct(product) {
-    if(!product.unit){toast.error('Regularize a unidade do produto antes de adicionar ao orçamento.');return;}
+    if(!product.unit||product.unit_is_valid===false){if(canEditCatalog)setUnitRepair(product);else toast.error('Unidade comercial inválida. Solicite a correção a um usuário com permissão de edição do Catálogo.');return;}
     const index = items.length;
     setItems((current) => [...current, { item_type: 'product', product_id: product.product_id, commercial_product_id: product.commercial_product_id, code: product.code || '', name: product.name, unit: product.unit || 'UN', unit_weight_kg:product.unit_weight_kg, description: product.description || product.name, quantity: 1, unit_price: product.reference_price || '', discount_amount: 0, reference_price: product.reference_price, sop_discount_type: product.sop_discount_type, sop_discount_value: product.sop_discount_value, sop_minimum_price: product.sop_minimum_price, catalog_configured: product.catalog_configured, catalog_version_number: product.catalog_version_number, origin_type: product.origin_type }]);
     setProductResults([]); setProductActive(-1); setProductQuery(''); focusItem(index, 'quantity');
@@ -180,7 +183,8 @@ export function QuoteFormPage({ mode }) {
     event.preventDefault();
     if (savingRef.current) return;
     if (!items.length) return toast.error('Adicione pelo menos um item.');
-    for(const [index,item] of items.entries())if(!item.id)try{normalizeCommercialQuantity(item.quantity,item.unit)}catch(error){return toast.error(`Item ${index+1}: ${error.message}`)}
+    const invalid=items.find(i=>i.commercial_product_id&&(!i.unit||i.unit_is_valid===false));if(invalid){if(canEditCatalog)setUnitRepair(invalid);else toast.error('Regularize a unidade comercial no Catálogo.');return;}
+    for(const [index,item] of items.entries())if(!item.id||Number(String(item.quantity).replace(',','.'))!==item.original_quantity||item.unit!==item.original_unit)try{normalizeCommercialQuantity(item.quantity,item.unit)}catch(error){return toast.error(`Item ${index+1}: ${error.message}`)}
     const monetaryValues = [form.discount_amount, form.freight_amount, ...items.flatMap((item) => [item.unit_price, item.discount_amount]), ...activePayments.filter((payment) => payment.calculation_type === 'amount').map((payment) => payment.amount)];
     if (monetaryValues.some((value) => decimalToUnits(value, 2) === null)) return toast.error('Revise os valores monetários. Use no máximo duas casas decimais.');
     if (activePayments.length && paymentRemaining !== 0n) return toast.error(paymentMessage);
@@ -202,7 +206,7 @@ export function QuoteFormPage({ mode }) {
       const response = editing ? await api.put(`/commercial/quotes/${id}`, payload) : await api.post('/commercial/quotes', payload);
       if(items.some(item=>item.manufacturing_plan?.save_tree)) toast.success('Árvore cadastrada ou atualizada no estoque.');
       toast.success(editing ? 'Orçamento atualizado.' : `${quoteCommercialLabel(response.data)} criado.`); navigate(`/comercial/orcamentos/${response.data.id}`);
-    } catch (requestError) { toast.error(requestError.response?.data?.message || 'Não foi possível salvar o orçamento.'); }
+    } catch (requestError) { if(canEditCatalog&&['COMMERCIAL_UNIT_REQUIRED','COMMERCIAL_UNIT_INVALID'].includes(requestError.response?.data?.code)){const item=items.find(i=>i.commercial_product_id===requestError.response.data.details?.commercial_product_id);if(item)setUnitRepair(item);}toast.error(requestError.response?.data?.message || 'Não foi possível salvar o orçamento.'); }
     finally { savingRef.current=false;setSaving(false); }
   }
 
@@ -239,7 +243,7 @@ export function QuoteFormPage({ mode }) {
       <section className="panel commercial-quote-form__summary"><div><span>Bruto</span><strong>{formatMoney(preview.gross)}</strong></div><div><span>Descontos dos itens</span><strong>- {formatMoney(preview.itemDiscount)}</strong></div><div><span>Subtotal</span><strong>{formatMoney(preview.subtotal)}</strong></div><div><span>Desconto geral</span><strong>- {formatMoney(preview.generalDiscount)}</strong></div><div><span>Frete</span><strong>{formatMoney(preview.freight)}</strong></div><div className="commercial-quote-form__summary-total"><span>Total</span><strong>{formatMoney(preview.total)}</strong></div></section>
       <footer className="commercial-quote-form__footer"><button className="button" type="button" disabled={saving || !items.length} onClick={openPlanning}>Lançar processo de fabricação</button><Link className="button" to={editing ? `/comercial/orcamentos/${id}` : '/comercial/orcamentos'}>Cancelar</Link><button className="button button_primary" type="submit" disabled={saving}><Save size={18} /> {saving ? 'Salvando...' : 'Salvar orçamento'}</button></footer>
     </form>
-    {customerEditor&&<PdvCustomerEditor apiBase="/commercial" cepPath="/commercial/customers/cep" searchPath="/commercial/quotes/customers" onSaved={item=>{selectCustomer(item);setCustomerEditor(false)}} onClose={()=>setCustomerEditor(false)}/>}
+    {unitRepair&&<CommercialUnitDialog product={unitRepair} onClose={()=>setUnitRepair(null)} onSaved={product=>{setUnitRepair(null);if(items.some(i=>i.commercial_product_id===product.commercial_product_id))setItems(current=>current.map(i=>i.commercial_product_id===product.commercial_product_id?{...i,unit:product.unit,unit_is_valid:true}:i));else addProduct(product)}}/>}{customerEditor&&<PdvCustomerEditor apiBase="/commercial" cepPath="/commercial/customers/cep" searchPath="/commercial/quotes/customers" onSaved={item=>{selectCustomer(item);setCustomerEditor(false)}} onClose={()=>setCustomerEditor(false)}/>}
     </>
   );
 }

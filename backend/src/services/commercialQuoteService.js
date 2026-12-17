@@ -214,7 +214,7 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
   if (commercialProductIds.length) {
     const result = await client.query(
       `SELECT cp.id,cp.name,cp.commercial_code,cp.commercial_description,cp.is_active,
-        CASE WHEN cp.operational_product_id IS NULL THEN cp.measurement_unit_code ELSE p.measurement_unit_code END measurement_unit_code,cp.operational_product_id,p.is_active operational_is_active,p.unit_weight_kg,
+        cp.measurement_unit_code measurement_unit_code,p.measurement_unit_code operational_unit_code,cp.operational_product_id,p.is_active operational_is_active,p.unit_weight_kg,
         catalog.id AS product_catalog_id,catalog.reference_price,catalog.sop_discount_type,catalog.sop_discount_value,
         catalog.active_version_id AS product_catalog_version_id
        FROM commercial_products cp
@@ -250,11 +250,11 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
     const linked=item.commercial_product_id?commercialProductMap.get(String(item.commercial_product_id)):item.product_id?productMap.get(String(item.product_id)):null;
     const unit=linked?.measurement_unit_code||item.unit||'UN';
     const oldItem=previousQuantity.get(String(item.id));
-    const unchanged=oldItem&&Number(oldItem.quantity)===Number(item.quantity)&&String(oldItem.product_id||'')===String(item.product_id||'')&&String(oldItem.commercial_product_id||'')===String(item.commercial_product_id||'')&&(!item.unit||item.unit===oldItem.measurement_unit_snapshot);
+    const unchanged=oldItem&&Number(oldItem.quantity)===Number(item.quantity)&&String(oldItem.product_id||'')===String(item.product_id||'')&&String(oldItem.commercial_product_id||'')===String(item.commercial_product_id||'')&&(!item.unit||item.unit===oldItem.measurement_unit_snapshot)&&(!item.commercial_product_id||oldItem.measurement_unit_snapshot===unit);
     if(!unchanged){
       if(linked?.operational_product_id&&linked.operational_is_active===false)throw httpError(409,'Produto operacional inativo; revise o vínculo comercial.');
-      if(linked && !linked.measurement_unit_code)throw httpError(409,'Regularize a unidade do produto antes de uma nova operação comercial.');
-      const configuredUnit=await resolveMeasurementUnit(unit,client);
+      if(linked && !linked.measurement_unit_code)throw httpError(409,'Regularize a unidade comercial do produto antes de uma nova operação.',{code:'COMMERCIAL_UNIT_REQUIRED',details:{commercial_product_id:item.commercial_product_id}});
+      let configuredUnit;try{configuredUnit=await resolveMeasurementUnit(unit,client)}catch(error){if(item.commercial_product_id)throw httpError(409,'Regularize a unidade comercial do produto para continuar.',{code:'COMMERCIAL_UNIT_INVALID',details:{commercial_product_id:item.commercial_product_id}});throw error;}
       item.unit=configuredUnit.code;
       try{normalizeCommercialQuantity(items[index].quantity,configuredUnit)}catch(error){throw httpError(400,error.message,{field:`items.${index}.quantity`})}
     }
@@ -266,6 +266,7 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
       const product = commercialProductMap.get(String(item.commercial_product_id));
       if (!product) throw httpError(400, 'Produto Comercial não encontrado.', { field: `items.${index}.commercial_product_id`, code: 'COMMERCIAL_PRODUCT_NOT_FOUND' });
       if (product.is_active === false && (!existingQuoteId || !item.id)) throw httpError(400, 'O Produto Comercial selecionado está inativo.', { field: `items.${index}.commercial_product_id`, code: 'COMMERCIAL_PRODUCT_INACTIVE' });
+      if(item.manufacturing_plan?.enabled&&product.operational_unit_code&&product.operational_unit_code!==product.measurement_unit_code)throw httpError(409,'Unidades comercial e operacional diferentes. Defina uma conversão explícita antes de planejar fabricação.');
       const sop = calculateSop(product.reference_price, product.sop_discount_type, product.sop_discount_value);
       resultItems.push({
         ...item,
@@ -708,7 +709,7 @@ export async function getCommercialQuote(id, database = pool) {
   );
   if (!result.rows[0]) throw httpError(404, 'Orçamento não encontrado.');
   const itemsResult = await database.query(
-    'SELECT * FROM commercial_quote_items WHERE commercial_quote_id = $1 ORDER BY line_order', [id],
+    `SELECT i.*,cp.measurement_unit_code current_commercial_unit,(mu.code IS NOT NULL AND mu.is_active) current_commercial_unit_valid FROM commercial_quote_items i LEFT JOIN commercial_products cp ON cp.id=i.commercial_product_id LEFT JOIN measurement_units mu ON mu.code=cp.measurement_unit_code WHERE i.commercial_quote_id=$1 ORDER BY i.line_order`, [id],
   );
   await recoverPlanningUnits(database,itemsResult.rows);
   const paymentsResult = await database.query(
@@ -1019,7 +1020,7 @@ export async function searchCommercialQuoteProducts(search = '', user = null) {
   const result = await pool.query(
     `SELECT * FROM (
        SELECT cp.id,cp.id AS commercial_product_id,NULL::uuid AS product_id,'commercial'::text AS origin_type,
-        cp.commercial_code AS code,cp.name,CASE WHEN cp.operational_product_id IS NULL THEN cp.measurement_unit_code ELSE p.measurement_unit_code END AS unit,
+        COALESCE(NULLIF(cp.commercial_code,''),cp.commercial_number::text) AS code,cp.name,cp.measurement_unit_code AS unit,(mu.code IS NOT NULL AND mu.is_active) AS unit_is_valid,
         p.internal_code,p.unit_weight_kg,cp.commercial_description AS description,
         catalog.reference_price,catalog.id AS product_catalog_id,catalog.active_version_id AS product_catalog_version_id,
         catalog.sop_discount_type,catalog.sop_discount_value,version.version_number AS catalog_version_number,
@@ -1028,8 +1029,9 @@ export async function searchCommercialQuoteProducts(search = '', user = null) {
        LEFT JOIN products p ON p.id=cp.operational_product_id
        LEFT JOIN product_catalogs catalog ON catalog.commercial_product_id=cp.id
        LEFT JOIN product_catalog_versions version ON version.id=catalog.active_version_id
+       LEFT JOIN measurement_units mu ON mu.code=cp.measurement_unit_code
        WHERE cp.is_active=TRUE AND (cp.operational_product_id IS NULL OR p.is_active=TRUE)
-         AND ($1='' OR cp.name ILIKE $2 OR COALESCE(cp.commercial_code,'') ILIKE $2 OR COALESCE(p.internal_code,'') ILIKE $2)
+         AND ($1='' OR cp.name ILIKE $2 OR COALESCE(cp.commercial_code,'') ILIKE $2 OR cp.commercial_number::text ILIKE $2 OR COALESCE(cp.commercial_description,'') ILIKE $2)
      ) choices
      ORDER BY origin_order,CASE WHEN LOWER(COALESCE(code,''))=LOWER($1) THEN 0 ELSE 1 END,name
      LIMIT 40`,

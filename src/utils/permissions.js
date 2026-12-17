@@ -73,3 +73,7 @@ export function rolesForPermission(permission) {
     .filter(([, permissions]) => permissions.includes('*') || permissions.includes(permission))
     .map(([role]) => role);
 }
+
+export function shouldOpenSellerPdv(user) {
+  return !isSuperAdmin(user) && (user?.role_slug||user?.role)==='vendedor' && canAccessPermission(user,'commercial.sales.create');
+}

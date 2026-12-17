@@ -1,17 +1,23 @@
 import { LogOut, Moon, Sun } from 'lucide-react';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState,useEffect } from 'react';
+import { useNavigate,useLocation } from 'react-router-dom';
 import { getStoredUser, logout } from '../../services/api.js';
 import './Header.css';
 import { CalendarBell } from '../../calendar/Notifications.jsx';
-import { canAccessPermission } from '../../utils/permissions.js';
+import { canAccessPermission,shouldOpenSellerPdv } from '../../utils/permissions.js';
 import { DirectSaleModal } from '../DirectSaleModal.jsx';
 
 export function Header() {
   const navigate = useNavigate();
+  const location=useLocation();
   const user = getStoredUser();
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
   const [pdvOpen,setPdvOpen] = useState(false);
+  useEffect(()=>{
+    if(!location.state?.openSellerPdv)return;
+    if(shouldOpenSellerPdv(user))setPdvOpen(true);
+    navigate({pathname:location.pathname,search:location.search,hash:location.hash},{replace:true,state:{...location.state,openSellerPdv:false}});
+  },[location.key]);
 
   function toggleTheme() {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';

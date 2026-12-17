@@ -163,7 +163,7 @@ export async function getCatalogByCommercialProduct(commercialProductId, user, d
     `SELECT c.*,cp.id AS commercial_product_id,cp.name AS product_name,cp.name AS commercial_name,
       cp.commercial_code,cp.commercial_number,cp.commercial_description AS product_commercial_description,cp.is_active,
       cp.operational_product_id,cp.source_system,cp.source_id,
-      CASE WHEN cp.operational_product_id IS NULL THEN cp.measurement_unit_code ELSE p.measurement_unit_code END measurement_unit_code,
+      cp.measurement_unit_code,p.measurement_unit_code AS operational_measurement_unit_code,
       p.name AS operational_product_name,p.internal_code AS operational_product_code,p.unit_weight_kg AS operational_unit_weight_kg
      FROM commercial_products cp
      LEFT JOIN products p ON p.id=cp.operational_product_id
@@ -253,7 +253,7 @@ export async function createCommercialProduct(payload, user) {
     await assertUniqueCommercialName(client, normalized.name);
     await assertOperationalProduct(client, normalized.operationalProductId);
     await assertCommercialLinkChange(client,{},normalized.operationalProductId);
-    const unit=normalized.operationalProductId?null:await normalizeMeasurementUnitCode(payload.measurement_unit_code,client);
+    const unit=await normalizeMeasurementUnitCode(payload.measurement_unit_code||'UN',client);
     const created = (await client.query(
       `INSERT INTO commercial_products(name,commercial_code,is_active,commercial_description,operational_product_id,created_by,updated_by,measurement_unit_code)
        VALUES($1,$2,$3,$4,$5,$6,$6,$7) RETURNING *`,
@@ -277,7 +277,7 @@ export async function updateCommercialProduct(id, payload, user) {
     await assertCommercialLinkChange(client,current,normalized.operationalProductId);
     await assertUniqueCommercialName(client, normalized.name, id);
     await assertOperationalProduct(client, normalized.operationalProductId);
-    const unit=normalized.operationalProductId?null:await normalizeMeasurementUnitCode(payload.measurement_unit_code??current.measurement_unit_code,client);
+    const unit=await normalizeMeasurementUnitCode(payload.measurement_unit_code??current.measurement_unit_code??'UN',client);
     await client.query(
       `UPDATE commercial_products SET name=$1,commercial_code=$2,is_active=$3,commercial_description=$4,
         operational_product_id=$5,updated_by=$6,measurement_unit_code=$8,updated_at=NOW() WHERE id=$7`,
@@ -288,7 +288,7 @@ export async function updateCommercialProduct(id, payload, user) {
     if(normalized.operationalProductId&&normalized.operationalProductId!==current.operational_product_id){await client.query('UPDATE product_catalogs SET product_id=$1,updated_by=$2,updated_at=NOW() WHERE commercial_product_id=$3',[normalized.operationalProductId,user.id,id]);}
     await upsertCommercialBase(client, id, { ...payload, commercial_description: normalized.commercialDescription }, user, existing);
     await logAudit(client, { entityType: 'commercial_product', entityId: id, action: 'update', previousValue: current,
-      newValue: { name: normalized.name, operational_product_id: normalized.operationalProductId, is_active: normalized.isActive }, userId: user.id });
+      newValue: { name: normalized.name, operational_product_id: normalized.operationalProductId, is_active: normalized.isActive, measurement_unit_code: unit }, userId: user.id });
     return getCatalogByCommercialProduct(id, user, client);
   });
 }
@@ -342,8 +342,8 @@ export async function createCatalog(payload, user) {
       if (existingCatalog) throw httpError(409, 'Este Produto já possui Catálogo Comercial.');
       commercialProduct = (await client.query(
         `INSERT INTO commercial_products(name,commercial_code,operational_product_id,commercial_description,created_by,updated_by)
-         VALUES($1,$2,$3,$4,$5,$5) RETURNING *`,
-        [product.name, null, product.id, text(payload.commercial_description, null, 'commercial_description'), user.id],
+         VALUES($1,$2,$3,$4,$5,$5,$6) RETURNING *`,
+        [product.name, null, product.id, text(payload.commercial_description, null, 'commercial_description'), user.id,await normalizeMeasurementUnitCode(payload.measurement_unit_code||'UN',client)],
       )).rows[0];
     }
     const base = normalizeBase(payload, hasPermission(user, 'commercial.catalog.sop.edit'));
@@ -596,3 +596,17 @@ export async function getCatalogImage(imageId) {
 }
 
 export const productCatalogInternals = { normalizeBase, normalizeVersion };
+
+// Commercial permission only; changing this field never rewrites operational units or trees.
+export async function updateCommercialProductUnit(id, value, user) {
+  if (!hasPermission(user,'commercial.catalog.edit')) throw httpError(403,'Sem permissão para editar o Catálogo Comercial.');
+  assertUuid(id,'commercial_product_id');
+  return transaction(async client=>{
+    const before=(await client.query('SELECT id,measurement_unit_code FROM commercial_products WHERE id=$1 FOR UPDATE',[id])).rows[0];
+    if(!before)throw httpError(404,'Produto Comercial não encontrado.');
+    const code=await normalizeMeasurementUnitCode(value,client);
+    await client.query('UPDATE commercial_products SET measurement_unit_code=$2,updated_by=$3,updated_at=NOW() WHERE id=$1',[id,code,user.id]);
+    await logAudit(client,{entityType:'commercial_product',entityId:id,action:'commercial_unit_update',previousValue:before,newValue:{measurement_unit_code:code},userId:user.id});
+    return {id,measurement_unit_code:code};
+  });
+}

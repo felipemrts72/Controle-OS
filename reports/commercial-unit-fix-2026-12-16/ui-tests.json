@@ -1,0 +1,82 @@
+[
+  {
+    "engine": "chromium",
+    "scenario": "login vendedor, foco, Esc vazio e não reabertura",
+    "passed": true
+  },
+  {
+    "engine": "chromium",
+    "scenario": "Esc protege rascunho, fecha modal interno primeiro e confirma descarte",
+    "passed": true
+  },
+  {
+    "engine": "chromium",
+    "scenario": "regularização contextual PDV sem abandonar venda",
+    "passed": true
+  },
+  {
+    "engine": "chromium",
+    "scenario": "regularização contextual orçamento preserva formulário",
+    "passed": true
+  },
+  {
+    "engine": "chromium",
+    "scenario": "seletor comercial editável no catálogo vinculado pelo vendedor",
+    "passed": true
+  },
+  {
+    "engine": "chromium",
+    "scenario": "administrador não abre PDV",
+    "passed": true
+  },
+  {
+    "engine": "chromium",
+    "scenario": "vendedor sem permissão não abre PDV",
+    "passed": true
+  },
+  {
+    "engine": "chromium",
+    "scenario": "URL direta preservada",
+    "passed": true
+  },
+  {
+    "engine": "webkit",
+    "scenario": "login vendedor, foco, Esc vazio e não reabertura",
+    "passed": true
+  },
+  {
+    "engine": "webkit",
+    "scenario": "Esc protege rascunho, fecha modal interno primeiro e confirma descarte",
+    "passed": true
+  },
+  {
+    "engine": "webkit",
+    "scenario": "regularização contextual PDV sem abandonar venda",
+    "passed": true
+  },
+  {
+    "engine": "webkit",
+    "scenario": "regularização contextual orçamento preserva formulário",
+    "passed": true
+  },
+  {
+    "engine": "webkit",
+    "scenario": "seletor comercial editável no catálogo vinculado pelo vendedor",
+    "passed": true
+  },
+  {
+    "engine": "webkit",
+    "scenario": "administrador não abre PDV",
+    "passed": true
+  },
+  {
+    "engine": "webkit",
+    "scenario": "vendedor sem permissão não abre PDV",
+    "passed": true
+  },
+  {
+    "engine": "webkit",
+    "scenario": "URL direta preservada",
+    "passed": true
+  }
+]

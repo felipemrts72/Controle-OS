@@ -1,4 +1,5 @@
 import express, { Router } from 'express';
+import { updateCommercialProductUnit } from '../services/productCatalogService.js';
 import * as controller from '../controllers/productCatalogController.js';
 import { authenticate, requireAnyPermission, requirePermission } from '../middlewares/authMiddleware.js';
 
@@ -8,6 +9,7 @@ productCatalogRoutes.get('/', requirePermission('commercial.catalog.view'), cont
 productCatalogRoutes.get('/operational-products', requirePermission('commercial.catalog.view'), controller.operationalProducts);
 productCatalogRoutes.get('/manufacturing-sectors', requirePermission('commercial.catalog.view'), controller.manufacturingSectors);
 productCatalogRoutes.post('/operational-products', requireAnyPermission('commercial.catalog.create', 'commercial.catalog.edit'), requirePermission('products.create'), controller.quickOperationalProduct);
+productCatalogRoutes.patch('/products/:commercialProductId/unit', requirePermission('commercial.catalog.edit'), async(req,res,next)=>{try{res.json(await updateCommercialProductUnit(req.params.commercialProductId,req.body.measurement_unit_code,req.user))}catch(error){next(error)}});
 productCatalogRoutes.get('/products/:commercialProductId', requirePermission('commercial.catalog.view'), controller.showCommercialProduct);
 productCatalogRoutes.post('/products', requirePermission('commercial.catalog.create'), controller.storeCommercialProduct);
 productCatalogRoutes.put('/products/:commercialProductId', requirePermission('commercial.catalog.edit'), controller.updateCommercialProduct);
