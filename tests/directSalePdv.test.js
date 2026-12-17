@@ -31,7 +31,7 @@ test('conversão por boleto exige complementação antes da venda e preserva o o
  try{
   await prepareUnitGovernance(client);
   const actor=(await client.query('SELECT id FROM users WHERE is_active LIMIT 1')).rows[0];
-  const user={id:actor.id,permissions:['commercial.quotes.create','commercial.quotes.approve']};
+  const user={id:actor.id,permissions:['commercial.quotes.create','commercial.quotes.approve','commercial.sales.charges.issue']};
   const quote=await createCommercialQuote({quote_date:'2026-12-15',delivery:{mode:'retirada'},items:[{name:'Item de conversão rollback',unit:'UN',quantity:'1',unit_price:'10.00',discount_amount:'0',save_product:false}],payment_methods:[{method_type:'bank_slip',amount:'10.00',installment_count:1,first_due_date:'2026-12-30'}]},user);
   const options={confirmed:true,manufacture:false,deliveryReviewed:true,delivery:{mode:'retirada'},expected_updated_at:quote.updated_at};
   await assert.rejects(()=>changeCommercialQuoteStatus(quote.id,'approved',user,options),error=>error.code==='CHARGE_CUSTOMER_INCOMPLETE');
@@ -98,9 +98,9 @@ test('PDV usa orçamento interno individual e repete a mesma venda pela chave de
     }
     const mixed=await createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'cash',amount:'5.00',first_due_date:'2026-12-10'},{method_type:'pix',amount:'15.00',first_due_date:'2026-12-10'}]},user);
     assert.equal(mixed.payment_methods_snapshot.length,2);
-    const scheduled=await createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'cash',amount:'20.00',installment_count:2,first_due_date:'2026-12-10',installments:[{amount:'8.00',due_date:'2026-12-11'},{amount:'12.00',due_date:'2027-01-15'}]}]},user);
+    const scheduled=await createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'credit_card',amount:'20.00',installment_count:2,first_due_date:'2026-12-10',installments:[{amount:'8.00',due_date:'2026-12-11'},{amount:'12.00',due_date:'2027-01-15'}]}]},user);
     assert.deepEqual(scheduled.payment_methods_snapshot[0].installments.map(piece=>[piece.amount,piece.due_date.slice(0,10)]),[['8.00','2026-12-11'],['12.00','2027-01-15']]);
-    await assert.rejects(createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'cash',amount:'20.00',installment_count:2,first_due_date:'2026-12-10',installments:[{amount:'8.00'},{amount:'11.00'}]}]},user),error=>error.status===400&&/soma das parcelas/.test(error.message));
+    await assert.rejects(createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'credit_card',amount:'20.00',installment_count:2,first_due_date:'2026-12-10',installments:[{amount:'8.00'},{amount:'11.00'}]}]},user),error=>error.status===400&&/soma das parcelas/.test(error.message));
     await assert.rejects(createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'bank_slip',amount:'20.00',first_due_date:'2026-12-10'}]},user),error=>error.status===403);
     await assert.rejects(createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'bank_slip',amount:'20.00',first_due_date:'2026-12-10'}]}, {...user,permissions:[...user.permissions,'finance.charges.issue']}),error=>error.status===400&&/cliente identificado/.test(error.message));
   }finally{pool.connect=realConnect;await client.query('ROLLBACK');client.release();}

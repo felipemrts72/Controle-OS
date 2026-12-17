@@ -7,7 +7,8 @@ export const QUOTE_STATUS = {
 };
 
 export const PAYMENT_TYPES = [
-  ['pix', 'PIX'],
+  ['pix', 'Pix convencional'],
+  ['pix_dynamic','Pix dinâmico'],
   ['cash', 'À vista / dinheiro'],
   ['bank_slip', 'Boleto'],
   ['bank_transfer', 'Transferência'],

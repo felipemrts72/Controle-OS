@@ -19,3 +19,4 @@ tmp/db-backups/
 tmp/document-http-after.jsonl
 tmp/organization-ui-final.json
 tmp/commercial-unit-build.log
+tmp/seller-payment-build.log

@@ -1,3 +1,6 @@
+import {commercialToday,paymentFields} from '../../../shared/commercialPayments.js';
+import {canIssueCommercialCharges,assertCommercialChargeAccess} from './commercialChargeAuthorization.js';
+import {commercialBankOptions,chooseCommercialBank,bindQuoteChargeBanks} from './commercialBankService.js';
 import {deliveryData} from './saleDelivery.js';
 import {carryCredit} from './saleRevisions.js';
 import { recoverPlanningUnits } from './quoteManufacturingUnitService.js';
@@ -399,7 +402,9 @@ function buildPaymentMethods(methods, totalValue) {
   if (!Array.isArray(methods)) throw httpError(400, 'Condições de pagamento inválidas.', { field: 'payment_methods' });
   const totalCents = decimalToUnits(totalValue, 2, 'total');
   const result = methods.map((method, index) => {
-    const methodType = String(method.method_type || 'other');
+    const dynamic=method.method_type==='pix_dynamic'||method.method_type==='pix'&&method.is_dynamic_pix===true;
+    const methodType = dynamic?'pix':String(method.method_type || 'other');
+    const fields=paymentFields(dynamic?'pix_dynamic':methodType);
     if (!PAYMENT_TYPES.has(methodType)) throw httpError(400, 'Forma de pagamento inválida.', { field: `payment_methods.${index}.method_type` });
     const calculationType = String(method.calculation_type || 'amount');
     if (!['amount', 'percentage'].includes(calculationType)) throw httpError(400, 'Modo de pagamento inválido.', { field: `payment_methods.${index}.calculation_type` });
@@ -416,7 +421,9 @@ function buildPaymentMethods(methods, totalValue) {
     if (amountCents <= 0n) throw httpError(400, 'O valor da forma de pagamento deve ser maior que zero.', { field: `payment_methods.${index}.amount` });
     const installmentCount = Number.parseInt(method.installment_count, 10) || 1;
     if (installmentCount < 1 || installmentCount > 120) throw httpError(400, 'Quantidade de parcelas inválida.', { field: `payment_methods.${index}.installment_count` });
-    const firstDueDate = parseDate(method.first_due_date, `payment_methods.${index}.first_due_date`);
+    if(!fields.installments&&installmentCount!==1)throw httpError(400,'Esta modalidade não permite parcelamento.');
+    const paymentDate=fields.paymentDate?parseDate(method.payment_date||method.first_due_date||commercialToday(),`payment_methods.${index}.payment_date`):null;
+    const firstDueDate=fields.dueDate?parseDate(method.first_due_date,`payment_methods.${index}.first_due_date`):paymentDate||commercialToday();
     if (method.installments && (!Array.isArray(method.installments) || method.installments.length !== installmentCount))
       throw httpError(400, 'Informe todas as parcelas da condição de pagamento.', { field: `payment_methods.${index}.installments` });
     const planned = distributeInstallments(amountCents, installmentCount);
@@ -432,11 +439,12 @@ function buildPaymentMethods(methods, totalValue) {
         ? parseDate(method.installments[installmentIndex].due_date, `payment_methods.${index}.installments.${installmentIndex}.due_date`)
         : addMonths(firstDueDate, installmentIndex),
       amount: unitsToDecimal(amount, 2),
-      bank_account_id: method.installments?.[installmentIndex]?.bank_account_id || null,
+      bank_account_id: method.installments?.[installmentIndex]?.bank_account_id || method.bank_account_id || null,
       payment_type: method.installments?.[installmentIndex]?.payment_type || methodType,
     }));
     return {
       method_type: methodType,
+      payment_date:paymentDate,is_dynamic_pix:dynamic,
       description: cleanText(method.description, 180, `payment_methods.${index}.description`)
         || ({ cash: 'À vista', pix: 'PIX', bank_slip: 'Boleto', bank_transfer: 'Transferência', debit_card: 'Cartão de débito', credit_card: 'Cartão de crédito', check: 'Cheque', other: 'Outra condição' })[methodType],
       calculation_type: calculationType,
@@ -518,10 +526,10 @@ async function insertPaymentMethods(client, quoteId, methods) {
     const result = await client.query(
       `INSERT INTO commercial_quote_payment_methods (
         commercial_quote_id, line_order, method_type, description, calculation_type,
-        percentage, amount, installment_count, first_due_date, notes
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+        percentage, amount, installment_count, first_due_date, notes,payment_date,is_dynamic_pix
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
       [quoteId, index + 1, method.method_type, method.description, method.calculation_type,
-        method.percentage, method.amount, method.installment_count, method.first_due_date, method.notes],
+        method.percentage, method.amount, method.installment_count, method.first_due_date, method.notes,method.payment_date,method.is_dynamic_pix===true],
     );
     for (const installment of method.installments) {
       if(!PAYMENT_TYPES.has(installment.payment_type))throw httpError(400,'Forma de pagamento da parcela inválida.');
@@ -601,9 +609,12 @@ export async function createCommercialQuote(body, user) {
 
 export async function createDirectSale(body, user) {
   assertUuid(body.request_id, 'request_id');
+  if(!hasPermission(user,'commercial.sales.create'))throw httpError(403,'Sem autorização para finalizar vendas pelo PDV.');
   if (!Array.isArray(body.payment_methods) || !body.payment_methods.length) throw httpError(400, 'Informe a forma e a condição de pagamento.');
-  const integrated=body.payment_methods.some(method=>method.method_type==='bank_slip'||method.method_type==='pix_dynamic');
-  if (integrated && !hasPermission(user,'finance.charges.issue')) throw httpError(403,'Sem permissão para emitir cobranças.');
+  for(const method of body.payment_methods){const type=method.method_type==='pix_dynamic'?'pix':method.method_type;if(method.installments?.some(p=>p.payment_type&&p.payment_type!==type))throw httpError(400,'Use formas de pagamento separadas para modalidades diferentes.');}
+  const bankPix=method=>method.method_type==='pix_dynamic'||method.method_type==='pix'&&(method.is_dynamic_pix===true||method.bank_account_id||method.installments?.some(p=>p.bank_account_id));
+  const integrated=body.payment_methods.some(method=>method.method_type==='bank_slip'||bankPix(method));
+  if (integrated && !canIssueCommercialCharges(user)) throw httpError(403,'Sem permissão para emitir cobranças.');
   return transaction(async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['pdv:' + body.request_id]);
     const existing = (await client.query('SELECT s.* FROM commercial_sales s JOIN commercial_quotes q ON q.id=s.commercial_quote_id WHERE q.pdv_request_id=$1', [body.request_id])).rows[0];
@@ -616,19 +627,12 @@ export async function createDirectSale(body, user) {
       const missing=body.payment_methods.some(method=>method.method_type==='bank_slip')?missingBoletoCustomerFields(snapshot):missingPixCustomerFields(snapshot);
       if (missing.length) throw httpError(400,'Complete o cadastro para cobrança: '+missing.join(', ')+'.',{code:'CHARGE_CUSTOMER_INCOMPLETE',details:{customer_id:customer.id,require_boleto:body.payment_methods.some(method=>method.method_type==='bank_slip'),missing}});
     }
-    const integrations=integrated?(await client.query(`SELECT a.id account_id,i.boleto_enabled,i.pix_enabled,a.default_boleto,a.default_pix,
-      p.default_boleto_account_id,p.default_pix_account_id FROM finance_integrations i
-      JOIN finance_accounts a ON a.id=i.account_id LEFT JOIN finance_asaas_preferences p ON p.integration_id=i.id
-      WHERE i.provider='asaas' AND i.environment='production' AND i.enabled AND i.production_authorized AND i.tested_at IS NOT NULL AND a.active`,[])).rows:[];
+    const integrations=integrated?await commercialBankOptions(client):[];
     const payment_methods=body.payment_methods.map(method=>{
-      if (!['bank_slip','pix_dynamic'].includes(method.method_type)) return method;
-      const boleto=method.method_type==='bank_slip';
-      const options=integrations.filter(row=>boleto?row.boleto_enabled:row.pix_enabled);
-      const preferred=integrations.map(row=>boleto?row.default_boleto_account_id:row.default_pix_account_id).find(Boolean);
-      const choice=method.bank_account_id?options.find(row=>row.account_id===method.bank_account_id):options.find(row=>row.account_id===preferred)||options.find(row=>boleto?row.default_boleto:row.default_pix)||options[0];
-      if (!choice) throw httpError(409,'Nenhuma integração Asaas autorizada está disponível para '+(boleto?'boleto':'Pix dinâmico')+'.');
-      const count=Number.parseInt(method.installment_count,10)||1;
-      return {...method,method_type:boleto?'bank_slip':'pix',description:boleto?'Boleto':'Pix dinâmico Asaas',installments:Array.from({length:count},(_,index)=>({...method.installments?.[index],bank_account_id:choice.account_id}))};
+      if(method.method_type!=='bank_slip'&&!bankPix(method))return method;
+      const boleto=method.method_type==='bank_slip';if(boleto&&!method.first_due_date&&!method.installments?.[0]?.due_date)throw httpError(400,'Informe o primeiro vencimento do boleto.');const choice=chooseCommercialBank(integrations,boleto?'BOLETO':'PIX',method.bank_account_id||null,user);
+      const count=boleto?(Number.parseInt(method.installment_count,10)||1):1;
+      return {...method,is_dynamic_pix:!boleto,installment_count:count,method_type:boleto?'bank_slip':'pix',description:boleto?'Boleto':'Pix dinâmico Asaas',installments:Array.from({length:count},(_,index)=>({...method.installments?.[index],bank_account_id:choice.account_id}))};
     });
     const quote = await createQuoteInTransaction(client, { ...body,payment_methods, manufacturing_enabled: false, delivery: body.delivery || { mode: 'retirada' } }, user, body.request_id);
     for(const item of quote.items||[]){
@@ -863,8 +867,10 @@ export async function changeCommercialQuoteStatus(id, newStatus, user, options =
     if (newStatus === 'approved' && current.status !== 'approved') {
       if (typeof options.manufacture !== 'boolean' || options.confirmed !== true) throw httpError(400, 'Confirme a conversão em venda com ou sem fabricação.');
       if (!options.expected_updated_at || new Date(options.expected_updated_at).getTime() !== new Date(current.updated_at).getTime()) throw httpError(409, 'O orçamento foi atualizado. Reabra a confirmação.');
-      const integrated=(await client.query(`SELECT COALESCE(i.payment_type,m.method_type) method FROM commercial_quote_payment_methods m LEFT JOIN commercial_quote_installments i ON i.payment_method_id=m.id WHERE m.commercial_quote_id=$1 AND (COALESCE(i.payment_type,m.method_type)='bank_slip' OR (COALESCE(i.payment_type,m.method_type)='pix' AND i.bank_account_id IS NOT NULL))`,[id])).rows;
+      const integrated=(await client.query(`SELECT COALESCE(i.payment_type,m.method_type) method FROM commercial_quote_payment_methods m LEFT JOIN commercial_quote_installments i ON i.payment_method_id=m.id WHERE m.commercial_quote_id=$1 AND (COALESCE(i.payment_type,m.method_type)='bank_slip' OR (COALESCE(i.payment_type,m.method_type)='pix' AND (i.bank_account_id IS NOT NULL OR m.is_dynamic_pix)))`,[id])).rows;
       if(integrated.length){
+        assertCommercialChargeAccess(user);
+        await bindQuoteChargeBanks(client,id,user);
         if(options.customer_id&&current.customer_id&&options.customer_id!==current.customer_id)throw httpError(409,'Revise o orçamento antes de trocar o cliente desta conversão.');
         const customerId=options.customer_id||current.customer_id;
         const customer=customerId?(await client.query('SELECT * FROM customers WHERE id=$1 AND is_active=TRUE',[customerId])).rows[0]:null;
@@ -990,10 +996,10 @@ export async function duplicateCommercialQuote(id, user) {
       const paymentResult = await client.query(
         `INSERT INTO commercial_quote_payment_methods (
           commercial_quote_id, line_order, method_type, description, calculation_type,
-          percentage, amount, installment_count, first_due_date, notes
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+          percentage, amount, installment_count, first_due_date, notes,payment_date,is_dynamic_pix
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
         [duplicated.id, method.line_order, method.method_type, method.description, method.calculation_type,
-          method.percentage, method.amount, method.installment_count, method.first_due_date, method.notes],
+          method.percentage, method.amount, method.installment_count, method.first_due_date, method.notes,method.payment_date,method.is_dynamic_pix===true],
       );
       for (const installment of method.installments) {
         await client.query(

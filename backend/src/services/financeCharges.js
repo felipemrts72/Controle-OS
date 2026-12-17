@@ -1,3 +1,5 @@
+import {assertCommercialChargeAccess} from './commercialChargeAuthorization.js';
+import {hasPermission} from './permissionService.js';
 import { boletoInstructions } from './boletoInstructions.js';
 import {query,transaction,pool} from '../database/pool.js';
 import {check,installments,receive} from './saleHub.js';
@@ -10,6 +12,7 @@ import {missingBoletoCustomerFields,missingPixCustomerFields} from './chargeCust
 
 export async function requestCharge(saleId,b,user){return transaction(async db=>{
  const sale=(await db.query('SELECT * FROM commercial_sales WHERE id=$1 FOR UPDATE',[saleId])).rows[0];
+ if(b.automatic===true||b.commercial===true)assertCommercialChargeAccess(user,sale);else check(hasPermission(user,'finance.charges.issue'),'Sem autorização financeira para emitir cobranças.',403);
  check(sale?.status==='confirmed','Confirme a venda antes de emitir cobranças.',409);
  const slot=(await installments(db,saleId)).find(x=>x.installment===b.installment);
  check(slot&&Number(slot.remaining)>0&&slot.due,'Selecione uma parcela pendente com vencimento.');
@@ -22,9 +25,10 @@ export async function requestCharge(saleId,b,user){return transaction(async db=>
  check(b.confirmed===true,'Confirme a emissão da cobrança.');
  const current=(await db.query("SELECT id FROM finance_charges WHERE sale_id=$1 AND installment=$2 AND status<>'cancelled'",[saleId,b.installment])).rows[0];
  if(current)return current;
+ if(b.replaces_charge_id){const replacement=(await db.query('SELECT id FROM finance_charges WHERE replaces_charge_id=$1',[b.replaces_charge_id])).rows[0];if(replacement)return replacement;}
  if(b.automatic===true){const cancelled=(await db.query("SELECT id FROM finance_charges WHERE sale_id=$1 AND installment=$2 AND status='cancelled' ORDER BY created_at DESC LIMIT 1",[saleId,b.installment])).rows[0];if(cancelled)return cancelled;}
- const result=(await db.query(`INSERT INTO finance_charges(sale_id,installment,account_id,integration_id,method,amount,due_on,actor)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,[saleId,b.installment,integration.account_id,integration.id,b.method,slot.remaining,slot.due,user.id])).rows[0];
+ const result=(await db.query(`INSERT INTO finance_charges(sale_id,installment,account_id,integration_id,method,amount,due_on,actor,pix_expires_at,replaces_charge_id)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $9::boolean THEN now()+interval '5 minutes' ELSE NULL END,$10) RETURNING id`,[saleId,b.installment,integration.account_id,integration.id,b.method,slot.remaining,slot.due,user.id,b.method==='PIX'&&b.pix_window===true,b.replaces_charge_id||null])).rows[0];
  await financeAudit(db,saleId,'charge_requested',user,null,{...result,installment:b.installment});return result;
 })}
 
@@ -52,14 +56,16 @@ export async function processCharge(chargeId=null){
   if(!c)return;
   const api=asaasAdapter({...decryptFinancialSecret(integration.credentials),environment:integration.environment});
   let payment;
+  const pixExpired=Boolean(c.pix_expires_at)&&new Date(c.pix_expires_at).getTime()<=Date.now();
   try{
    if(c.external_id)payment=await api.get(c.external_id);
    else{
     const found=await api.find(c.id);check(!found.hasMore&&found.data.length<=1,'Mais de uma cobrança localizada para a referência.',409);
     payment=found.data[0];
     if(!payment&&c.attempted_at){
-     await client.query("UPDATE finance_charges SET status='uncertain',failure='Emissão anterior sem confirmação. Conferência bancária necessária.',next_attempt=now()+interval '15 minutes' WHERE id=$1",[c.id]);return;
+     await client.query("UPDATE finance_charges SET status='uncertain',failure='Emissão anterior sem confirmação. Conferência bancária necessária.',next_attempt=now()+CASE WHEN pix_expires_at IS NOT NULL THEN interval '5 seconds' ELSE interval '15 minutes' END WHERE id=$1",[c.id]);return;
     }
+    if(!payment&&pixExpired){await client.query("UPDATE finance_charges SET status='cancelled',pix_expired_at=now(),payment_data='{}'::jsonb,next_attempt=now()+interval '1 year' WHERE id=$1",[c.id]);return;}
     if(!payment){
      const sale=(await client.query('SELECT * FROM commercial_sales WHERE id=$1',[c.sale_id])).rows[0];
      check(sale.status==='confirmed','Venda encerrada.');
@@ -93,13 +99,17 @@ export async function processCharge(chargeId=null){
     }
    }
    check(payment.externalReference===c.id&&moneyCents(payment.value)===moneyCents(c.amount),'Cobrança retornada diverge da solicitação.',409);
+   const counterSlot=c.pix_expires_at?(await installments(client,c.sale_id)).find(slot=>slot.installment===c.installment):null;
+   const counterPaid=counterSlot&&Number(counterSlot.remaining)<=0;
+   if((pixExpired||counterPaid)&&!cancelledPayment(payment)&&!['CONFIRMED','RECEIVED','REFUNDED','PARTIALLY_REFUNDED'].includes(payment.status)&&c.status!=='cancelled'){c.status='cancel_pending';await client.query("UPDATE finance_charges SET status='cancel_pending',updated_at=now() WHERE id=$1",[c.id]);}
    if(c.status==='cancel_pending'&&!cancelledPayment(payment)&&!['CONFIRMED','RECEIVED','REFUNDED','PARTIALLY_REFUNDED'].includes(payment.status)){
     const result=await api.cancel(payment.id);check(result?.deleted===true,'Cancelamento ainda não confirmado.');
     const paymentId=payment.id;payment=await api.get(paymentId);check(payment?.id===paymentId&&cancelledPayment(payment),'A Asaas ainda não confirmou a exclusão. Consulte novamente.',502);
    }
    const remoteStatus=asaasPaymentStatus(payment);
-   const status=cancelledPayment(payment)?'cancelled':c.status==='cancelled'&&c.external_status!=='RESTORE_PENDING'?'cancelled':['RECEIVED','CONFIRMED'].includes(payment.status)?payment.status.toLowerCase():'issued';
+   const status=cancelledPayment(payment)?'cancelled':['RECEIVED','CONFIRMED'].includes(payment.status)?payment.status.toLowerCase():c.status==='cancelled'&&c.external_status!=='RESTORE_PENDING'?'cancelled':'issued';
    await client.query(`UPDATE finance_charges SET external_id=$2,external_status=$3,status=CASE WHEN status='cancel_pending' AND $4='issued' THEN status ELSE $4 END,payment_data=$5,failure=NULL,updated_at=now(),next_attempt=CASE WHEN $4='cancelled' THEN now()+interval '1 year' ELSE now()+interval '15 minutes' END WHERE id=$1`,[c.id,payment.id,status==='cancelled'?'DELETED':remoteStatus,status,status==='cancelled'?{}:{invoiceUrl:payment.invoiceUrl,bankSlipUrl:payment.bankSlipUrl,value:payment.value,netValue:payment.netValue,paymentDate:payment.paymentDate,creditDate:payment.creditDate,interest:payment.interest,fine:payment.fine,pix:payment.pix}]);
+   if(c.pix_expires_at){await client.query("UPDATE finance_charges SET pix_expired_at=CASE WHEN status='cancelled' AND pix_expires_at<=now() THEN COALESCE(pix_expired_at,now()) ELSE pix_expired_at END,next_attempt=CASE WHEN status IN ('issued','confirmed','cancel_pending','uncertain') THEN now()+interval '5 seconds' ELSE next_attempt END WHERE id=$1",[c.id]);}
    if(status==='received'&&integration.auto_receipts_enabled)await settleCharge(c,payment);
    if(c.method==='BOLETO'&&status==='issued'&&needsPaymentInstructions(payment)){
     try{const instructions=await boletoInstructions(api,payment);if(instructions)await client.query('UPDATE finance_charges SET payment_data=payment_data || $2::jsonb WHERE id=$1',[c.id,JSON.stringify(instructions)]);}
@@ -110,11 +120,15 @@ export async function processCharge(chargeId=null){
     catch{await client.query("UPDATE finance_charges SET failure='Situação atualizada; QR Code Pix temporariamente indisponível.' WHERE id=$1",[c.id])}
    }
   }catch(e){
-   await client.query(`UPDATE finance_charges SET status=CASE WHEN status IN ('cancel_pending','cancelled') THEN status WHEN attempted_at IS NOT NULL THEN 'uncertain' ELSE 'failed' END,failure=$2,next_attempt=now()+interval '15 minutes',updated_at=now() WHERE id=$1`,[c.id,e.status?e.message:'Falha na comunicação com a instituição.']);
+   await client.query(`UPDATE finance_charges SET status=CASE WHEN status IN ('cancel_pending','cancelled') THEN status WHEN attempted_at IS NOT NULL THEN 'uncertain' ELSE 'failed' END,failure=$2,next_attempt=now()+CASE WHEN pix_expires_at IS NOT NULL THEN interval '5 seconds' ELSE interval '15 minutes' END,updated_at=now() WHERE id=$1`,[c.id,e.status?e.message:'Falha na comunicação com a instituição.']);
   }
  }finally{if(locked)await client.query('SELECT pg_advisory_unlock(hashtext($1))',['finance:'+locked]);client.release()}
 }
-let running=false;
+let running=false,pixRunning=false;
+export async function pollCounterPix(){
+ const pending=(await query("SELECT id FROM finance_charges WHERE pix_expires_at IS NOT NULL AND next_attempt<=now() AND status IN ('queued','issued','confirmed','uncertain','processing','failed','cancel_pending') ORDER BY next_attempt LIMIT 10")).rows;
+ for(const charge of pending)await processCharge(charge.id);
+}
 async function settleCharge(c,payment){return transaction(async db=>{
  await db.query('SELECT id FROM commercial_sales WHERE id=$1 FOR UPDATE',[c.sale_id]);
  if((await db.query('SELECT 1 FROM sale_receipts WHERE id=$1',[c.id])).rowCount)return;
@@ -129,5 +143,5 @@ async function settleCharge(c,payment){return transaction(async db=>{
  await financeAudit(db,c.sale_id,'bank_receipt_registered',{id:c.actor},null,{charge:c.id,gross:payment.value,net:payment.netValue,fee:Number(payment.value)-Number(payment.netValue),externalId:payment.id});
 })}
 export function startFinanceWorker(){
- const timer=setInterval(async()=>{if(running)return;running=true;try{await processCharge()}catch{console.error('Processamento financeiro temporariamente indisponível.')}finally{running=false}},30000);timer.unref();return timer;
+ const timer=setInterval(async()=>{if(running)return;running=true;try{await processCharge()}catch{console.error('Processamento financeiro temporariamente indisponível.')}finally{running=false}},30000);timer.unref();const pixTimer=setInterval(async()=>{if(pixRunning)return;pixRunning=true;try{await pollCounterPix()}catch{console.error('Consulta Pix de balcão temporariamente indisponível.')}finally{pixRunning=false}},5000);pixTimer.unref();return {stop(){clearInterval(timer);clearInterval(pixTimer)}};
 }

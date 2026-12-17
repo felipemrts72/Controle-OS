@@ -1,3 +1,4 @@
+import {canIssueCommercialCharges} from '../services/commercialChargeAuthorization.js';
 import {
   changeCommercialQuoteStatus,
   createCommercialQuote,
@@ -45,14 +46,14 @@ export const emit = handler(async (req) => {
 });
 export const duplicateLegacy = handler(async (req) => concealQuoteSop(await duplicateLegacyCommercialQuote(req.params.id, req.user), req.user), 201);
 export const updateStatus = handler(async (req) => {
-  if(req.body.status==='approved'&&!hasPermission(req.user,'finance.charges.issue')) {
+  if(req.body.status==='approved'&&!canIssueCommercialCharges(req.user)) {
     const required=(await pool.query(`SELECT 1 FROM commercial_quote_payment_methods m LEFT JOIN commercial_quote_installments i ON i.payment_method_id=m.id
-      WHERE m.commercial_quote_id=$1 AND (COALESCE(i.payment_type,m.method_type)='bank_slip' OR (COALESCE(i.payment_type,m.method_type)='pix' AND i.bank_account_id IS NOT NULL)) LIMIT 1`,[req.params.id])).rowCount;
+      WHERE m.commercial_quote_id=$1 AND (COALESCE(i.payment_type,m.method_type)='bank_slip' OR (COALESCE(i.payment_type,m.method_type)='pix' AND (i.bank_account_id IS NOT NULL OR m.is_dynamic_pix))) LIMIT 1`,[req.params.id])).rowCount;
     if(required){const error=new Error('Sem permissão para emitir as cobranças desta venda.');error.status=403;throw error;}
   }
   const quote=await changeCommercialQuoteStatus(req.params.id, req.body.status, req.user, req.body);
   let charges=[];
-  if(req.body.status==='approved'&&hasPermission(req.user,'finance.charges.issue')) {
+  if(req.body.status==='approved'&&canIssueCommercialCharges(req.user)) {
     const sale=(await pool.query("SELECT id FROM commercial_sales WHERE commercial_quote_id=$1 AND status='confirmed' ORDER BY created_at DESC LIMIT 1",[quote.id])).rows[0];
     if(sale)try{charges=await automaticSaleCharges(sale.id,req.user)}catch(error){charges=[{status:'failed',failure:'Venda criada, mas a emissão não foi confirmada: '+error.message}]};
   }

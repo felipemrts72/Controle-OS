@@ -9,9 +9,9 @@ test('automatic retry preserves cancelled charges and explicit issuance stays se
  pool.connect=async()=>({release(){},async query(sql,args){queries.push(sql);if(['BEGIN','COMMIT','ROLLBACK'].includes(sql))return {rows:[]};if(sql.startsWith('SELECT * FROM commercial_sales'))return {rows:[{status:'confirmed'}]};if(sql.includes('i.due::text'))return {rows:[{installment:'slot',remaining:'10.00',due:'2026-12-30',method:'bank_slip'}]};if(sql.includes('SELECT i.*,a.active'))return {rows:[{active:true,enabled:true,tested_at:new Date(),provider:'asaas',environment:'production',production_authorized:true,boleto_enabled:true,account_id:'mock-account'}]};if(sql.includes("status<>'cancelled'"))return {rows:[]};if(sql.includes("status='cancelled'"))return {rows:[{id:'cancelled-existing'}]};if(sql.startsWith('INSERT INTO finance_charges'))return {rows:[{id:'new-explicit'}]};if(sql.startsWith('INSERT INTO finance_audit'))return {rows:[]};throw Error('Unexpected query in mock: '+sql)}});
  try{
   const body={installment:'slot',integration_id:'mock',method:'BOLETO',confirmed:true};
-  assert.equal((await requestCharge('sale', {...body,automatic:true},{id:'actor'})).id,'cancelled-existing');
+  assert.equal((await requestCharge('sale', {...body,automatic:true},{id:'actor',permissions:['finance.charges.issue']})).id,'cancelled-existing');
   assert.ok(!queries.some(sql=>sql.startsWith('INSERT INTO finance_charges')));
-  assert.equal((await requestCharge('sale',body,{id:'actor'})).id,'new-explicit');
+  assert.equal((await requestCharge('sale',body,{id:'actor',permissions:['finance.charges.issue']})).id,'new-explicit');
  }finally{pool.connect=connect}
 });
 

@@ -1,3 +1,4 @@
+import {commercialBankOptions} from '../services/commercialBankService.js';
 import {query} from '../database/pool.js';
 import { Router } from 'express';
 import * as controller from '../controllers/commercialQuoteController.js';
@@ -18,7 +19,7 @@ commercialQuoteRoutes.post('/:id/manufacturing/correct-names', requirePermission
 commercialQuoteRoutes.put('/:id/manufacturing', requirePermission('commercial.quotes.edit'), manufacturing.saveApproved);
 commercialQuoteRoutes.get('/:id/manufacturing', requirePermission('commercial.quotes.view'), manufacturing.review);
 commercialQuoteRoutes.post('/:id/manufacturing/issue', requirePermission('commercial.quotes.approve'), manufacturing.issue);
-commercialQuoteRoutes.get('/bank-options',planPermission,async(_req,res,next)=>{try{res.json((await query('SELECT id,name,institution FROM finance_accounts WHERE active ORDER BY name')).rows)}catch(e){next(e)}});
+commercialQuoteRoutes.get('/bank-options',planPermission,async(_req,res,next)=>{try{res.json(await commercialBankOptions())}catch(e){next(e)}});
 commercialQuoteRoutes.get('/products', requireAnyPermission('commercial.quotes.create', 'commercial.quotes.edit'), controller.products);
 commercialQuoteRoutes.get('/customers', requireAnyPermission('commercial.quotes.create', 'commercial.quotes.edit'), controller.customers);
 commercialQuoteRoutes.get('/', requirePermission('commercial.quotes.view'), controller.index);

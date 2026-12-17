@@ -13,6 +13,7 @@ const RAW_PERMISSIONS = [
   { code: 'commercial.quotes.approve', name: 'Aprovar orçamentos', group_name: 'Comercial' },
   { code: 'commercial.quotes.cancel', name: 'Cancelar orçamentos', group_name: 'Comercial' },
   { code: 'commercial.sales.view', name: 'Ver vendas', group_name: 'Comercial' },
+  { code:'commercial.sales.charges.issue',name:'Emitir cobranças novas vinculadas às próprias vendas',group_name:'Comercial' },
   { code: 'commercial.sales.create', name: 'Criar vendas diretas pelo PDV', group_name: 'Comercial' },
   { code: 'commercial.sales.finance', name: 'Consultar financeiro de vendas', group_name: 'Comercial' },
   { code: 'commercial.sales.receive', name: 'Registrar recebimentos', group_name: 'Comercial' },
