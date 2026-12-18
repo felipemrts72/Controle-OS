@@ -20,3 +20,6 @@ tmp/document-http-after.jsonl
 tmp/organization-ui-final.json
 tmp/commercial-unit-build.log
 tmp/seller-payment-build.log
+
+# Capturas simuladas da finalização comercial
+tmp/finance-finalization-ui/
