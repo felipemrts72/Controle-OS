@@ -204,7 +204,7 @@ export function AppRoutes() {
         <Route path="/funcionarios/cadastro-rapido" element={<RoleRoute permission="employees.create"><EmployeeQuickCreatePage /></RoleRoute>} />
         <Route path="/funcionarios/:id" element={<RoleRoute permission="employees.view"><EmployeeDetailPage /></RoleRoute>} />
         <Route path="/administrativo/pagamentos" element={<RoleRoute permission="employees.salary.view"><EmployeePaymentsPage /></RoleRoute>} />
-        <Route path="/administrativo/pagamentos/novo" element={<RoleRoute permission="employees.salary.view"><EmployeePaymentsPage /></RoleRoute>} />
+        <Route path="/administrativo/pagamentos/novo" element={<RoleRoute permission="employees.salary.view"><EmployeePaymentsPage mode="create" /></RoleRoute>} />
         <Route path="/administrativo/pagamentos/:id" element={<RoleRoute permission="employees.salary.view"><EmployeePaymentsPage /></RoleRoute>} />
         <Route path="/administrativo/cargos-salarios" element={<RoleRoute permission="employees.salary_standards.view"><SalaryStandardsPage /></RoleRoute>} />
         <Route path="/ferias" element={<RoleRoute permission="vacations.view"><VacationsPage /></RoleRoute>} />
