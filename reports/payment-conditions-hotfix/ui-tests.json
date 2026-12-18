@@ -1,0 +1,182 @@
+[
+  {
+    "engine": "chromium-desktop",
+    "scenario": "campos cash",
+    "passed": true
+  },
+  {
+    "engine": "chromium-desktop",
+    "scenario": "campos pix",
+    "passed": true
+  },
+  {
+    "engine": "chromium-desktop",
+    "scenario": "campos pix_dynamic",
+    "passed": true
+  },
+  {
+    "engine": "chromium-desktop",
+    "scenario": "campos debit_card",
+    "passed": true
+  },
+  {
+    "engine": "chromium-desktop",
+    "scenario": "campos credit_card",
+    "passed": true
+  },
+  {
+    "engine": "chromium-desktop",
+    "scenario": "campos bank_slip",
+    "passed": true
+  },
+  {
+    "engine": "chromium-desktop",
+    "scenario": "cheque com quatro parcelas a cada 15 dias",
+    "passed": true
+  },
+  {
+    "engine": "chromium-desktop",
+    "scenario": "campos check",
+    "passed": true
+  },
+  {
+    "engine": "chromium-desktop",
+    "scenario": "pagamento misto com saldo",
+    "passed": true
+  },
+  {
+    "engine": "chromium-desktop",
+    "scenario": "falha preserva dados e Pix abre com prazo",
+    "passed": true
+  },
+  {
+    "engine": "chromium-desktop",
+    "scenario": "expiração, bloqueio, regeneração e confirmação Pix",
+    "passed": true
+  },
+  {
+    "engine": "chromium-desktop",
+    "scenario": "cheque, edição individual e crédito no orçamento sem campos ocultos",
+    "passed": true
+  },
+  {
+    "engine": "webkit-ipad",
+    "scenario": "campos cash",
+    "passed": true
+  },
+  {
+    "engine": "webkit-ipad",
+    "scenario": "campos pix",
+    "passed": true
+  },
+  {
+    "engine": "webkit-ipad",
+    "scenario": "campos pix_dynamic",
+    "passed": true
+  },
+  {
+    "engine": "webkit-ipad",
+    "scenario": "campos debit_card",
+    "passed": true
+  },
+  {
+    "engine": "webkit-ipad",
+    "scenario": "campos credit_card",
+    "passed": true
+  },
+  {
+    "engine": "webkit-ipad",
+    "scenario": "campos bank_slip",
+    "passed": true
+  },
+  {
+    "engine": "webkit-ipad",
+    "scenario": "cheque com quatro parcelas a cada 15 dias",
+    "passed": true
+  },
+  {
+    "engine": "webkit-ipad",
+    "scenario": "campos check",
+    "passed": true
+  },
+  {
+    "engine": "webkit-ipad",
+    "scenario": "pagamento misto com saldo",
+    "passed": true
+  },
+  {
+    "engine": "webkit-ipad",
+    "scenario": "falha preserva dados e Pix abre com prazo",
+    "passed": true
+  },
+  {
+    "engine": "webkit-ipad",
+    "scenario": "expiração, bloqueio, regeneração e confirmação Pix",
+    "passed": true
+  },
+  {
+    "engine": "webkit-ipad",
+    "scenario": "cheque, edição individual e crédito no orçamento sem campos ocultos",
+    "passed": true
+  },
+  {
+    "engine": "webkit-iphone",
+    "scenario": "campos cash",
+    "passed": true
+  },
+  {
+    "engine": "webkit-iphone",
+    "scenario": "campos pix",
+    "passed": true
+  },
+  {
+    "engine": "webkit-iphone",
+    "scenario": "campos pix_dynamic",
+    "passed": true
+  },
+  {
+    "engine": "webkit-iphone",
+    "scenario": "campos debit_card",
+    "passed": true
+  },
+  {
+    "engine": "webkit-iphone",
+    "scenario": "campos credit_card",
+    "passed": true
+  },
+  {
+    "engine": "webkit-iphone",
+    "scenario": "campos bank_slip",
+    "passed": true
+  },
+  {
+    "engine": "webkit-iphone",
+    "scenario": "cheque com quatro parcelas a cada 15 dias",
+    "passed": true
+  },
+  {
+    "engine": "webkit-iphone",
+    "scenario": "campos check",
+    "passed": true
+  },
+  {
+    "engine": "webkit-iphone",
+    "scenario": "pagamento misto com saldo",
+    "passed": true
+  },
+  {
+    "engine": "webkit-iphone",
+    "scenario": "falha preserva dados e Pix abre com prazo",
+    "passed": true
+  },
+  {
+    "engine": "webkit-iphone",
+    "scenario": "expiração, bloqueio, regeneração e confirmação Pix",
+    "passed": true
+  },
+  {
+    "engine": "webkit-iphone",
+    "scenario": "cheque, edição individual e crédito no orçamento sem campos ocultos",
+    "passed": true
+  }
+]

@@ -1,3 +1,4 @@
+import { paymentSchedule, paymentNames } from '../../../shared/paymentSchedule.js';
 import { recordImmediateSaleReceipts } from './immediateSaleReceipts.js';
 import {commercialToday,paymentFields} from '../../../shared/commercialPayments.js';
 import {canIssueCommercialCharges,assertCommercialChargeAccess} from './commercialChargeAuthorization.js';
@@ -403,6 +404,7 @@ function buildPaymentMethods(methods, totalValue) {
   if (!Array.isArray(methods)) throw httpError(400, 'Condições de pagamento inválidas.', { field: 'payment_methods' });
   const totalCents = decimalToUnits(totalValue, 2, 'total');
   const result = methods.map((method, index) => {
+    try {
     const dynamic=method.method_type==='pix_dynamic'||method.method_type==='pix'&&method.is_dynamic_pix===true;
     const methodType = dynamic?'pix':String(method.method_type || 'other');
     const fields=paymentFields(dynamic?'pix_dynamic':methodType);
@@ -420,29 +422,9 @@ function buildPaymentMethods(methods, totalValue) {
       amountCents = decimalToUnits(method.amount, 2, `payment_methods.${index}.amount`, { positive: true });
     }
     if (amountCents <= 0n) throw httpError(400, 'O valor da forma de pagamento deve ser maior que zero.', { field: `payment_methods.${index}.amount` });
-    const installmentCount = Number.parseInt(method.installment_count, 10) || 1;
-    if (installmentCount < 1 || installmentCount > 120) throw httpError(400, 'Quantidade de parcelas inválida.', { field: `payment_methods.${index}.installment_count` });
-    if(!fields.installments&&installmentCount!==1)throw httpError(400,'Esta modalidade não permite parcelamento.');
-    const paymentDate=fields.paymentDate?parseDate(method.payment_date||method.first_due_date||commercialToday(),`payment_methods.${index}.payment_date`):null;
-    const firstDueDate=fields.dueDate?parseDate(method.first_due_date,`payment_methods.${index}.first_due_date`):paymentDate||commercialToday();
-    if (method.installments && (!Array.isArray(method.installments) || method.installments.length !== installmentCount))
-      throw httpError(400, 'Informe todas as parcelas da condição de pagamento.', { field: `payment_methods.${index}.installments` });
-    const planned = distributeInstallments(amountCents, installmentCount);
-    const customAmounts = method.installments?.some(piece => piece.amount !== undefined && piece.amount !== null && piece.amount !== '');
-    if (customAmounts && method.installments.some(piece => piece.amount === undefined || piece.amount === null || piece.amount === ''))
-      throw httpError(400, 'Informe o valor de cada parcela.', { field: `payment_methods.${index}.installments` });
-    const amounts = customAmounts ? method.installments.map((piece, pieceIndex) => decimalToUnits(piece.amount, 2, `payment_methods.${index}.installments.${pieceIndex}.amount`, { positive: true })) : planned;
-    if (amounts.reduce((sum, amount) => sum + amount, 0n) !== amountCents)
-      throw httpError(400, 'A soma das parcelas deve corresponder ao valor da forma de pagamento.', { field: `payment_methods.${index}.installments` });
-    const installments = amounts.map((amount, installmentIndex) => ({
-      installment_number: installmentIndex + 1,
-      due_date: method.installments?.[installmentIndex]?.due_date
-        ? parseDate(method.installments[installmentIndex].due_date, `payment_methods.${index}.installments.${installmentIndex}.due_date`)
-        : addMonths(firstDueDate, installmentIndex),
-      amount: unitsToDecimal(amount, 2),
-      bank_account_id: method.installments?.[installmentIndex]?.bank_account_id || method.bank_account_id || null,
-      payment_type: method.installments?.[installmentIndex]?.payment_type || methodType,
-    }));
+    const schedule=paymentSchedule({...method,method_type:dynamic?'pix_dynamic':methodType},Number(amountCents),index);
+    const installmentCount=schedule.count,paymentDate=schedule.paymentDate,firstDueDate=schedule.firstDate;
+    const installments=schedule.installments.map(piece=>({...piece,bank_account_id:piece.bank_account_id||method.bank_account_id||null,payment_type:piece.payment_type||methodType}));
     return {
       method_type: methodType,
       payment_date:paymentDate,is_dynamic_pix:dynamic,
@@ -457,6 +439,10 @@ function buildPaymentMethods(methods, totalValue) {
       installments,
       _amountCents: amountCents,
     };
+    } catch(error) {
+      if(error.status===400&&!error.message.startsWith('Condição '))error.message='Condição '+(index+1)+' — '+(paymentNames[method.method_type]||'Pagamento')+': '+error.message;
+      throw error;
+    }
   });
   if (result.length) {
     const allocated = result.reduce((sum, method) => sum + method._amountCents, 0n);
