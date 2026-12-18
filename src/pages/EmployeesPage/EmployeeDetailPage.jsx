@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Download, Save, Upload } from 'lucide-react';
 import { api, getStoredUser } from '../../services/api.js';
@@ -84,6 +84,8 @@ export function EmployeeDetailPage() {
   const [activeTab, setActiveTab] = useState(searchParams.get('complete') ? 'Dados pessoais' : 'Resumo');
   const [completeMode, setCompleteMode] = useState(Boolean(searchParams.get('complete')));
   const [employee, setEmployee] = useState(null);
+  const tabsRef=useRef(null);
+  useEffect(()=>{const list=tabsRef.current,tab=list?.querySelector('[aria-selected="true"]');if(!tab)return;const a=list.getBoundingClientRect(),b=tab.getBoundingClientRect();if(b.left<a.left||b.right>a.right)list.scrollTo({left:list.scrollLeft+b.left-a.left-(a.width-b.width)/2,behavior:'smooth'})},[activeTab,employee]);
   const [vacations, setVacations] = useState(null);
   const [form, setForm] = useState(emptyEmployeeForm());
   const [saving, setSaving] = useState(false);
@@ -407,9 +409,9 @@ export function EmployeeDetailPage() {
         </div>
       )}
 
-      <div className="employees-page__tabs" role="tablist">
+      <div className="employees-page__tabs" ref={tabsRef} role="tablist" aria-label="Ficha cadastral">
         {visibleTabs.map((tab) => (
-          <button key={tab} className={activeTab === tab ? 'employees-page__tab employees-page__tab_active' : 'employees-page__tab'} type="button" onClick={() => setActiveTab(tab)}>
+          <button key={tab} role="tab" aria-selected={activeTab===tab} className={activeTab === tab ? 'employees-page__tab employees-page__tab_active' : 'employees-page__tab'} type="button" onClick={() => setActiveTab(tab)}>
             {tab}
           </button>
         ))}

@@ -320,8 +320,9 @@ export function SalesPage() {
                   <small>
                     Venda #{row.sale_number} · {date(row.approved_at)}
                   </small>
+                  <div className="sh-sale-statuses"><span className={'sh-status sh-status--'+(row.status==='confirmed'?'confirmed':row.status==='cancelled'?'danger':'pending')}>{{confirmed:'Confirmada',cancelled:'Cancelada',reverted:'Conversão revertida'}[row.status]||row.status}</span>{finance&&<span className={'sh-status sh-status--'+(row.overdue?'danger':row.financial==='Recebido integralmente'?'received':'pending')}>{row.overdue?'Em atraso · ':''}{row.financial}</span>}</div>
                   <strong>{row.customer_name_snapshot}</strong>
-                  <small>{row.origin==='pdv'?'Venda direta / PDV':'Orçamento #'+row.commercial_number}{row.status==='confirmed'?'':row.status==='reverted'?' · Revertida':' · Cancelada'}</small>
+                  <small>{row.origin==='pdv'?'Venda direta / PDV':'Orçamento #'+row.commercial_number}</small>
                 </div>
                 <div>
                   <small>Previsão de entrega</small>

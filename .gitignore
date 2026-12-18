@@ -23,3 +23,7 @@ tmp/seller-payment-build.log
 
 # Capturas simuladas da finalização comercial
 tmp/finance-finalization-ui/
+
+# Pré-visualizações fictícias da intervenção visual
+tmp/visual-polish/
+tmp/pdfs/

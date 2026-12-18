@@ -494,3 +494,8 @@
     width: 100%;
   }
 }
+
+/* Ficha cadastral: navegação em uma única linha, sem rolagem vertical. */
+.employees-page__tabs{width:100%;min-width:0;max-width:100%;align-items:center;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scroll-behavior:smooth;overscroll-behavior-x:contain;scrollbar-width:thin;padding:4px 2px 8px;min-height:54px;box-sizing:border-box}
+.employees-page__tab{white-space:nowrap;flex:1 0 auto;min-height:42px;line-height:1.25;display:inline-flex;align-items:center;justify-content:center;font-weight:600}
+.employees-page__tabs::-webkit-scrollbar{height:5px}.employees-page__tabs::-webkit-scrollbar-thumb{background:var(--color-border);border-radius:8px}
