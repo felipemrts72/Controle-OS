@@ -123,8 +123,8 @@ function Conditions({ lines, setLines, left, full }) {
               />
             </label>
             <label>
-              Vencimento
-              <input type="date" value={x.due || ''} onChange={(e) => patch(i, { due: e.target.value })} />
+              {x.method==='bank_slip'?'Vencimento':'Data do pagamento'}
+              <input disabled={x.method==='pix_dynamic'} type="date" value={x.due || ''} onChange={(e) => patch(i, { due: e.target.value })} />
             </label>
             <label>
               Forma
@@ -220,6 +220,8 @@ export function SaleRevisionDialog({ h, path, action, receipt, close, saved }) {
       });
     return () => c.abort();
   }, [path, action, receipt]);
+  const cancelCharges = action === 'cancel' && allowed('finance.charges.cancel') && ctx?.charges?.length > 0;
+  const blockers = (ctx?.blockers || []).filter(message => !cancelCharges || !message.startsWith('Cancele as cobranças pendentes;'));
   async function submit(e) {
     e.preventDefault();
     if (pending.current) return;
@@ -260,6 +262,8 @@ export function SaleRevisionDialog({ h, path, action, receipt, close, saved }) {
           keepCredit,
           closeOrder,
           confirmed: critical,
+          cancelCharges,
+          confirmImmediate: v.confirmImmediate === true,
           lines,
           reason: [v.suggestion, v.reason].filter(Boolean).join(' · '),
         });
@@ -343,12 +347,13 @@ export function SaleRevisionDialog({ h, path, action, receipt, close, saved }) {
                       ))}
                     </details>
                   )}
-                  {ctx.blockers.map((x) => (
+                  {cancelCharges&&<p role="status">Esta venda possui {ctx.charges.length} cobrança(s) bancária(s). Ao confirmar, as cobranças serão canceladas e conferidas na instituição antes do cancelamento da venda.</p>}
+                  {blockers.map((x) => (
                     <p role="alert" key={x}>
                       {x}
                     </p>
                   ))}
-                  {ctx.orderActive && !ctx.blockers.length && (
+                  {ctx.orderActive && !blockers.length && (
                     <label className="sh-check">
                       <input
                         required
@@ -421,12 +426,11 @@ export function SaleRevisionDialog({ h, path, action, receipt, close, saved }) {
               )}
               {action === 'date' &&
                 input('date', 'Previsão de entrega', 'date', { required: ctx.orderActive })}
-              {action === 'terms' && (
-                <Conditions
+              {action === 'terms' && (<><p>Ao confirmar, pagamentos manuais com data de hoje serão registrados como recebidos. Datas futuras, boletos e Pix integrado continuam pendentes.</p><label className="sh-check"><input type="checkbox" required checked={v.confirmImmediate===true} onChange={e=>patch({confirmImmediate:e.target.checked})}/>Confirmo as condições e os pagamentos efetivamente realizados hoje.</label><Conditions
                   {...{ lines, setLines }}
                   left={Number(h.total) - Number(ctx.total)}
                   full={Number(h.total)}
-                />
+                /></>
               )}
               {action === 'receipt' && (
                 <>
@@ -491,12 +495,12 @@ export function SaleRevisionDialog({ h, path, action, receipt, close, saved }) {
           </button>
           <button
             className={critical ? 'sh-danger' : 'button_primary'}
-            disabled={!ctx || busy || (critical && ctx.blockers.length > 0)}
+            disabled={!ctx || busy || (critical && blockers.length > 0)}
           >
             {busy
-              ? 'Salvando…'
+              ? (cancelCharges ? 'Consultando e confirmando cancelamento bancário…' : 'Salvando…')
               : critical
-                ? 'Confirmar ' + (action === 'cancel' ? 'cancelamento' : 'reversão')
+                ? (cancelCharges ? 'Cancelar cobranças e venda' : 'Confirmar ' + (action === 'cancel' ? 'cancelamento' : 'reversão'))
                 : 'Salvar'}
           </button>
         </footer>

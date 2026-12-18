@@ -290,7 +290,7 @@ export function SaleDetailPage() {
                   Orçamento #{h.commercial_number}
                 </Link>
               )}
-              {h.status==='confirmed'&&<details className="sh-action-menu"><summary>Ações</summary><div>
+              {h.status==='confirmed'&&<details className="sh-action-menu"><summary className="button button_primary">Ações</summary><div>
               {allowed('edit')&&<button onClick={e=>{e.currentTarget.closest('details').open=false;showDelivery(true)}}>Editar entrega e retirada</button>}
               {Object.entries({info:allowed('edit'),terms:allowed('terms')&&allowed('finance'),date:allowed('edit')&&(h.order_id?allowed('orders.edit'):allowed('commercial.quotes.edit')),revert:h.origin!=='pdv'&&allowed('revert'),cancel:allowed('cancel')}).filter(([,ok])=>ok).map(([key])=><button key={key} className={['cancel','revert'].includes(key)?'sh-critical':''} onClick={e=>{e.currentTarget.closest('details').open=false;start(key)}}>{titles[key]}</button>)}
               {h.origin!=='pdv'&&allowed('commercial.quotes.view')&&allowed('commercial.quotes.edit')&&(!h.order_id||allowed('orders.edit'))&&<Link to={'/comercial/orcamentos/'+h.commercial_quote_id+'?planejamento=1'}>Revisar planejamento de fabricação</Link>}</div></details>}
