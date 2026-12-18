@@ -1,4 +1,6 @@
 import { productionDate } from '../utils/productionDate.js';
+import { recordImmediateSaleReceipts } from './immediateSaleReceipts.js';
+import { localDay } from '../../../shared/calendar.js';
 import { query } from '../database/pool.js';
 import { httpError } from '../utils/httpError.js';
 import { logAudit } from './auditService.js';
@@ -138,7 +140,7 @@ async function createProductionOrder(client, sale, quote, saleItems, products, u
   return order;
 }
 
-export async function createSaleForApprovedQuote(client, quote, userId, { direct = false } = {}) {
+export async function createSaleForApprovedQuote(client, quote, userId, { direct = false, immediate = true } = {}) {
   const existing = (await client.query(
     'SELECT * FROM commercial_sales WHERE commercial_quote_id=$1 AND status<>\'reverted\'', [quote.id],
   )).rows[0];
@@ -148,6 +150,13 @@ export async function createSaleForApprovedQuote(client, quote, userId, { direct
   const products=direct?await getOperationalProducts(client,quoteItems):new Map();
   const decisions = quoteItems.map(item => direct?productionDecision(products.get(String(item.operational_product_id)),item.quantity):({status:'not_requested',reason:'Fabricação ainda não gerada.'}));
   const paymentSnapshot = await loadPaymentSnapshot(client, quote.id);
+  const today = localDay('America/Cuiaba');
+  for (const method of paymentSnapshot) {
+    if (['cash','pix','debit_card','credit_card','bank_transfer','other'].includes(method.method_type)) {
+      method.first_due_date ||= today;
+      for (const piece of method.installments) piece.due_date ||= method.first_due_date;
+    }
+  }
   const sale = (await client.query(
     `INSERT INTO commercial_sales (
       commercial_quote_id,commercial_number,quote_number,customer_id,customer_name_snapshot,
@@ -183,6 +192,7 @@ export async function createSaleForApprovedQuote(client, quote, userId, { direct
     saleItems.push(created);
   }
   const order = direct?await createProductionOrder(client,sale,quote,saleItems,products,userId):null;
+  if (immediate) await recordImmediateSaleReceipts(client, sale, userId);
   await logAudit(client, {
     entityType: 'commercial_sale', entityId: sale.id, action: 'create_from_quote',
     newValue: {

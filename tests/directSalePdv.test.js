@@ -1,6 +1,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { localDay, addDays } from '../shared/calendar.js';
 import { prepareUnitGovernance } from './helpers/unitGovernance.js';
 import { pool } from '../backend/src/database/pool.js';
 import { createDirectSale,createCommercialQuote,changeCommercialQuoteStatus,searchCommercialQuoteProducts } from '../backend/src/services/commercialQuoteService.js';
@@ -80,6 +81,20 @@ test('PDV usa orçamento interno individual e repete a mesma venda pela chave de
     const unitWeighted=await createDirectSale({...input,request_id:randomUUID(),items:[{...input.items[0],unit_weight_kg:'1.250'}],delivery:{mode:'transportadora',estimated_weight_kg:2.5,weight_missing_items:0}},user);
     const weightSnapshot=(await client.query('SELECT unit_weight_kg_snapshot,operational_product_id FROM commercial_sale_items WHERE commercial_sale_id=$1',[unitWeighted.id])).rows[0];
     assert.equal(Number(weightSnapshot.unit_weight_kg_snapshot),1.25);assert.equal(weightSnapshot.operational_product_id,null);
+    for(const method_type of ['cash','pix','debit_card','credit_card','bank_transfer','other']){
+      const today=localDay('America/Cuiaba'),request_id=randomUUID();
+      const immediateInput={...input,request_id,payment_methods:[{method_type,amount:'20.00',installment_count:method_type==='credit_card'?2:1,first_due_date:today}]};
+      const received=await createDirectSale(immediateInput,user);
+      const ledger=(await client.query('SELECT received,balance FROM sale_hub WHERE id=$1',[received.id])).rows[0];
+      assert.equal(Number(ledger.received),20,method_type);assert.equal(Number(ledger.balance),0);
+      assert.equal((await createDirectSale(immediateInput,user)).id,received.id);
+      assert.equal(Number((await client.query('SELECT sum(amount) total FROM sale_receipts WHERE sale_id=$1',[received.id])).rows[0].total),20);
+      const countBefore=(await client.query('SELECT count(*)::int n FROM sale_receipts WHERE sale_id=$1',[received.id])).rows[0].n;
+      await saleCommercialPdf(received.id,client);
+      assert.equal((await client.query('SELECT count(*)::int n FROM sale_receipts WHERE sale_id=$1',[received.id])).rows[0].n,countBefore);
+      const future=await createDirectSale({...immediateInput,request_id:randomUUID(),payment_methods:[{method_type,amount:'20.00',first_due_date:addDays(today,4)}]},user);
+      assert.equal(Number((await client.query('SELECT received FROM sale_hub WHERE id=$1',[future.id])).rows[0].received),0);
+    }
     const repeated=await createDirectSale(input,user);
     assert.equal(repeated.id,sale.id);
     assert.equal(sale.origin,'pdv');

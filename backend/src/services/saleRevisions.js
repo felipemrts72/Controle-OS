@@ -1,7 +1,10 @@
+import { commercialBankOptions, chooseCommercialBank } from './commercialBankService.js';
 import { randomUUID, createHash } from 'node:crypto';
 import { query, transaction } from '../database/pool.js';
 import { can, check, uuid, installments, methods } from './saleHub.js';
 import { validDate, localDay } from '../../../shared/calendar.js';
+import { cancelCharge, processCharge } from './financeCharges.js';
+import { recordImmediateSaleReceipts } from './immediateSaleReceipts.js';
 const cents = (n) => Math.round(Number(n) * 100);
 const money = (n) => (n / 100).toFixed(2);
 const amount = (n) => {
@@ -215,9 +218,11 @@ async function context(db, id, lock = false) {
 export async function reviewContext(id, u) {
   return transaction(async (db) => {
     const { s, q, o, tasks, receipts, schedule, total, token, blockers } = await context(db, id);
+    const charges = (await db.query("SELECT id,method,amount,status FROM finance_charges WHERE sale_id=$1 AND status<>'cancelled' ORDER BY created_at,id", [id])).rows;
     return {
       token,
       blockers,
+      charges,
       order: !!o,
       orderActive: !!o && o.status !== 'deleted',
       date: o ? o.promised_date : q.promised_date,
@@ -242,6 +247,32 @@ export async function reviseSale(id, op, b, u) {
   }[op];
   check(typeof permission === 'string', 'Operação inválida.');
   permit(u, permission);
+  if (op === 'cancel' && b.cancelCharges === true) {
+    permit(u, 'finance.charges.cancel');
+    const charges = await transaction(async db => {
+      const c = await context(db, id, true);
+      reason(b);
+      check(b.confirmed === true && b.token === c.token, 'Reabra e confirme a conferência da venda.', 409);
+      check(c.s.status === 'confirmed', 'A venda já foi encerrada.', 409);
+      check(!c.total, 'Existem pagamentos recebidos. Solicite regularização financeira autorizada.', 409);
+      const operational = c.blockers.filter(message => !message.startsWith('Cancele as cobranças pendentes;'));
+      check(!operational.length, operational.join(' '), 409);
+      if (c.o && c.o.status !== 'deleted') {
+        permit(u, 'orders.delete');
+        check(b.closeOrder === true, 'Confirme a retirada da ordem da programação.');
+      }
+      return (await db.query("SELECT id FROM finance_charges WHERE sale_id=$1 AND status<>'cancelled' ORDER BY created_at,id", [id])).rows;
+    });
+    // Each confirmed cancellation commits independently so a retry resumes safely.
+    for (const charge of charges) {
+      await cancelCharge(charge.id, u, reason(b));
+      await processCharge(charge.id);
+      const current = (await query('SELECT status,failure FROM finance_charges WHERE id=$1', [charge.id])).rows[0];
+      check(current?.status === 'cancelled', ['received','confirmed'].includes(current?.status)
+        ? 'Pagamento identificado durante o cancelamento. Solicite conferência financeira.'
+        : current?.failure || 'Cancelamento bancário ainda não confirmado. A venda continua ativa; tente novamente.', 409);
+    }
+  }
   return transaction(async (db) => {
     const c = await context(db, id, true),
       { s, q, o } = c;
@@ -430,7 +461,7 @@ export async function reviseSale(id, op, b, u) {
         { date: b.date },
       );
     } else if (op === 'terms') {
-      check(!(await db.query("SELECT 1 FROM finance_charges WHERE sale_id=$1 AND status NOT IN ('cancelled') LIMIT 1",[id])).rowCount,'Confira os recebimentos e cancele as cobranças antes de renegociar.',409);
+      check(!(await db.query("SELECT 1 FROM finance_charges c JOIN sale_installments i ON i.sale_id=c.sale_id AND i.installment=c.installment WHERE c.sale_id=$1 AND c.status NOT IN ('cancelled') AND i.amount>COALESCE((SELECT sum(a.amount) FROM sale_allocations a JOIN sale_receipts r ON r.id=a.receipt_id WHERE r.sale_id=c.sale_id AND r.reversed_at IS NULL AND a.installment=c.installment),0) LIMIT 1",[id])).rowCount,'Confira os recebimentos e cancele as cobranças antes de renegociar.',409);
       permit(u, 'finance');
       check(Array.isArray(b.lines) && b.lines.length <= 120, 'Confira as parcelas.');
       const left = cents(s.total) - c.total,
@@ -459,6 +490,7 @@ export async function reviseSale(id, op, b, u) {
         lines.reduce((n, x) => n + amount(x.amount), 0) === left,
         'A distribuição deve fechar exatamente o saldo restante.',
       );
+      const bankOptions = lines.some(x=>['bank_slip','pix_dynamic'].includes(x.method)) ? await commercialBankOptions(db) : [];
       const pending = lines.map((x, i) => {
         check(
           (!x.due || validDate(x.due)) &&
@@ -466,6 +498,7 @@ export async function reviseSale(id, op, b, u) {
               'cash',
               'pix',
               'bank_slip',
+              'pix_dynamic',
               'bank_transfer',
               'credit_card',
               'debit_card',
@@ -478,15 +511,19 @@ export async function reviseSale(id, op, b, u) {
           String(x.notes || '').length <= 2000 && String(x.description || '').length <= 160,
           'Texto da parcela muito longo.',
         );
+        check(x.method!=='bank_slip'||validDate(x.due),'Informe o vencimento do boleto.');
+        const bank = ['bank_slip','pix_dynamic'].includes(x.method) ? chooseCommercialBank(bankOptions,x.method==='bank_slip'?'BOLETO':'PIX',x.bank_account_id||null,u) : null;
         return {
           id: randomUUID(),
-          method_type: x.method,
+          first_due_date: x.method==='pix_dynamic'?cashDate():x.due||cashDate(),
+          is_dynamic_pix: x.method==='pix_dynamic',
+          method_type: x.method==='pix_dynamic'?'pix':x.method,
           description: x.description || 'Parcela ' + (i + 1),
           amount: x.amount,
           notes: x.notes || '',
           percentage: Number(((cents(x.amount) * 100) / cents(s.total)).toFixed(4)),
           installments: [
-            { id: randomUUID(), amount: x.amount, due_date: x.due || null, installment_number: i + 1 },
+            { id: randomUUID(), amount: x.amount, due_date: x.method==='pix_dynamic'?cashDate():x.due || cashDate(), installment_number: i + 1, bank_account_id: bank?.account_id||null },
           ],
         };
       });
@@ -495,6 +532,8 @@ export async function reviseSale(id, op, b, u) {
         id,
         JSON.stringify(next),
       ]);
+      check(b.confirmImmediate === true, 'Confirme as novas condições e o registro dos pagamentos imediatos de hoje.');
+      await recordImmediateSaleReceipts(db, s, u.id, pending);
       await audit(
         db,
         id,

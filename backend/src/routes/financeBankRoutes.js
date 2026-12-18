@@ -6,7 +6,7 @@ import { check, uuid } from '../services/saleHub.js';
 import { encryptFinancialSecret, decryptFinancialSecret } from '../services/financeSecrets.js';
 import { asaasAdapter } from '../services/asaasAdapter.js';
 import { financeAudit } from '../services/financePayables.js';
-import { requestCharge, cancelCharge } from '../services/financeCharges.js';
+import { requestCharge, cancelConfirmedCharge } from '../services/financeCharges.js';
 import { staticPix } from '../services/financePix.js';
 import { asaasSetupRoutes } from './financeAsaasRoutes.js';
 import { asaasCredentialForSave } from '../services/financeAsaasCredentials.js';
@@ -59,9 +59,23 @@ financeBankRoutes.post('/integrations/:id/activation',manage,run(req=>transactio
   await financeAudit(db,row.id,'integration_activation',req.user,null,{enabled:req.body.enabled===true,environment:row.environment});return {saved:true};
 })));
 financeBankRoutes.get('/charge-options',read,commercial,run(async()=>(await query("SELECT i.id,a.name,i.environment,i.boleto_enabled,i.pix_enabled,a.default_boleto,a.default_pix,p.default_boleto_account_id,p.default_pix_account_id,a.id account_id FROM finance_integrations i JOIN finance_accounts a ON a.id=i.account_id LEFT JOIN finance_asaas_preferences p ON p.integration_id=i.id WHERE i.provider='asaas' AND i.environment='production' AND i.enabled AND i.production_authorized AND i.tested_at IS NOT NULL AND a.active")).rows));
-financeBankRoutes.get('/charges',read,commercial,run(async req=>(await query(`SELECT c.*,s.sale_number,s.customer_name_snapshot,a.name account FROM finance_charges c JOIN commercial_sales s ON s.id=c.sale_id JOIN finance_accounts a ON a.id=c.account_id WHERE ($1::uuid IS NULL OR c.sale_id=$1) ORDER BY c.created_at DESC LIMIT 30 OFFSET $2`,[req.query.sale_id||null,(Math.max(1,parseInt(req.query.page)||1)-1)*30])).rows));
+financeBankRoutes.get('/charges',read,commercial,run(async req=>{
+ const values=[],where=[],add=value=>{values.push(value);return '$'+values.length};
+ if(req.query.sale_id)where.push('c.sale_id='+add(req.query.sale_id)+'::uuid');
+ if(req.query.search){const p=add('%'+String(req.query.search).slice(0,180)+'%');where.push('(s.customer_name_snapshot ILIKE '+p+' OR s.sale_number::text ILIKE '+p+" OR s.customer_snapshot->>'tax_id' ILIKE "+p+')')}
+ if(req.query.status)where.push('c.status='+add(req.query.status));
+ if(req.query.method)where.push('c.method='+add(req.query.method));
+ if(req.query.institution)where.push('a.name ILIKE '+add('%'+req.query.institution+'%'));
+ for(const [key,op] of [['from','>='],['to','<=']])if(req.query[key]){check(/^\d{4}-\d{2}-\d{2}$/.test(req.query[key]),'Período inválido.');where.push('c.due_on'+op+add(req.query[key])+'::date')}
+ const offset=add((Math.max(1,Math.min(100000,parseInt(req.query.page)||1))-1)*30);
+ return (await query(`SELECT c.*,s.sale_number,s.customer_name_snapshot,a.name account,i.number installment_number,
+ (SELECT count(*) FROM sale_installments n WHERE n.sale_id=c.sale_id) installment_count
+ FROM finance_charges c JOIN commercial_sales s ON s.id=c.sale_id JOIN finance_accounts a ON a.id=c.account_id
+ LEFT JOIN sale_installments i ON i.sale_id=c.sale_id AND i.installment=c.installment
+ WHERE ${where.join(' AND ')||'true'} ORDER BY c.created_at DESC,c.id LIMIT 30 OFFSET ${offset}`,values)).rows;
+}));
 financeBankRoutes.post('/sales/:id/charges',requirePermission('finance.charges.issue'),commercial,run(req=>requestCharge(req.params.id,req.body,req.user)));
-financeBankRoutes.post('/charges/:id/cancel',requirePermission('finance.charges.cancel'),commercial,run(req=>cancelCharge(req.params.id,req.user)));
+financeBankRoutes.post('/charges/:id/cancel',requirePermission('finance.charges.cancel'),commercial,run(req=>cancelConfirmedCharge(req.params.id,req.user,req.body)));
 financeBankRoutes.post('/charges/:id/refresh',read,commercial,run(async req=>{await query('UPDATE finance_charges SET next_attempt=now() WHERE id=$1',[req.params.id]);return {queued:true}}));
 financeBankRoutes.post('/static-pix',read,commercial,run(async req=>{
   const account=(await query('SELECT * FROM finance_accounts WHERE id=$1 AND active',[req.body.account_id])).rows[0];check(account,'Conta indisponível.',404);

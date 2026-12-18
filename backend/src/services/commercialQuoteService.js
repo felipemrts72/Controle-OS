@@ -1,3 +1,4 @@
+import { recordImmediateSaleReceipts } from './immediateSaleReceipts.js';
 import {commercialToday,paymentFields} from '../../../shared/commercialPayments.js';
 import {canIssueCommercialCharges,assertCommercialChargeAccess} from './commercialChargeAuthorization.js';
 import {commercialBankOptions,chooseCommercialBank,bindQuoteChargeBanks} from './commercialBankService.js';
@@ -919,8 +920,9 @@ export async function changeCommercialQuoteStatus(id, newStatus, user, options =
       await client.query('UPDATE commercial_quotes SET delivery=$2 WHERE id=$1',[id,delivery]);
       updated.rows[0].delivery=delivery;
       if(options.promised_date!==undefined) await client.query('UPDATE commercial_quotes SET promised_date=$1 WHERE id=$2',[productionDate(options.promised_date),id]);
-      sale = await createSaleForApprovedQuote(client, {...updated.rows[0],...(saleCustomer?{customer_id:saleCustomer.id,customer_snapshot:saleCustomer,customer_name_snapshot:saleCustomer.name}:{})}, user.id);
+      sale = await createSaleForApprovedQuote(client, {...updated.rows[0],...(saleCustomer?{customer_id:saleCustomer.id,customer_snapshot:saleCustomer,customer_name_snapshot:saleCustomer.name}:{})}, user.id, { immediate: false });
       await carryCredit(client,sale,options,user);
+      await recordImmediateSaleReceipts(client, sale, user.id);
       await issueQuoteManufacturing(id, options, user, client);
     }
     await insertHistory(client, id, action, user.id, current.status, newStatus, {

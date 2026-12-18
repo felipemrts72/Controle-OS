@@ -1,3 +1,4 @@
+import { automaticSaleCharges } from '../services/automaticSaleCharges.js';
 import {saleDelivery,updateDelivery} from '../services/saleDelivery.js';
 import {reviewContext,reviseSale} from '../services/saleRevisions.js';
 import express from 'express';
@@ -33,7 +34,7 @@ export function mountHub(r) {
   );
   r.get('/:id/revision',json(req=>reviewContext(req.params.id,req.user)));
   r.get('/:id/responsibles',salesPerm('edit'),json(async()=> (await query('SELECT id,name FROM users WHERE is_active ORDER BY name')).rows));
-  r.post('/:id/revision/:operation',json(req=>reviseSale(req.params.id,req.params.operation,req.body,req.user)));
+  r.post('/:id/revision/:operation',json(async req=>{const result=await reviseSale(req.params.id,req.params.operation,req.body,req.user);return req.params.operation==='terms'?{...result,charges:await automaticSaleCharges(req.params.id,req.user)}:result}));
   r.param('id', (req, res, next, id) => {
     try {
       check(uuid(id), 'Venda inválida.');

@@ -32,14 +32,23 @@ export async function requestCharge(saleId,b,user){return transaction(async db=>
  await financeAudit(db,saleId,'charge_requested',user,null,{...result,installment:b.installment});return result;
 })}
 
-export async function cancelCharge(id,user){return transaction(async db=>{
+export async function cancelCharge(id,user,reason=''){return transaction(async db=>{
  const row=(await db.query('SELECT * FROM finance_charges WHERE id=$1 FOR UPDATE',[id])).rows[0];check(row,'Cobrança não encontrada.',404);
  check(!['received','confirmed'].includes(row.status),'A cobrança possui pagamento. Confira o recebimento.',409);
  if(row.status==='cancelled')return row;
  const status=!row.attempted_at&&!row.external_id?'cancelled':'cancel_pending';
  await db.query('UPDATE finance_charges SET status=$2,next_attempt=now(),updated_at=now() WHERE id=$1',[id,status]);
- await financeAudit(db,row.sale_id,'charge_cancellation_requested',user,row,{status});return {status};
+ await financeAudit(db,row.sale_id,'charge_cancellation_requested',user,row,{status,reason});return {status};
 })}
+
+export async function cancelConfirmedCharge(id,user,body){
+ check(body.confirmed===true&&typeof body.reason==='string'&&body.reason.trim().length>0&&body.reason.length<=2000,'Confirme o cancelamento e informe o motivo.');
+ await cancelCharge(id,user,body.reason.trim());
+ await processCharge(id);
+ const row=(await query('SELECT status,failure FROM finance_charges WHERE id=$1',[id])).rows[0];
+ check(row?.status==='cancelled',['received','confirmed'].includes(row?.status)?'Pagamento identificado. Solicite conferência financeira.':row?.failure||'Cancelamento ainda não confirmado pela instituição. Consulte novamente; a venda permanece ativa.',409);
+ return row;
+}
 
 // A session advisory lock serializes each bank connection across workers and restarts.
 export async function processCharge(chargeId=null){
@@ -110,7 +119,7 @@ export async function processCharge(chargeId=null){
    const status=cancelledPayment(payment)?'cancelled':['RECEIVED','CONFIRMED'].includes(payment.status)?payment.status.toLowerCase():c.status==='cancelled'&&c.external_status!=='RESTORE_PENDING'?'cancelled':'issued';
    await client.query(`UPDATE finance_charges SET external_id=$2,external_status=$3,status=CASE WHEN status='cancel_pending' AND $4='issued' THEN status ELSE $4 END,payment_data=$5,failure=NULL,updated_at=now(),next_attempt=CASE WHEN $4='cancelled' THEN now()+interval '1 year' ELSE now()+interval '15 minutes' END WHERE id=$1`,[c.id,payment.id,status==='cancelled'?'DELETED':remoteStatus,status,status==='cancelled'?{}:{invoiceUrl:payment.invoiceUrl,bankSlipUrl:payment.bankSlipUrl,value:payment.value,netValue:payment.netValue,paymentDate:payment.paymentDate,creditDate:payment.creditDate,interest:payment.interest,fine:payment.fine,pix:payment.pix}]);
    if(c.pix_expires_at){await client.query("UPDATE finance_charges SET pix_expired_at=CASE WHEN status='cancelled' AND pix_expires_at<=now() THEN COALESCE(pix_expired_at,now()) ELSE pix_expired_at END,next_attempt=CASE WHEN status IN ('issued','confirmed','cancel_pending','uncertain') THEN now()+interval '5 seconds' ELSE next_attempt END WHERE id=$1",[c.id]);}
-   if(status==='received'&&integration.auto_receipts_enabled)await settleCharge(c,payment);
+   if(status==='received'&&(integration.auto_receipts_enabled||c.method==='PIX'))await settleCharge(c,payment);
    if(c.method==='BOLETO'&&status==='issued'&&needsPaymentInstructions(payment)){
     try{const instructions=await boletoInstructions(api,payment);if(instructions)await client.query('UPDATE finance_charges SET payment_data=payment_data || $2::jsonb WHERE id=$1',[c.id,JSON.stringify(instructions)]);}
     catch{await client.query("UPDATE finance_charges SET failure='Cobrança emitida; linha digitável temporariamente indisponível.' WHERE id=$1",[c.id]);}

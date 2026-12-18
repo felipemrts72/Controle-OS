@@ -1,3 +1,6 @@
+import { listReceivables, receivablesStats } from '../backend/src/services/financeReceivables.js';
+import { reviewContext, reviseSale } from '../backend/src/services/saleRevisions.js';
+import { cancelConfirmedCharge } from '../backend/src/services/financeCharges.js';
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -32,8 +35,9 @@ test('vendedor emite cobranças próprias, expira/regenera Pix e confirma pagame
   pool.connect=async()=>({query:execute,release(){}});pool.query=execute;
   const digits=Array.from({length:9},()=>Math.floor(Math.random()*10));for(let n=9;n<11;n++){const sum=digits.reduce((t,d,i)=>t+d*(n+1-i),0),v=sum*10%11;digits.push(v===10?0:v)}
   const customer=await createCustomer({name:'Cliente mock '+randomUUID(),person_type:'individual',tax_id:digits.join(''),phone:'66999999999',zip_code:'78530000',address:'Rua mock',address_number:'1',neighborhood:'Centro',city:'Peixoto de Azevedo',state:'MT'},actor);
-  const payments=new Map(),calls=[];let race=false;
+  const payments=new Map(),calls=[];let race=false,failureId=null;
   globalThis.fetch=async(url,config)=>{
+   if(failureId&&String(url).includes(failureId))throw new Error('Mock bank offline');
    calls.push({method:config.method,path:new URL(url).pathname});const path=new URL(url).pathname,body=config.body?JSON.parse(config.body):null;
    let result;
    if(path.endsWith('/customers'))result={hasMore:false,data:[{id:'cus-mock',name:customer.name,cpfCnpj:customer.tax_id,postalCode:'78530000',notificationDisabled:true}]};
@@ -59,7 +63,40 @@ test('vendedor emite cobranças próprias, expira/regenera Pix e confirma pagame
    const fresh=(await client.query("SELECT * FROM finance_charges WHERE sale_id=$1 AND status='issued'",[sale.id])).rows[0];payments.get(fresh.external_id).status='RECEIVED';payments.get(fresh.external_id).paymentDate=commercialToday();await client.query('UPDATE finance_charges SET next_attempt=now() WHERE id=$1',[fresh.id]);await processCharge(fresh.id);await processCharge(fresh.id);
    assert.equal((await client.query('SELECT count(*)::int n FROM sale_receipts WHERE sale_id=$1',[sale.id])).rows[0].n,1);await assert.rejects(regenerateCommercialPix(sale.id,fresh.id,user),e=>e.status===409);
   }
-  const cash=await createDirectSale(input('cash'),user);assert.equal((await client.query('SELECT count(*)::int n FROM sale_receipts WHERE sale_id=$1',[cash.id])).rows[0].n,0);assert.ok(cash.payment_methods_snapshot[0].payment_date);
+  const manager={...user,permissions:[...user.permissions,'commercial.sales.cancel','commercial.sales.finance','commercial.sales.terms','finance.charges.cancel']};
+  const cancelInput=id=>reviewContext(id,manager).then(ctx=>({token:ctx.token,reason:'Teste isolado de cancelamento',confirmed:true,cancelCharges:true}));
+  const partial=await createDirectSale({...input('bank_slip'),payment_methods:[{method_type:'bank_slip',amount:'20.00',installment_count:2,first_due_date:commercialToday()}]},user);
+  const partialCharges=(await automaticSaleCharges(partial.id,user)).sort((a,b)=>a.id.localeCompare(b.id));
+  failureId=(await client.query('SELECT external_id FROM finance_charges WHERE id=$1',[partialCharges[1].id])).rows[0].external_id;
+  await assert.rejects(reviseSale(partial.id,'cancel',await cancelInput(partial.id),manager),e=>e.status===409);
+  assert.equal((await client.query('SELECT status FROM commercial_sales WHERE id=$1',[partial.id])).rows[0].status,'confirmed');
+  assert.equal((await client.query('SELECT status FROM finance_charges WHERE id=$1',[partialCharges[0].id])).rows[0].status,'cancelled');
+  failureId=null;await reviseSale(partial.id,'cancel',await cancelInput(partial.id),manager);
+  assert.equal((await client.query('SELECT status FROM commercial_sales WHERE id=$1',[partial.id])).rows[0].status,'cancelled');
+  for(const future of [false,true]){
+    const changing=await createDirectSale(input('bank_slip'),user),[charge]=await automaticSaleCharges(changing.id,user);
+    await cancelConfirmedCharge(charge.id,manager,{confirmed:true,reason:'Cliente alterou o pagamento'});
+    assert.equal((await client.query('SELECT status FROM commercial_sales WHERE id=$1',[changing.id])).rows[0].status,'confirmed');
+    assert.equal(Number((await client.query('SELECT balance FROM sale_hub WHERE id=$1',[changing.id])).rows[0].balance),20);
+    const ctx=await reviewContext(changing.id,manager);
+    await reviseSale(changing.id,'terms',{token:ctx.token,confirmImmediate:true,lines:[{method:'cash',amount:'20.00',due:future?'2099-01-01':commercialToday()}]},manager);
+    assert.equal(Number((await client.query('SELECT received FROM sale_hub WHERE id=$1',[changing.id])).rows[0].received),future?0:20);
+  }
+  const cashQuote=await createCommercialQuote({...input('cash'),quote_date:commercialToday()},user);
+  assert.equal((await client.query('SELECT count(*)::int n FROM commercial_sales WHERE commercial_quote_id=$1',[cashQuote.id])).rows[0].n,0);
+  const cashConverted=await changeCommercialQuoteStatus(cashQuote.id,'approved',user,{confirmed:true,manufacture:false,deliveryReviewed:true,delivery:{mode:'retirada'},expected_updated_at:cashQuote.updated_at});
+  assert.equal(Number((await client.query('SELECT received FROM sale_hub WHERE id=$1',[cashConverted.sale.id])).rows[0].received),20);
+  const cash=await createDirectSale(input('cash'),user);assert.equal((await client.query('SELECT count(*)::int n FROM sale_receipts WHERE sale_id=$1',[cash.id])).rows[0].n,1);assert.ok(cash.payment_methods_snapshot[0].payment_date);
+  const paidCtx=await reviewContext(cash.id,manager);
+  await reviseSale(cash.id,'cancel',{token:paidCtx.token,reason:'Regularização autorizada: preservar crédito',confirmed:true,keepCredit:true},manager);
+  assert.equal((await client.query('SELECT count(*)::int n FROM sale_receipts WHERE sale_id=$1 AND reversed_at IS NULL',[cash.id])).rows[0].n,1);
+  const ledgerRows=await listReceivables({search:customer.name,status:'all'});
+  for(const row of ledgerRows)assert.equal(Number(row.amount)-Number(row.received),Number(row.balance));
+  assert.ok(ledgerRows.some(row=>row.sale_id===cash.id&&row.status==='Cancelada'));
+  assert.ok(!(await listReceivables({search:customer.name})).some(row=>row.sale_id===cash.id));
+  const stats=await receivablesStats({search:customer.name});
+  const pendingRows=await listReceivables({search:customer.name});
+  assert.equal(Number(stats['Total a receber']),pendingRows.reduce((sum,row)=>sum+Number(row.balance),0));
   const concurrent=await createDirectSale(input('pix_dynamic'),user),[c]=await automaticSaleCharges(concurrent.id,user);await client.query("UPDATE finance_charges SET pix_expires_at=now()-interval '1 second',next_attempt=now() WHERE id=$1",[c.id]);race=true;await processCharge(c.id);assert.equal((await client.query('SELECT status FROM finance_charges WHERE id=$1',[c.id])).rows[0].status,'cancel_pending');await client.query('UPDATE finance_charges SET next_attempt=now() WHERE id=$1',[c.id]);await processCharge(c.id);assert.equal((await client.query('SELECT status FROM finance_charges WHERE id=$1',[c.id])).rows[0].status,'received');assert.equal((await client.query('SELECT count(*)::int n FROM sale_receipts WHERE sale_id=$1',[concurrent.id])).rows[0].n,1);
   const quote=await createCommercialQuote({...input('pix_dynamic'),quote_date:commercialToday()},user);assert.equal(quote.payment_methods[0].is_dynamic_pix,true);assert.equal((await client.query('SELECT count(*)::int n FROM finance_charges c JOIN commercial_sales s ON s.id=c.sale_id WHERE s.commercial_quote_id=$1',[quote.id])).rows[0].n,0);
   const converted=await changeCommercialQuoteStatus(quote.id,'approved',user,{confirmed:true,manufacture:false,deliveryReviewed:true,delivery:{mode:'retirada'},expected_updated_at:quote.updated_at});const issued=await automaticSaleCharges(converted.sale.id,user);assert.equal(issued[0].status,'issued');assert.ok(calls.some(c=>c.method==='DELETE'));assert.ok(!calls.some(c=>c.path.includes('refund')));
