@@ -1,3 +1,4 @@
+import {creditCardSummary} from '../../../../shared/creditCard.js';
 import { query } from '../../database/pool.js';
 import {createPdfDocument,addSectionTitle,addKeyValueGrid,addTable,addParagraph,addTotalLine,ensurePageSpace,finalizePdf,formatCurrencyBR,formatDateBR,formatDateTimeBR} from './pdfDocument.js';
 import {formatCommercialQuantity} from '../../../../shared/commercialQuantity.js';
@@ -7,15 +8,19 @@ export function salePaymentDisplayRows(schedule,methods){
  const rows=[],used=new Set(),byId=new Map(schedule.map(slot=>[slot.installment,slot]));
  for(const method of methods){
   const slots=(method.installments||[]).map(piece=>byId.get(piece.id)).filter(Boolean);
+  if(method.method_type==='credit_card'&&slots.length){
+   const amount=slots.reduce((sum,slot)=>sum+Number(slot.amount),0),received=slots.reduce((sum,slot)=>sum+Number(slot.received_amount||0),0);
+   rows.push({method:'Cartão de crédito — '+creditCardSummary(method.amount,method.installment_count),amount,date:received>=amount?'-':formatDateBR(method.payment_date||method.first_due_date||slots[0].due),status:received>=amount?'Recebido':received>0?'Parcialmente recebido':'Pendente'});slots.forEach(slot=>used.add(slot.installment));continue;
+  }
   if(slots.length&&slots.every(slot=>Number(slot.received_amount)>=Number(slot.amount))){
    const types=new Set(slots.map(slot=>slot.method));
-   if(types.size===1){rows.push({method:method.is_dynamic_pix?'Pix dinâmico':paymentNames[slots[0].method]||method.description||slots[0].method,amount:slots.reduce((sum,slot)=>sum+Number(slot.amount),0),date:'-',status:'Recebido'});slots.forEach(slot=>used.add(slot.installment))}
+   if(types.size===1){rows.push({method:method.method_type==='credit_card'?'Cartão de crédito — '+creditCardSummary(method.amount,method.installment_count):method.is_dynamic_pix?'Pix dinâmico':paymentNames[slots[0].method]||method.description||slots[0].method,amount:slots.reduce((sum,slot)=>sum+Number(slot.amount),0),date:'-',status:'Recebido'});slots.forEach(slot=>used.add(slot.installment))}
   }
  }
  for(const slot of schedule){if(used.has(slot.installment))continue;
   const condition=methods.find(method=>(method.installments||[]).some(piece=>piece.id===slot.installment)),count=condition?.installments?.length;
   const received=Number(slot.received_amount||0),paid=received>=Number(slot.amount);
-  rows.push({method:(condition?.is_dynamic_pix?'Pix dinâmico':paymentNames[slot.method]||slot.description||'Não informado')+(!paid&&count>1?' · '+slot.number+'/'+count:''),amount:slot.amount,date:paid?'-':formatDateBR(slot.due),status:paid?'Recebido':received>0?'Parcialmente recebido':'Pendente'});
+  rows.push({method:(condition?.method_type==='credit_card'?'Cartão de crédito — '+creditCardSummary(condition.amount,condition.installment_count):condition?.is_dynamic_pix?'Pix dinâmico':paymentNames[slot.method]||slot.description||'Não informado')+(!paid&&count>1&&condition?.method_type!=='credit_card'?' · '+slot.number+'/'+count:''),amount:slot.amount,date:paid?'-':formatDateBR(slot.due),status:paid?'Recebido':received>0?'Parcialmente recebido':'Pendente'});
  }
  return rows;
 }

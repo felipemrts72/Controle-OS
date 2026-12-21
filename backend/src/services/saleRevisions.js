@@ -1,3 +1,4 @@
+import {paymentSchedule} from '../../../shared/paymentSchedule.js';
 import { commercialBankOptions, chooseCommercialBank } from './commercialBankService.js';
 import { randomUUID, createHash } from 'node:crypto';
 import { query, transaction } from '../database/pool.js';
@@ -471,6 +472,7 @@ export async function reviseSale(id, op, b, u) {
             id: randomUUID(),
             description: x.description,
             method_type: x.method,
+            ...(x.method==='credit_card'?{installment_count:x.installment_count||1,payment_date:x.due}:{}),
             amount: money(cents(x.amount) - cents(x.remaining)),
             installments: [
               {
@@ -512,9 +514,11 @@ export async function reviseSale(id, op, b, u) {
           'Texto da parcela muito longo.',
         );
         check(x.method!=='bank_slip'||validDate(x.due),'Informe o vencimento do boleto.');
+        const card=x.method==='credit_card'?paymentSchedule({method_type:'credit_card',payment_date:x.due||cashDate(),installment_count:x.installment_count??1},cents(x.amount),i):null;
         const bank = ['bank_slip','pix_dynamic'].includes(x.method) ? chooseCommercialBank(bankOptions,x.method==='bank_slip'?'BOLETO':'PIX',x.bank_account_id||null,u) : null;
         return {
           id: randomUUID(),
+          installment_count:card?.count||1,payment_date:card?.paymentDate||null,
           first_due_date: x.method==='pix_dynamic'?cashDate():x.due||cashDate(),
           is_dynamic_pix: x.method==='pix_dynamic',
           method_type: x.method==='pix_dynamic'?'pix':x.method,

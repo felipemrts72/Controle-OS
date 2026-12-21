@@ -133,7 +133,8 @@ export async function installments(db, id) {
   return (
     await db.query(
       `SELECT i.*,i.due::text due,i.amount-COALESCE((SELECT sum(a.amount) FROM sale_allocations a JOIN sale_receipts r ON r.id=a.receipt_id WHERE r.sale_id=i.sale_id AND r.reversed_at IS NULL AND a.installment=i.installment),0) remaining,
-       (SELECT piece.value->>'bank_account_id' FROM commercial_sales s CROSS JOIN LATERAL jsonb_array_elements(s.payment_methods_snapshot) AS payment(value) CROSS JOIN LATERAL jsonb_array_elements(payment.value->'installments') AS piece(value) WHERE s.id=i.sale_id AND piece.value->>'id'=i.installment LIMIT 1) bank_account_id
+       (SELECT piece.value->>'bank_account_id' FROM commercial_sales s CROSS JOIN LATERAL jsonb_array_elements(s.payment_methods_snapshot) AS payment(value) CROSS JOIN LATERAL jsonb_array_elements(payment.value->'installments') AS piece(value) WHERE s.id=i.sale_id AND piece.value->>'id'=i.installment LIMIT 1) bank_account_id,
+       (SELECT (payment.value->>'installment_count')::int FROM commercial_sales s CROSS JOIN LATERAL jsonb_array_elements(s.payment_methods_snapshot) payment(value) CROSS JOIN LATERAL jsonb_array_elements(payment.value->'installments') piece(value) WHERE s.id=i.sale_id AND piece.value->>'id'=i.installment LIMIT 1) installment_count
        FROM sale_installments i WHERE sale_id=$1 ORDER BY i.due NULLS LAST,i.number,i.installment`,
       [id],
     )

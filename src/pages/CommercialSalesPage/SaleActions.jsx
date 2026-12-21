@@ -87,14 +87,14 @@ export function Finance({ h, data, path, refresh, opened, setOpen,start }) {
           <div>
             <strong>
               {s.description}
-              {s.number ? ' · Parcela ' + s.number : ''}
+              {s.method==='credit_card'?' — '+(s.installment_count||1)+'x':s.number ? ' · Parcela ' + s.number : ''}
             </strong>
             <small>
               {PAYMENT_TYPES.find(([k]) => k === s.method)?.[1]}{' '}
               {s.percentage ? Number(s.percentage) + '%' : ''} {s.notes}
             </small>
           </div>
-          <span>Vencimento {date(s.due)}</span>
+          <span>{s.method==='credit_card'?'Data do pagamento':'Vencimento'} {date(s.due)}</span>
           <strong>{money(s.amount)}</strong>
         </div>
       ))}

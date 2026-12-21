@@ -483,26 +483,34 @@ async function nextCommercialNumber(client, counterKey = 'global') {
   return Number(result.rows[0].commercial_number);
 }
 
-async function insertItems(client, quoteId, items) {
+async function insertItems(client, quoteId, items, preserveIds = false) {
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index];
     await client.query(
       `INSERT INTO commercial_quote_items (
-        commercial_quote_id, line_order, item_type, product_id, commercial_product_id, product_code_snapshot,
+        id,commercial_quote_id, line_order, item_type, product_id, commercial_product_id, product_code_snapshot,
         product_name_snapshot, measurement_unit_snapshot, description_snapshot,
         commercial_product_code_snapshot,commercial_product_name_snapshot,commercial_description_snapshot,
         quantity, unit_price, gross_subtotal, unit_discount_amount, discount_amount, subtotal,
         product_catalog_id,product_catalog_version_id,reference_price_snapshot,
         sop_discount_type_snapshot,sop_discount_value_snapshot,sop_minimum_price_snapshot,
         effective_unit_price,is_outside_sop,save_product_requested,manufacturing_plan,unit_weight_kg_snapshot
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)`,
+       ) VALUES (COALESCE($30::uuid,gen_random_uuid()),$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)
+       ON CONFLICT(id) DO UPDATE SET line_order=EXCLUDED.line_order,item_type=EXCLUDED.item_type,product_id=EXCLUDED.product_id,commercial_product_id=EXCLUDED.commercial_product_id,
+       product_code_snapshot=EXCLUDED.product_code_snapshot,product_name_snapshot=EXCLUDED.product_name_snapshot,measurement_unit_snapshot=EXCLUDED.measurement_unit_snapshot,description_snapshot=EXCLUDED.description_snapshot,
+       commercial_product_code_snapshot=EXCLUDED.commercial_product_code_snapshot,commercial_product_name_snapshot=EXCLUDED.commercial_product_name_snapshot,commercial_description_snapshot=EXCLUDED.commercial_description_snapshot,
+       quantity=EXCLUDED.quantity,unit_price=EXCLUDED.unit_price,gross_subtotal=EXCLUDED.gross_subtotal,unit_discount_amount=EXCLUDED.unit_discount_amount,discount_amount=EXCLUDED.discount_amount,subtotal=EXCLUDED.subtotal,
+       product_catalog_id=EXCLUDED.product_catalog_id,product_catalog_version_id=EXCLUDED.product_catalog_version_id,reference_price_snapshot=EXCLUDED.reference_price_snapshot,sop_discount_type_snapshot=EXCLUDED.sop_discount_type_snapshot,
+       sop_discount_value_snapshot=EXCLUDED.sop_discount_value_snapshot,sop_minimum_price_snapshot=EXCLUDED.sop_minimum_price_snapshot,effective_unit_price=EXCLUDED.effective_unit_price,is_outside_sop=EXCLUDED.is_outside_sop,
+       save_product_requested=EXCLUDED.save_product_requested,manufacturing_plan=EXCLUDED.manufacturing_plan,unit_weight_kg_snapshot=EXCLUDED.unit_weight_kg_snapshot
+       WHERE commercial_quote_items.commercial_quote_id=EXCLUDED.commercial_quote_id`,
       [quoteId, index + 1, item.item_type, item.product_id, item.commercial_product_id, item.product_code_snapshot,
         item.product_name_snapshot, item.measurement_unit_snapshot, item.description_snapshot,
         item.commercial_product_code_snapshot,item.commercial_product_name_snapshot,item.commercial_description_snapshot,
         item.quantity, item.unit_price, item.gross_subtotal, item.unit_discount_amount, item.discount_amount, item.subtotal,
         item.product_catalog_id,item.product_catalog_version_id,item.reference_price_snapshot,
         item.sop_discount_type_snapshot,item.sop_discount_value_snapshot,item.sop_minimum_price_snapshot,
-        item.effective_unit_price,item.is_outside_sop,item.save_product_requested !== false,JSON.stringify(item.manufacturing_plan || null),item.unit_weight_kg_snapshot],
+        item.effective_unit_price,item.is_outside_sop,item.save_product_requested !== false,JSON.stringify(item.manufacturing_plan || null),item.unit_weight_kg_snapshot,preserveIds?item.id||null:null],
     );
   }
 }
@@ -760,9 +768,18 @@ export async function updateCommercialQuote(id, body, user) {
     if (!['draft', 'sent'].includes(current.status)) throw httpError(409, 'Somente orçamentos abertos podem ser editados.', { code: 'QUOTE_NOT_EDITABLE' });
     const header = buildHeaderPayload(body);
     const customer = await resolveCustomer(client, body);
-    const oldItems = (await client.query('SELECT id,manufacturing_plan FROM commercial_quote_items WHERE commercial_quote_id=$1',[id])).rows;
+    const oldItems = (await client.query('SELECT * FROM commercial_quote_items WHERE commercial_quote_id=$1',[id])).rows;
     const incoming = body.items?.map(item => ({...item, manufacturing_plan: item.manufacturing_plan === undefined ? oldItems.find(old=>old.id===item.id)?.manufacturing_plan || null : item.manufacturing_plan}));
+    const retainedIds=(incoming||[]).filter(item=>item.id).map(item=>item.id);
+    if(new Set(retainedIds).size!==retainedIds.length||retainedIds.some(itemId=>!oldItems.some(old=>old.id===itemId)))throw httpError(400,'Identificador de item inválido para este orçamento.');
     const rawItems = await buildItems(client, incoming, user.id, id);
+    for(const [index,input] of incoming.entries()){
+      const old=oldItems.find(item=>item.id===input.id);if(!old)continue;
+      const plan=value=>JSON.stringify(value?{...value,save_tree:undefined,confirm_replace:undefined}:null);
+      const same=String(input.commercial_product_id||'')===String(old.commercial_product_id||'')&&String(input.product_id||'')===String(old.product_id||'')&&Number(input.quantity)===Number(old.quantity)&&Number(input.unit_price)===Number(old.unit_price)&&Number(input.discount_amount||0)===Number(old.unit_discount_amount||0)&&(!input.unit||input.unit===old.measurement_unit_snapshot)&&(!input.name||input.name===old.product_name_snapshot)&&(!input.code||input.code===old.product_code_snapshot)&&String(input.description||'')===String(old.commercial_description_snapshot||old.description_snapshot||'')&&plan(input.manufacturing_plan)===plan(old.manufacturing_plan)&&!input.manufacturing_plan?.save_tree;
+      if(same)rawItems[index]={...old,discount_amount:old.unit_discount_amount||'0'};
+    }
+
     const calculation = calculateQuoteTotals(rawItems, body.discount_amount, body.freight_amount);
     const paymentMethods = buildPaymentMethods(body.payment_methods, calculation.totals.total);
     await prepareQuoteManufacturing(client, calculation.items, user);
@@ -783,9 +800,11 @@ export async function updateCommercialQuote(id, body, user) {
     );
     if(body.delivery!==undefined)await client.query('UPDATE commercial_quotes SET delivery=$2 WHERE id=$1',[id,deliveryData(body.delivery)]);
     await client.query('UPDATE commercial_quotes SET manufacturing_enabled=$1,promised_date=$3 WHERE id=$2', [body.manufacturing_enabled === undefined ? current.manufacturing_enabled : body.manufacturing_enabled === true, id,productionDate(body.promised_date===undefined?current.promised_date:body.promised_date)]);
-    await client.query('DELETE FROM commercial_quote_items WHERE commercial_quote_id = $1', [id]);
+    await client.query('DELETE FROM commercial_quote_items WHERE commercial_quote_id=$1 AND NOT(id=ANY($2::uuid[]))',[id,retainedIds]);
+    const offset=Math.max(0,...oldItems.map(item=>item.line_order))+calculation.items.length+1;
+    await client.query('UPDATE commercial_quote_items SET line_order=line_order+$2 WHERE commercial_quote_id=$1',[id,offset]);
     await client.query('DELETE FROM commercial_quote_payment_methods WHERE commercial_quote_id = $1', [id]);
-    await insertItems(client, id, calculation.items);
+    await insertItems(client, id, calculation.items, true);
     await insertPaymentMethods(client, id, paymentMethods);
     await insertHistory(client, id, 'edited', user.id, current.status, current.status, {
       previous_total: current.total, new_total: result.rows[0].total, outside_sop_items: calculation.items.filter((item) => item.is_outside_sop).length,

@@ -11,8 +11,14 @@ export function paymentSchedule(payment, amountCents, index=0) {
  const raw=payment.installment_count;
  const inferred=raw==null||raw===''?(entries.length||1):raw;
  const count=Number(inferred);
- if(!/^\d+$/.test(String(inferred))||!Number.isInteger(count)||count<1||count>120)fail('installment_count','informe uma quantidade válida de parcelas (1 a 120).');
+ if(!/^\d+$/.test(String(inferred))||!Number.isInteger(count)||count<1||count>(type==='credit_card'?12:120))fail('installment_count',type==='credit_card'?'informe uma quantidade válida de parcelas (1 a 12).':'informe uma quantidade válida de parcelas (1 a 120).');
  if(!fields.installments&&count!==1)fail('installment_count','esta modalidade permite uma parcela por condição.');
+ if(type==='credit_card'){
+  const paymentDate=day(payment.payment_date||payment.first_due_date||entries[0]?.due_date)||commercialToday();
+  if(!validDate(paymentDate))fail('payment_date','informe uma data do pagamento válida.');
+  if(amountCents<count)fail('installment_count','o valor deve permitir parcelas de pelo menos R$ 0,01.');
+  return {count,firstDate:paymentDate,paymentDate,interval:null,installments:[{amount:(amountCents/100).toFixed(2),due_date:paymentDate,installment_number:1,payment_type:'credit_card',bank_account_id:null}]};
+ }
  // An empty array requests automatic generation; a nonempty array is an explicit schedule.
  if(entries.length&&entries.length!==count)fail(`installments.${Math.min(entries.length,count-1)}.amount`,`informe todas as ${count} parcelas ou gere novamente o parcelamento.`);
  const paymentDate=fields.paymentDate?day(payment.payment_date||payment.first_due_date||entries[0]?.due_date)||commercialToday():null;

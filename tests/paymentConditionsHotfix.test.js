@@ -1,3 +1,4 @@
+import {creditCardSummary} from '../shared/creditCard.js';
 import test,{after} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -16,7 +17,7 @@ for(const interval of [15,30,45,60])test(`cheque: quatro parcelas a cada ${inter
 for(const type of ['pix','check','credit_card','cash','debit_card'])test(`${type}: array vazio gera cronograma padrão`,()=>assert.equal(paymentSchedule({...changePaymentType({},type),installments:[]},10000).count,1));
 test('cartão em três parcelas e distribuição de centavos',()=>{
  const plan=paymentSchedule({method_type:'credit_card',installment_count:3,installments:[],payment_date:commercialToday()},10000);
- assert.deepEqual(plan.installments.map(p=>p.amount),['33.34','33.33','33.33']);
+ assert.deepEqual(plan.installments.map(p=>p.amount),['100.00']);assert.match(creditCardSummary('100.00',3),/1x.*33,34.*2x.*33,33/);
 });
 test('edição individual e compatibilidade com quantidade ausente',()=>{
  const installments=[{amount:'50.00',due_date:'2027-02-19'},{amount:'50.00',due_date:'2027-04-22'}];

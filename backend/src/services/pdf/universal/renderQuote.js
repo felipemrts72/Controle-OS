@@ -1,3 +1,4 @@
+import {creditCardSummary} from '../../../../../shared/creditCard.js';
 import { containSize } from './image.js';
 import { splitTextToFit } from './layout.js';
 import { formatDate, formatDocument, formatMoney, formatPhone, safeText } from './format.js';
@@ -202,6 +203,7 @@ function drawItems(doc, layout, data) {
 }
 
 function paymentText(payment) {
+  if(payment.type==='credit_card')return 'Cartão de crédito — '+creditCardSummary(payment.amount,payment.installment_count)+(payment.first_due_date?'\nData do pagamento: '+formatDate(payment.first_due_date):'')+(payment.description&&payment.description!=='Cartão de crédito'?'\n'+payment.description:'');
   const label = PAYMENT_LABELS[payment.type] || payment.description || payment.type || '-';
   const installments = Number(payment.installment_count || 1) > 1 ? ` - ${payment.installment_count} parcelas` : '';
   const allDates = (payment.installments || []).filter((item) => item.due_date);

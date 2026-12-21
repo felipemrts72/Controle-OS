@@ -27,3 +27,6 @@ tmp/finance-finalization-ui/
 # Pré-visualizações fictícias da intervenção visual
 tmp/visual-polish/
 tmp/pdfs/
+
+# Capturas fictícias de cartão e ordenação
+tmp/credit-item-order/

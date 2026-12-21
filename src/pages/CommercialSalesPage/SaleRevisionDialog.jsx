@@ -1,3 +1,4 @@
+import {creditCardSummary} from '../../../shared/creditCard.js';
 import { useEffect, useRef, useState } from 'react';
 import { api, apiErrorMessage } from '../../services/api.js';
 import { allowed, money, date } from './SalesPage.jsx';
@@ -25,6 +26,7 @@ function Conditions({ lines, setLines, left, full }) {
     method: 'pix',
     notes: '',
   });
+  const onlyCards=lines.length>0&&lines.every(x=>x.method==='credit_card');
   const distributed = lines.reduce((sum, x) => sum + Math.round(Number(x.amount || 0) * 100), 0);
   const patch = (i, v) => setLines(lines.map((x, j) => (i === j ? { ...x, ...v } : x)));
   const rest = Math.round(left * 100) - Math.round(Number(entry) * 100);
@@ -47,6 +49,7 @@ function Conditions({ lines, setLines, left, full }) {
       <p>
         As parcelas já recebidas ficam preservadas. Distribua o saldo de <strong>{money(left)}</strong>.
       </p>
+      {!onlyCards&&<>
       <div className="sh-fields">
         <label>
           Entrada (R$)
@@ -88,9 +91,10 @@ function Conditions({ lines, setLines, left, full }) {
           Saldo à vista
         </button>
       </div>
+      </>}
       {lines.map((x, i) => (
         <fieldset key={i}>
-          <legend>{x.description || 'Parcela ' + (i + 1)}</legend>
+          <legend>{x.method==='credit_card'?'Cartão de crédito':x.description || 'Parcela ' + (i + 1)}</legend>
           <div className="sh-fields">
             <label>
               Descrição
@@ -111,7 +115,7 @@ function Conditions({ lines, setLines, left, full }) {
                 onChange={(e) => patch(i, { amount: e.target.value })}
               />
             </label>
-            <label>
+            {x.method!=='credit_card'&&            <label>
               Percentual do total
               <input
                 type="number"
@@ -122,13 +126,14 @@ function Conditions({ lines, setLines, left, full }) {
                 onChange={(e) => patch(i, { amount: ((full * Number(e.target.value)) / 100).toFixed(2) })}
               />
             </label>
+}
             <label>
               {x.method==='bank_slip'?'Vencimento':'Data do pagamento'}
               <input disabled={x.method==='pix_dynamic'} type="date" value={x.due || ''} onChange={(e) => patch(i, { due: e.target.value })} />
             </label>
             <label>
               Forma
-              <select value={x.method} onChange={(e) => patch(i, { method: e.target.value })}>
+              <select value={x.method} onChange={(e) => patch(i, { method: e.target.value,installment_count:1 })}>
                 {PAYMENT_TYPES.map(([v, n]) => (
                   <option key={v} value={v}>
                     {n}
@@ -136,6 +141,7 @@ function Conditions({ lines, setLines, left, full }) {
                 ))}
               </select>
             </label>
+            {x.method==='credit_card'&&<><label>Parcelas<input type="number" min="1" max="12" required value={x.installment_count||1} onChange={e=>patch(i,{installment_count:e.target.value})}/></label><p role="status">Cartão de crédito — {creditCardSummary(x.amount,x.installment_count||1)}</p></>}
             <label>
               Observação
               <input value={x.notes} onChange={(e) => patch(i, { notes: e.target.value })} />
@@ -209,7 +215,7 @@ export function SaleRevisionDialog({ h, path, action, receipt, close, saved }) {
             .map((x) => ({
               amount: x.remaining,
               description: x.description,
-              method: x.method || 'cash',
+              method: x.method || 'cash',installment_count:x.installment_count||1,
               due: x.due,
               notes: x.notes || '',
             })),
