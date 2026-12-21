@@ -59,7 +59,7 @@ export const updateStatus = handler(async (req) => {
   }
   return {...concealQuoteSop(quote,req.user),charges};
 });
-export const products = handler((req) => searchCommercialQuoteProducts(req.query.q, req.user));
+export const products = async(req,res,next)=>{try{res.set('Cache-Control','private, no-store').json(await searchCommercialQuoteProducts(req.query.q,req.user))}catch(error){next(error)}};
 export const customers = handler((req) => searchCommercialQuoteCustomers(req.query));
 
 function sendQuotePdf(res, document, disposition) {

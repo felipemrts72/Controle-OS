@@ -105,11 +105,12 @@ export function QuoteFormPage({ mode }) {
 
   useEffect(() => {
     if (!productQuery.trim()) { setProductResults([]); setProductActive(-1); return undefined; }
-    const timer = window.setTimeout(async () => {
-      try { setProductResults((await api.get('/commercial/quotes/products', { params: { q: productQuery } })).data); setProductActive(-1); }
-      catch { setProductResults([]); }
-    }, 180);
-    return () => window.clearTimeout(timer);
+    const request=new AbortController();
+    const timer=window.setTimeout(async()=>{
+      try {const response=await api.get('/commercial/quotes/products',{params:{q:productQuery},signal:request.signal});if(!request.signal.aborted){setProductResults(response.data);setProductActive(-1)}}
+      catch {if(!request.signal.aborted){setProductResults([]);toast.error('Não foi possível pesquisar os produtos comerciais. Tente novamente.')}}
+    },180);
+    return()=>{window.clearTimeout(timer);request.abort()};
   }, [productQuery]);
 
   useEffect(() => {

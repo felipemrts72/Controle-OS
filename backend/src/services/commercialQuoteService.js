@@ -257,7 +257,7 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
     const oldItem=previousQuantity.get(String(item.id));
     const unchanged=oldItem&&Number(oldItem.quantity)===Number(item.quantity)&&String(oldItem.product_id||'')===String(item.product_id||'')&&String(oldItem.commercial_product_id||'')===String(item.commercial_product_id||'')&&(!item.unit||item.unit===oldItem.measurement_unit_snapshot)&&(!item.commercial_product_id||oldItem.measurement_unit_snapshot===unit);
     if(!unchanged){
-      if(linked?.operational_product_id&&linked.operational_is_active===false)throw httpError(409,'Produto operacional inativo; revise o vínculo comercial.');
+      if(!item.commercial_product_id&&linked?.operational_product_id&&linked.operational_is_active===false)throw httpError(409,'Produto operacional inativo; revise o vínculo comercial.');
       if(linked && !linked.measurement_unit_code)throw httpError(409,'Regularize a unidade comercial do produto antes de uma nova operação.',{code:'COMMERCIAL_UNIT_REQUIRED',details:{commercial_product_id:item.commercial_product_id}});
       let configuredUnit;try{configuredUnit=await resolveMeasurementUnit(unit,client)}catch(error){if(item.commercial_product_id)throw httpError(409,'Regularize a unidade comercial do produto para continuar.',{code:'COMMERCIAL_UNIT_INVALID',details:{commercial_product_id:item.commercial_product_id}});throw error;}
       item.unit=configuredUnit.code;
@@ -1024,11 +1024,10 @@ export async function searchCommercialQuoteProducts(search = '', user = null) {
        LEFT JOIN product_catalogs catalog ON catalog.commercial_product_id=cp.id
        LEFT JOIN product_catalog_versions version ON version.id=catalog.active_version_id
        LEFT JOIN measurement_units mu ON mu.code=cp.measurement_unit_code
-       WHERE cp.is_active=TRUE AND (cp.operational_product_id IS NULL OR p.is_active=TRUE)
+       WHERE cp.is_active=TRUE
          AND ($1='' OR cp.name ILIKE $2 OR COALESCE(cp.commercial_code,'') ILIKE $2 OR cp.commercial_number::text ILIKE $2 OR COALESCE(cp.commercial_description,'') ILIKE $2)
      ) choices
-     ORDER BY origin_order,CASE WHEN LOWER(COALESCE(code,''))=LOWER($1) THEN 0 ELSE 1 END,name
-     LIMIT 40`,
+     ORDER BY origin_order,CASE WHEN LOWER(COALESCE(code,''))=LOWER($1) THEN 0 ELSE 1 END,name,id`,
     [term, `%${term}%`],
   );
   const canViewSop = user && hasPermission(user, 'commercial.catalog.sop.view');

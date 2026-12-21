@@ -1,0 +1,106 @@
+{
+  "queries": [
+    {
+      "term": "moinho",
+      "count": 38,
+      "codes": [
+        "6",
+        "7",
+        "15",
+        "33"
+      ]
+    },
+    {
+      "term": "H-5",
+      "count": 10,
+      "codes": [
+        "6",
+        "7",
+        "15",
+        "33"
+      ]
+    },
+    {
+      "term": "Moinho Universal H-5",
+      "count": 7,
+      "codes": [
+        "6",
+        "7",
+        "15",
+        "33"
+      ]
+    },
+    {
+      "term": "6",
+      "count": 52,
+      "codes": [
+        "6",
+        "15"
+      ]
+    },
+    {
+      "term": "7",
+      "count": 32,
+      "codes": [
+        "7"
+      ]
+    },
+    {
+      "term": "15",
+      "count": 5,
+      "codes": [
+        "15"
+      ]
+    },
+    {
+      "term": "33",
+      "count": 3,
+      "codes": [
+        "33"
+      ]
+    }
+  ],
+  "selection": [
+    {
+      "module": "quote",
+      "code": "6",
+      "selected": true
+    },
+    {
+      "module": "quote",
+      "code": "7",
+      "selected": true
+    },
+    {
+      "module": "quote",
+      "code": "15",
+      "selected": true
+    },
+    {
+      "module": "quote",
+      "code": "33",
+      "selected": true
+    },
+    {
+      "module": "pdv",
+      "code": "6",
+      "selected": true
+    },
+    {
+      "module": "pdv",
+      "code": "7",
+      "selected": true
+    },
+    {
+      "module": "pdv",
+      "code": "15",
+      "selected": true
+    },
+    {
+      "module": "pdv",
+      "code": "33",
+      "selected": true
+    }
+  ],
+  "realProductsUnchanged": true
+}
