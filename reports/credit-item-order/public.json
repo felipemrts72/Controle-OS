@@ -1,0 +1,11 @@
+{
+  "healthStatus": 200,
+  "health": {
+    "status": "ok"
+  },
+  "frontendStatus": 200,
+  "asset": "/assets/index-BX5cX26w.js",
+  "localAsset": "/assets/index-BX5cX26w.js",
+  "assetStatus": 200,
+  "sameBuild": true
+}
