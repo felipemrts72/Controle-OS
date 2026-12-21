@@ -615,6 +615,7 @@ export async function createDirectSale(body, user) {
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['pdv:' + body.request_id]);
     const existing = (await client.query('SELECT s.* FROM commercial_sales s JOIN commercial_quotes q ON q.id=s.commercial_quote_id WHERE q.pdv_request_id=$1', [body.request_id])).rows[0];
     if (existing) return existing;
+    if(!body.customer_id&&body.payment_methods.some(method=>bankPix(method)&&[method.payment_date,method.first_due_date,...(method.installments||[]).map(piece=>piece.due_date)].some(date=>String(date||'').slice(0,10)>commercialToday())))throw httpError(400,'Pix automático sem identificação aceita somente pagamento imediato. Para pagamento futuro, selecione um cliente e uma modalidade compatível.');
     const needsIdentity=body.payment_methods.some(method=>requiresIdentifiedCustomer(method));
     if(needsIdentity&&!body.customer_id)throw httpError(400,'Selecione um cliente identificado para cheques, boletos ou pagamentos futuros.',{code:'CHARGE_CUSTOMER_INCOMPLETE',details:{require_boleto:body.payment_methods.some(m=>m.method_type==='bank_slip'),missing:['cliente identificado']}});
     if (integrated&&body.customer_id) {

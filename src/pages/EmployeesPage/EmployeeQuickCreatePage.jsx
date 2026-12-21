@@ -31,6 +31,7 @@ const emptyForm = {
 
 export function EmployeeQuickCreatePage() {
   const user = getStoredUser();
+  const canIncomplete=canAccessPermission(user,'employees.incomplete.save');
   const canCreate = canAccessPermission(user, 'employees.create');
   const toast = useToast();
   const navigate = useNavigate();
@@ -170,10 +171,10 @@ export function EmployeeQuickCreatePage() {
                 <span className="field__label">Valor do vale alimentação</span>
                 <MoneyInput className="field__input" value={form.meal_allowance} onChange={value=>setForm(current=>({...current,meal_allowance:value}))} />
               </label>
-              <label className="field"><span className="field__label">Tipo de chave Pix *</span><select className="field__input" name="pix_key_type" value={form.pix_key_type} onChange={setField} required><option value="">Selecione</option>{pixTypes.map(type=><option key={type}>{type}</option>)}</select></label>
+              <label className="field"><span className="field__label">Tipo de chave Pix{!canIncomplete&&' *'}</span><select className="field__input" name="pix_key_type" value={form.pix_key_type} onChange={setField} required={!canIncomplete}><option value="">Selecione</option>{pixTypes.map(type=><option key={type}>{type}</option>)}</select></label>
               <label className="field">
-                <span className="field__label">Chave Pix *</span>
-                <input className="field__input" name="pix_key" inputMode={['CPF','CNPJ','Celular'].includes(form.pix_key_type)?'numeric':form.pix_key_type==='E-mail'?'email':'text'} value={form.pix_key} onChange={setField} required />
+                <span className="field__label">Chave Pix{!canIncomplete&&' *'}</span>
+                <input className="field__input" name="pix_key" inputMode={['CPF','CNPJ','Celular'].includes(form.pix_key_type)?'numeric':form.pix_key_type==='E-mail'?'email':'text'} value={form.pix_key} onChange={setField} required={!canIncomplete} />
               </label>
             </div>
           </section>
