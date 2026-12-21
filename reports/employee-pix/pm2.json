@@ -1,0 +1,16 @@
+[
+  {
+    "name": "controle-os-backend",
+    "status": "online",
+    "cwd": "C:\\Users\\Win 10\\.codex\\worktrees\\employees-anonymous-pix\\Controle-OS",
+    "script": "C:\\Users\\Win 10\\.codex\\worktrees\\employees-anonymous-pix\\Controle-OS\\backend\\src\\server.js",
+    "restarts": 1
+  },
+  {
+    "name": "controle-os-frontend",
+    "status": "online",
+    "cwd": "C:\\Users\\Win 10\\.codex\\worktrees\\employees-anonymous-pix\\Controle-OS",
+    "script": "C:\\Users\\Win 10\\.codex\\worktrees\\employees-anonymous-pix\\Controle-OS\\server.js",
+    "restarts": 1
+  }
+]

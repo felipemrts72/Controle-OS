@@ -1,0 +1,12 @@
+{
+  "backend": 200,
+  "frontend": 200,
+  "asset": "/assets/index-sYfKI1JF.js",
+  "sameBuild": true,
+  "employeeList": 200,
+  "indicators": 200,
+  "financialDefaultScope": "ativos e não desligados",
+  "unauthenticatedIndicators": 401,
+  "migration": "20261221_employee_insights_anonymous_pix.sql",
+  "anonymousPixEnabled": 0
+}

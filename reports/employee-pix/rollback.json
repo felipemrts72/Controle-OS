@@ -1,0 +1,12 @@
+[
+  {
+    "name": "controle-os-backend",
+    "cwd": "C:\\Users\\Win 10\\.codex\\worktrees\\credit-item-order\\Controle-OS",
+    "script": "C:\\Users\\Win 10\\.codex\\worktrees\\credit-item-order\\Controle-OS\\backend\\src\\server.js"
+  },
+  {
+    "name": "controle-os-frontend",
+    "cwd": "C:\\Users\\Win 10\\.codex\\worktrees\\credit-item-order\\Controle-OS",
+    "script": "C:\\Users\\Win 10\\.codex\\worktrees\\credit-item-order\\Controle-OS\\server.js"
+  }
+]
