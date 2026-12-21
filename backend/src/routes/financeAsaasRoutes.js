@@ -1,3 +1,4 @@
+import {activePixKeys} from '../services/anonymousAsaasPix.js';
 import express from 'express';
 import { randomBytes } from 'node:crypto';
 import { query, transaction } from '../database/pool.js';
@@ -20,6 +21,13 @@ const adapter=row=>asaasAdapter({...decryptFinancialSecret(row.credentials),envi
 const onlySandbox=row=>check(row.environment==='sandbox','Esta ação está disponível somente no Sandbox.',403);
 function taxId(){const digits=Array.from(randomBytes(9),n=>String(n%10)).join('');let n=digits;for(let length=9;length<11;length++){const sum=n.split('').reduce((a,d,i)=>a+Number(d)*(length+1-i),0);n+=String((sum*10)%11%10)}return n}
 
+asaasSetupRoutes.get('/:id/pix-keys',run(async req=>{const row=await connection(req.params.id);return (await activePixKeys(adapter(row))).map(key=>({key:key.key,type:key.type,status:key.status}));}));
+asaasSetupRoutes.put('/:id/anonymous-pix',run(async req=>{
+ const row=await connection(req.params.id),b=req.body||{};check(typeof b.enabled==='boolean','Informe a ativação do Pix sem identificação.');
+ if(b.enabled){check(row.tested_at,'Teste a integração antes de habilitar.');check(b.confirmed===true,'Confirme a habilitação e as permissões PIX_CREDIT:WRITE, PIX_ADDRESS_KEY:READ e PAYMENT:READ.');const keys=await activePixKeys(adapter(row));check(keys.some(x=>x.key===b.key),'Selecione uma chave Pix ativa desta conta e ambiente.');}
+ await query('INSERT INTO finance_asaas_preferences(integration_id,anonymous_pix_enabled,anonymous_pix_key) VALUES($1,$2,$3) ON CONFLICT(integration_id) DO UPDATE SET anonymous_pix_enabled=EXCLUDED.anonymous_pix_enabled,anonymous_pix_key=EXCLUDED.anonymous_pix_key,updated_at=now()',[row.id,b.enabled,b.enabled?b.key:null]);
+ await financeAudit({query},row.id,'anonymous_pix_configured',req.user,null,{enabled:b.enabled,environment:row.environment});return {message:b.enabled?'Configuração salva. Homologação bancária do QR Code ainda deve ser realizada no ambiente correspondente.':'Pix sem identificação desativado.'};
+}));
 asaasSetupRoutes.get('/:id/status',run(async req=>{
  const row=await connection(req.params.id);const hook=(await query('SELECT remote_id,url,email,configured_at,authenticated_at,validated_at,last_synced_at FROM finance_asaas_webhooks WHERE integration_id=$1',[row.id])).rows[0];
  const eventsState=(await query('SELECT max(received_at) last_received,max(processed_at) last_processed,count(*) FILTER(WHERE processed_at IS NULL)::int pending FROM finance_bank_events WHERE integration_id=$1',[row.id])).rows[0];

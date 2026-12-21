@@ -1,3 +1,4 @@
+import {validDate} from '../../../shared/calendar.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +19,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}
 const employeeFields = [
   'full_name', 'birth_date', 'cpf', 'rg', 'rg_issuer', 'rg_state', 'rg_issue_date', 'phone', 'alternate_phone',
   'email', 'pix_key', 'pix_key_type', 'marital_status', 'spouse_name', 'zip_code', 'street', 'address_number', 'complement', 'neighborhood',
-  'city', 'state', 'admission_date', 'job_title', 'sector_id', 'current_salary', 'meal_allowance', 'employment_status', 'notes',
+  'city', 'state', 'admission_date', 'job_title', 'sector_id', 'current_salary', 'meal_allowance', 'employment_status', 'termination_date', 'notes',
   'ctps_number', 'ctps_series', 'ctps_state', 'pis_pasep', 'voter_registration', 'voter_zone', 'voter_section',
   'military_certificate', 'registration_type', 'profile_completed',
 ];
@@ -221,6 +222,14 @@ function can(user, permission, manageFallback = false) {
   return hasPermission(user, permission) || (manageFallback && hasPermission(user, 'employees.manage'));
 }
 
+export function validateEmployeeTransition(payload,current=null){
+ const next={...current,...payload},day=value=>value instanceof Date?value.toISOString().slice(0,10):String(value).slice(0,10);
+ for(const key of ['admission_date','birth_date','termination_date','rg_issue_date'])if(payload[key]&&!validDate(day(payload[key])))throw httpError(400,'Data inválida.',{field:key});
+ if(next.employment_status&&!['ativo','afastado','desligado'].includes(next.employment_status))throw httpError(400,'Situação funcional inválida.');
+ if(next.employment_status==='desligado'&&(current?.employment_status!=='desligado'&&!payload.termination_date||current?.termination_date&&!next.termination_date))throw httpError(400,'Informe a data de desligamento.',{field:'termination_date'});
+ if(next.termination_date&&next.admission_date&&day(next.termination_date)<day(next.admission_date))throw httpError(400,'O desligamento não pode ser anterior à admissão.',{field:'termination_date'});
+}
+function validateEssential(payload){if(!payload.full_name||!payload.cpf)throw httpError(400,'Informe nome completo e CPF.');}
 function redactEmployee(row, user) {
   if (!row) return row;
   const result = { ...row };
@@ -277,10 +286,10 @@ export function employeeListFilters(query = {}) {
       params.push(`%${normalizeCpf(query.cpf) || ''}%`);
       filters.push(`e.cpf LIKE $${params.length}`);
     }
-    if (query.status) {
-      params.push(query.status);
-      filters.push(`e.employment_status = $${params.length}`);
-    }
+    if(query.status==='inativo')filters.push("e.employment_status='desligado'");
+    else if(query.status==='ativo')filters.push("e.employment_status IS DISTINCT FROM 'desligado'");
+    else if(query.status){params.push(query.status);filters.push('e.employment_status=$'+params.length)}
+    if(query.employment_status){params.push(query.employment_status);filters.push('e.employment_status=$'+params.length)}
     if (query.job_title) {
       params.push(query.job_title);
       filters.push(`e.job_title = $${params.length}`);
@@ -316,6 +325,13 @@ export function employeePage(query = {}) {
   return { page, pageSize, offset: (page - 1) * pageSize };
 }
 
+export function employeeOrder(query,user){
+ const fields={full_name:'e.full_name',job_title:'e.job_title',sector_name:'s.name',admission_date:'e.admission_date',termination_date:'e.termination_date',employment_status:'e.employment_status',status:"(e.employment_status='desligado')"};
+ if(can(user,'employees.salary.view'))fields.current_salary='e.current_salary';
+ if(can(user,'employees.meal_allowance.view'))fields.meal_allowance='e.meal_allowance';
+ const column=fields[query.sort||'full_name'];if(!column)throw httpError(403,'Ordenação indisponível.');
+ return column+' '+(query.direction==='desc'?'DESC':'ASC')+' NULLS LAST, e.full_name ASC, e.id ASC';
+}
 export async function listEmployees({ user, query }) {
   return transaction(async (client) => {
     const { params, where } = employeeListFilters(query);
@@ -327,12 +343,12 @@ export async function listEmployees({ user, query }) {
     const result = await client.query(
       `SELECT e.id, e.full_name, e.cpf, e.job_title, e.sector_id, s.name AS sector_name,
         s.is_active AS sector_is_active,
-        e.admission_date::text AS admission_date, e.employment_status, e.registration_type, e.profile_completed,
+        e.admission_date::text AS admission_date, e.termination_date::text AS termination_date, e.employment_status, e.registration_type, e.profile_completed,
         e.current_salary, e.meal_allowance, e.created_at
        FROM employees e
        LEFT JOIN sectors s ON s.id = e.sector_id
        WHERE ${where}
-       ORDER BY e.admission_date ASC NULLS LAST, e.full_name ASC, e.id ASC${limit}`,
+       ORDER BY ${employeeOrder(query,user)}${limit}`,
       values,
     );
     const rows = result.rows.map((row) => redactEmployee(row, user));
@@ -365,12 +381,14 @@ export async function createEmployee(body, user, { quick = false, complete = fal
     const payload = buildEmployeePayload(body, { quick });
     await assertValidSector(client, payload.sector_id);
     await applySalaryStandard(client,payload,null,user,body);
+    validateEmployeeTransition(payload);
+    if(can(user,'employees.incomplete.save'))validateEssential(payload);
     if (quick) {
-      validateQuickCreate(payload);
+      if(!can(user,'employees.incomplete.save'))validateQuickCreate(payload);
     } else {
       payload.registration_type = payload.registration_type || 'complete';
       payload.profile_completed = false;
-      if (complete) validateCompleteCreate(payload);
+      if (complete&&!can(user,'employees.incomplete.save')) validateCompleteCreate(payload);
     }
     payload.created_by = user.id;
     payload.updated_by = user.id;
@@ -399,6 +417,9 @@ export async function updateEmployee(id, body, user) {
   return transaction(async (client) => {
     const current = await fetchEmployee(client, id);
     const payload = buildEmployeePayload(body,{existing:current});
+    validateEmployeeTransition(payload,current);
+    if('cpf' in payload&&!payload.cpf&&current.cpf)throw httpError(400,'O CPF de identificação não pode ser removido.',{field:'cpf'});
+    if(!can(user,'employees.incomplete.save')&&current.profile_completed)validateCompleteCreate({...current,...payload});
     await assertValidSector(client, payload.sector_id, current.sector_id);
     await applySalaryStandard(client,payload,current,user,body);
     const salaryWasSent = Object.prototype.hasOwnProperty.call(payload, 'current_salary');
@@ -409,6 +430,7 @@ export async function updateEmployee(id, body, user) {
     delete payload.meal_allowance;
     delete payload.registration_type;
     delete payload.profile_completed;
+    if(can(user,'employees.incomplete.save')&&current.profile_completed&&getCompleteProfileMissing({...current,...payload},await getActiveDocumentTypes(client,id)).length)payload.profile_completed=false;
     payload.updated_by = user.id;
     payload.updated_at = new Date();
 
@@ -466,8 +488,8 @@ export async function updateEmployee(id, body, user) {
       entityType: 'employee',
       entityId: id,
       action: 'partial_update',
-      previousValue: { id, full_name: current.full_name },
-      newValue: { id, full_name: updated.rows[0].full_name, profile_completed: updated.rows[0].profile_completed },
+      previousValue: { id, full_name: current.full_name,employment_status:current.employment_status,termination_date:current.termination_date },
+      newValue: { id, full_name: updated.rows[0].full_name, profile_completed: updated.rows[0].profile_completed,employment_status:updated.rows[0].employment_status,termination_date:updated.rows[0].termination_date },
       userId: user.id,
     });
     return redactEmployee(updated.rows[0], user);
@@ -478,6 +500,9 @@ export async function completeEmployeeProfile(id, body, user) {
   return transaction(async (client) => {
     const current = await fetchEmployee(client, id);
     const payload = buildEmployeePayload(body,{existing:current});
+    validateEmployeeTransition(payload,current);
+    if('cpf' in payload&&!payload.cpf&&current.cpf)throw httpError(400,'O CPF de identificação não pode ser removido.',{field:'cpf'});
+    if(!can(user,'employees.incomplete.save')&&current.profile_completed)validateCompleteCreate({...current,...payload});
     await assertValidSector(client, payload.sector_id, current.sector_id);
     await applySalaryStandard(client,payload,current,user,body);
     const salaryWasSent = Object.prototype.hasOwnProperty.call(payload, 'current_salary');
@@ -570,20 +595,21 @@ export async function completeEmployeeProfile(id, body, user) {
   });
 }
 
-export async function updateEmployeeStatus(id, status, user) {
+export async function updateEmployeeStatus(id, status, user, terminationDate) {
   if (!['ativo', 'afastado', 'desligado'].includes(status)) throw httpError(400, 'Situação funcional inválida.');
   return transaction(async (client) => {
     const current = await fetchEmployee(client, id);
+    validateEmployeeTransition({employment_status:status,...(terminationDate!==undefined?{termination_date:terminationDate}:{})},current);
     const updated = await client.query(
-      `UPDATE employees SET employment_status = $1, updated_by = $2, updated_at = NOW() WHERE id = $3 RETURNING *`,
-      [status, user.id, id],
+      `UPDATE employees SET termination_date=COALESCE($4::date,termination_date), employment_status = $1, updated_by = $2, updated_at = NOW() WHERE id = $3 RETURNING *`,
+      [status, user.id, id, terminationDate||null],
     );
     await logAudit(client, {
       entityType: 'employee',
       entityId: id,
       action: 'status_update',
-      previousValue: { employment_status: current.employment_status },
-      newValue: { employment_status: status },
+      previousValue: { employment_status: current.employment_status,termination_date:current.termination_date },
+      newValue: { employment_status: status,termination_date:updated.rows[0].termination_date },
       userId: user.id,
     });
     return redactEmployee(updated.rows[0], user);

@@ -1,0 +1,18 @@
+[
+  {
+    "environment": "sandbox",
+    "enabled": false,
+    "activeKeyCount": 1,
+    "keyReadPermission": true,
+    "qrWritePermission": "Não comprovada sem emissão no ambiente correspondente",
+    "realQrCreated": false
+  },
+  {
+    "environment": "production",
+    "enabled": true,
+    "activeKeyCount": 2,
+    "keyReadPermission": true,
+    "qrWritePermission": "Não comprovada sem emissão no ambiente correspondente",
+    "realQrCreated": false
+  }
+]

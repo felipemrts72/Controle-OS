@@ -1,3 +1,4 @@
+import {requiresIdentifiedCustomer} from '../../shared/commercialCustomerRequirement.js';
 import {ItemOrderButtons} from './ItemOrderButtons.jsx';
 import {moveItem} from '../../shared/itemOrder.js';
 import { paymentSchedule } from '../../shared/paymentSchedule.js';
@@ -19,7 +20,7 @@ import './DirectSaleModal.css';
 const empty = () => ({ request_id: crypto.randomUUID(), customer_id: '', customer_name: '', items: [], payment_methods: [], delivery: { mode: 'retirada' }, notes: '' });
 const money = value => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Cuiaba' }).format(new Date());
-const methods = [['cash','Dinheiro'],['pix','Pix convencional'],['pix_dynamic','Pix dinâmico Asaas'],['debit_card','Cartão de débito'],['credit_card','Cartão de crédito'],['bank_slip','Boleto'],['check','Cheque'],['bank_transfer','Transferência']];
+const methods = [['cash','Dinheiro'],['pix','Pix convencional'],['pix_dynamic','Pix automático Asaas'],['debit_card','Cartão de débito'],['credit_card','Cartão de crédito'],['bank_slip','Boleto'],['check','Cheque'],['bank_transfer','Transferência']];
 const chargeMethods = new Set(['bank_slip','pix_dynamic']);
 
 export function DirectSaleModal({ onClose }) {
@@ -43,7 +44,7 @@ export function DirectSaleModal({ onClose }) {
   const knownWeight=useMemo(()=>form.items.reduce((sum,item)=>sum+(item.unit==='KG'?Number(String(item.quantity).replace(',','.')):item.unit_weight_kg==null||item.unit_weight_kg===''?0:Number(String(item.quantity).replace(',','.'))*Number(String(item.unit_weight_kg).replace(',','.'))),0),[form.items]);
   const unknownWeight=useMemo(()=>form.items.filter(item=>item.unit!=='KG'&&(item.unit_weight_kg==null||item.unit_weight_kg==='')).length,[form.items]);
   const integrated=form.payment_methods.some(method=>chargeMethods.has(method.method_type));
-  useEffect(()=>{if(!integrated)return;if(!form.customer_id){setEditorId('');return;}let active=true;api.get('/commercial/sales/pdv/customers/'+form.customer_id).then(r=>{if(!active)return;const c=r.data;if(!c.tax_id||form.payment_methods.some(m=>m.method_type==='bank_slip')&&(!c.zip_code||!c.address||!c.address_number||!c.neighborhood||!c.city||!c.state||(!c.phone&&!c.whatsapp&&!c.email)))setEditorId(c.id)}).catch(()=>{});return()=>{active=false}},[integrated,form.customer_id,form.payment_methods.some(method=>method.method_type==='bank_slip')]);
+  useEffect(()=>{if(!integrated||!form.customer_id)return;let active=true;api.get('/commercial/sales/pdv/customers/'+form.customer_id).then(r=>{if(!active)return;const c=r.data;if(!c.tax_id||form.payment_methods.some(m=>m.method_type==='bank_slip')&&(!c.zip_code||!c.address||!c.address_number||!c.neighborhood||!c.city||!c.state||(!c.phone&&!c.whatsapp&&!c.email)))setEditorId(c.id)}).catch(()=>{});return()=>{active=false}},[integrated,form.customer_id,form.payment_methods.some(method=>method.method_type==='bank_slip')]);
   const patch = values => setForm(current => ({...current,...values}));
   const updateItem = (index, values) => patch({items:form.items.map((item,i)=>i===index?{...item,...values}:item)});
   const addProduct = product => { if((!product.unit&&!product.measurement_unit_code)||product.unit_is_valid===false){if(canEditCatalog)setUnitRepair(product);else setError('Unidade comercial inválida. Solicite a correção a um usuário com permissão de edição do Catálogo.');return;} patch({items:[...form.items,{_row_key:crypto.randomUUID(),commercial_product_id:product.commercial_product_id,name:product.name,code:product.code,unit:product.unit||product.measurement_unit_code,unit_weight_kg:product.unit_weight_kg,quantity:'1',unit_price:String(product.reference_price||0),discount_amount:'0'}]});setSearch('');setProducts([]); };
@@ -58,7 +59,7 @@ export function DirectSaleModal({ onClose }) {
     if (!form.payment_methods.length) return setError('Informe a forma de pagamento.');
     const paid=form.payment_methods.reduce((sum,method)=>sum+Math.round(Number(method.amount||0)*100),0);
     if (paid!==Math.round(total*100)) return setError('A soma das condições de pagamento deve ser igual ao total da venda.');
-    if (form.payment_methods.some(method=>chargeMethods.has(method.method_type))&&!form.customer_id){setEditorId('');return setError('Complete o cliente para emitir a cobrança integrada.');}
+    if (form.payment_methods.some(method=>requiresIdentifiedCustomer(method))&&!form.customer_id){setEditorId('');return setError('Selecione um cliente identificado para cheques, boletos ou pagamentos futuros.');}
     for(const [index,payment] of form.payment_methods.entries())try{paymentSchedule(payment,Math.round(Number(payment.amount)*100),index)}catch(error){focusPayment(error.field);return setError(error.message)}
     setBusy(true);
     try { const response=await api.post('/commercial/sales/pdv',{...form,delivery:{...form.delivery,...(['transportadora','frota_propria'].includes(form.delivery.mode)&&form.delivery.estimated_weight_kg==null?{estimated_weight_kg:knownWeight,weight_missing_items:unknownWeight}:{})},items:form.items.map(item=>({...item,unit_weight_kg:item.commercial_product_id?undefined:item.unit_weight_kg})),customer_name:form.customer_id?undefined:'Consumidor padrão'});setResult(response.data);sessionStorage.removeItem('olimen-pdv-draft'); }

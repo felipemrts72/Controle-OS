@@ -1,3 +1,4 @@
+import {AsaasAnonymousPixSettings} from './AsaasAnonymousPixSettings.jsx';
 import {useEffect,useState} from 'react';
 import {api,apiErrorMessage} from '../services/api.js';
 import {MoneyInput,moneyDisplay} from './MoneyInput.jsx';
@@ -27,7 +28,7 @@ export function FinanceBankSettings({accounts}){
  async function perform(action,{next=step,refresh=true}={}){setBusy(true);setFeedback(null);try{const response=await action();if(refresh){await load();if(current?.id)await loadDetails(current.id)}setStep(next);setFeedback({step:next,type:'success',text:response?.data?.message||'Operação concluída.'});return response}catch(error){setFeedback({step,type:'error',text:apiErrorMessage(error)});return null}finally{setBusy(false)}}
  async function saveKey(event){event.preventDefault();setBusy(true);setFeedback(null);try{const response=await api.post('/finance/integrations',{account_id:accountId,provider:'asaas',environment,apiKey});setApiKey('');await load();await loadDetails(response.data.id,environment);setStep(3);setFeedback({step:3,type:'success',text:response.data.message||'Chave da API cadastrada.'})}catch(error){setFeedback({step:2,type:'error',text:apiErrorMessage(error)})}finally{setBusy(false)}}
  const blocker=blockers[step];
- return <section className="finance-integration"><header><h2>Asaas</h2><p>Configure boleto, Pix dinâmico e acompanhamento de recebimentos em etapas.</p></header>
+ return <section className="finance-integration">{current&&<AsaasAnonymousPixSettings integration={current} preferences={status?.prefs} onSaved={()=>loadDetails(current.id)}/>}<header><h2>Asaas</h2><p>Configure boleto, Pix dinâmico e acompanhamento de recebimentos em etapas.</p></header>
  <ol className="finance-steps" aria-label="Progresso da integração">{steps.map((name,index)=>{const state=index===step?'Atual':complete[index]?'Concluída':blockers[index]?'Bloqueada':'Pendente';return <li key={name}><button type="button" className={'finance-step finance-step--'+state.toLowerCase()} aria-current={index===step?'step':undefined} onClick={()=>go(index)}><span>{index+1}. {name}</span><small>{state}</small></button></li>})}</ol>
  <div className="panel finance-editor"><div className="finance-step-heading"><div><small>Etapa {step+1} de {steps.length}</small><h3>{steps[step]}</h3></div><span>{complete[step]?'Concluída':blocker?'Bloqueada':'Pendente'}</span></div>
  {step===5&&!blocker&&!complete[5]&&<p className="finance-step-note">Homologação pendente: confirme o recebimento de ao menos um boleto e um Pix, sem cobranças ou eventos aguardando sincronização.</p>}

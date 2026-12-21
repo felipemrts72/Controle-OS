@@ -4,7 +4,7 @@ import {hasPermission} from './permissionService.js';
 import {httpError} from '../utils/httpError.js';
 export async function commercialBankOptions(database=pool){
  return (await database.query(`SELECT i.id integration_id,a.id account_id,a.id,a.name,a.institution,i.environment,i.boleto_enabled,i.pix_enabled,a.default_boleto,a.default_pix,
- p.default_boleto_account_id,p.default_pix_account_id
+ p.default_boleto_account_id,p.default_pix_account_id,p.anonymous_pix_enabled,(p.anonymous_pix_key IS NOT NULL) anonymous_pix_configured
  FROM finance_integrations i JOIN finance_accounts a ON a.id=i.account_id
  LEFT JOIN finance_asaas_preferences p ON p.integration_id=i.id
  WHERE i.provider='asaas' AND i.environment='production' AND i.enabled AND i.production_authorized AND i.tested_at IS NOT NULL AND a.active ORDER BY a.name,i.id`)).rows;

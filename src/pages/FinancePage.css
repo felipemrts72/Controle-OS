@@ -27,3 +27,5 @@
 }
 
 .finance-page .finance-tools select { min-height: 44px; height: auto; line-height: 1.35; padding: 10px 30px 10px 10px; }
+
+.anonymous-pix-settings select{appearance:none;line-height:normal;min-height:44px;background-image:linear-gradient(45deg,transparent 50%,var(--color-text-muted) 50%),linear-gradient(135deg,var(--color-text-muted) 50%,transparent 50%);background-position:calc(100% - 19px) center,calc(100% - 14px) center;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}

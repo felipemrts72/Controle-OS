@@ -30,3 +30,6 @@ tmp/pdfs/
 
 # Capturas fictícias de cartão e ordenação
 tmp/credit-item-order/
+
+# Banco e capturas de homologação isolada
+tmp/employee-pix/

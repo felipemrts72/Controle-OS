@@ -1,3 +1,4 @@
+import {requiresIdentifiedCustomer} from '../../../shared/commercialCustomerRequirement.js';
 import {paymentSchedule} from '../../../shared/paymentSchedule.js';
 import { commercialBankOptions, chooseCommercialBank } from './commercialBankService.js';
 import { randomUUID, createHash } from 'node:crypto';
@@ -531,6 +532,7 @@ export async function reviseSale(id, op, b, u) {
           ],
         };
       });
+      check(s.customer_id||!pending.some(method=>requiresIdentifiedCustomer(method)),'Selecione um cliente identificado antes de negociar cheques, boletos ou pagamentos futuros.',409);
       const next = [...kept, ...pending];
       await db.query('UPDATE commercial_sales SET payment_methods_snapshot=$2 WHERE id=$1', [
         id,

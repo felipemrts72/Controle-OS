@@ -1,3 +1,4 @@
+import {commercialToday} from '../../../shared/commercialPayments.js';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Save, Upload } from 'lucide-react';
@@ -54,10 +55,11 @@ function RequiredMark() {
 
 export function EmployeeCreatePage() {
   const user = getStoredUser();
+  const canIncomplete=canAccessPermission(user,'employees.incomplete.save');
   const canCreate = canAccessPermission(user, 'employees.create');
   const toast = useToast();
   const navigate = useNavigate();
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(()=>({...emptyForm,meal_allowance:canIncomplete?'':'0',termination_date:''}));
   const [identityType, setIdentityType] = useState('RG');
   const [identityFile, setIdentityFile] = useState(null);
   const [addressFile, setAddressFile] = useState(null);
@@ -80,7 +82,7 @@ export function EmployeeCreatePage() {
     if(name==='cpf')value=formatCpf(value);
     if(name==='phone'||name==='alternate_phone')value=formatPhone(value);
     if(name==='pix_key')value=form.pix_key_type==='CPF'?formatCpf(value):form.pix_key_type==='CNPJ'?formatCnpj(value):form.pix_key_type==='Celular'?formatPhone(value):value;
-    setForm((current) => ({ ...current, [name]: value }));
+    setForm((current) => ({ ...current, [name]: value,...(name==='employment_status'&&value==='desligado'&&!current.termination_date?{termination_date:commercialToday()}:{}) }));
   }
 
   async function uploadDocument(employeeId, file, documentType) {
@@ -95,11 +97,11 @@ export function EmployeeCreatePage() {
 
   async function save(event) {
     event.preventDefault();
-    if (!identityFile) {
+    if (!canIncomplete&&!identityFile) {
       toast.error('Anexe RG ou CNH para concluir o cadastro completo.');
       return;
     }
-    if (!addressFile) {
+    if (!canIncomplete&&!addressFile) {
       toast.error('Anexe o comprovante de endereço.');
       return;
     }
@@ -109,10 +111,10 @@ export function EmployeeCreatePage() {
     try {
       const response = await api.post('/employees', form);
       createdEmployee = response.data;
-      await uploadDocument(createdEmployee.id, identityFile, identityType);
-      await uploadDocument(createdEmployee.id, addressFile, 'comprovante de endereço');
-      await api.post(`/employees/${createdEmployee.id}/complete-profile`, form);
-      toast.success('Funcionário cadastrado com ficha completa.');
+      if(identityFile)await uploadDocument(createdEmployee.id, identityFile, identityType);
+      if(addressFile)await uploadDocument(createdEmployee.id, addressFile, 'comprovante de endereço');
+      if(!canIncomplete)await api.post(`/employees/${createdEmployee.id}/complete-profile`, form);
+      toast.success(canIncomplete?'Funcionário salvo. Pendências podem ser completadas na ficha.':'Funcionário cadastrado com ficha completa.');
       navigate(`/funcionarios/${createdEmployee.id}`);
     } catch (error) {
       const suffix = createdEmployee?.id ? ' O funcionário foi salvo como ficha incompleta para evitar perda de dados.' : '';
@@ -130,7 +132,7 @@ export function EmployeeCreatePage() {
       <div className="page__header">
         <div>
           <h1 className="page__title">Novo funcionário</h1>
-          <p className="employees-page__subtitle">Preencha a ficha cadastral completa.</p>
+          <p className="employees-page__subtitle">{canIncomplete?'Nome e CPF são indispensáveis. Dados complementares podem ser concluídos depois.':'Preencha a ficha cadastral completa.'}</p>
         </div>
         <Link className="button" to="/funcionarios">Cancelar</Link>
       </div>
@@ -140,44 +142,44 @@ export function EmployeeCreatePage() {
           <h2>Dados pessoais</h2>
           <div className="form-grid">
             <label className="field"><span className="field__label">Nome completo <RequiredMark /></span><input className="field__input" name="full_name" value={form.full_name} onChange={setField} required /></label>
-            <label className="field"><span className="field__label">Data de nascimento <RequiredMark /></span><input className="field__input" name="birth_date" type="date" value={form.birth_date} onChange={setField} required /></label>
+            <label className="field"><span className="field__label">Data de nascimento {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="birth_date" type="date" value={form.birth_date} onChange={setField} required={!canIncomplete} /></label>
             <label className="field"><span className="field__label">CPF <RequiredMark /></span><input className="field__input" name="cpf" inputMode="numeric" value={form.cpf} onChange={setField} required /></label>
             <label className="field"><span className="field__label">RG</span><input className="field__input" name="rg" value={form.rg} onChange={setField} /></label>
             <label className="field"><span className="field__label">Órgão expedidor do RG</span><input className="field__input" name="rg_issuer" value={form.rg_issuer} onChange={setField} /></label>
             <label className="field"><span className="field__label">UF do RG</span><input className="field__input" name="rg_state" value={form.rg_state} onChange={setField} maxLength={2} /></label>
             <label className="field"><span className="field__label">Data de emissão do RG</span><input className="field__input" name="rg_issue_date" type="date" value={form.rg_issue_date} onChange={setField} /></label>
-            <label className="field"><span className="field__label">Telefone celular <RequiredMark /></span><input className="field__input" name="phone" inputMode="tel" value={form.phone} onChange={setField} required /></label>
+            <label className="field"><span className="field__label">Telefone celular {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="phone" inputMode="tel" value={form.phone} onChange={setField} required={!canIncomplete} /></label>
             <label className="field"><span className="field__label">Telefone alternativo</span><input className="field__input" name="alternate_phone" inputMode="tel" value={form.alternate_phone} onChange={setField} /></label>
             <label className="field"><span className="field__label">E-mail</span><input className="field__input" name="email" type="email" value={form.email} onChange={setField} /></label>
             <label className="field">
-              <span className="field__label">Estado civil <RequiredMark /></span>
-              <select className="field__input" name="marital_status" value={form.marital_status} onChange={setField} required>
+              <span className="field__label">Estado civil {!canIncomplete&&<RequiredMark />}</span>
+              <select className="field__input" name="marital_status" value={form.marital_status} onChange={setField} required={!canIncomplete}>
                 <option value="">Selecione</option>
                 {maritalStatusOptions.map((option) => <option key={option} value={option}>{option}</option>)}
               </select>
             </label>
-            {needsSpouse && <label className="field"><span className="field__label">Nome do cônjuge <RequiredMark /></span><input className="field__input" name="spouse_name" value={form.spouse_name} onChange={setField} required /></label>}
+            {needsSpouse && <label className="field"><span className="field__label">Nome do cônjuge {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="spouse_name" value={form.spouse_name} onChange={setField} required={!canIncomplete} /></label>}
           </div>
         </section>
 
         <section className="employees-page__section">
           <h2>Endereço</h2>
           <div className="form-grid">
-            <label className="field"><span className="field__label">CEP <RequiredMark /></span><input className="field__input" name="zip_code" value={form.zip_code} onChange={setField} required /></label>
-            <label className="field"><span className="field__label">Logradouro <RequiredMark /></span><input className="field__input" name="street" value={form.street} onChange={setField} required /></label>
-            <label className="field"><span className="field__label">Número <RequiredMark /></span><input className="field__input" name="address_number" value={form.address_number} onChange={setField} required /></label>
+            <label className="field"><span className="field__label">CEP {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="zip_code" value={form.zip_code} onChange={setField} required={!canIncomplete} /></label>
+            <label className="field"><span className="field__label">Logradouro {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="street" value={form.street} onChange={setField} required={!canIncomplete} /></label>
+            <label className="field"><span className="field__label">Número {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="address_number" value={form.address_number} onChange={setField} required={!canIncomplete} /></label>
             <label className="field"><span className="field__label">Complemento</span><input className="field__input" name="complement" value={form.complement} onChange={setField} /></label>
-            <label className="field"><span className="field__label">Bairro <RequiredMark /></span><input className="field__input" name="neighborhood" value={form.neighborhood} onChange={setField} required /></label>
-            <label className="field"><span className="field__label">Cidade <RequiredMark /></span><input className="field__input" name="city" value={form.city} onChange={setField} required /></label>
-            <label className="field"><span className="field__label">UF <RequiredMark /></span><input className="field__input" name="state" value={form.state} onChange={setField} maxLength={2} required /></label>
+            <label className="field"><span className="field__label">Bairro {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="neighborhood" value={form.neighborhood} onChange={setField} required={!canIncomplete} /></label>
+            <label className="field"><span className="field__label">Cidade {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="city" value={form.city} onChange={setField} required={!canIncomplete} /></label>
+            <label className="field"><span className="field__label">UF {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="state" value={form.state} onChange={setField} maxLength={2} required={!canIncomplete} /></label>
           </div>
         </section>
 
         <section className="employees-page__section">
           <h2>Dados trabalhistas</h2>
           <div className="form-grid">
-            <label className="field"><span className="field__label">Data de admissão <RequiredMark /></span><input className="field__input" name="admission_date" type="date" value={form.admission_date} onChange={setField} required /></label>
-            <label className="field"><span className="field__label">Cargo <RequiredMark /></span><input className="field__input" name="job_title" value={form.job_title} onChange={setField} required /></label>
+            <label className="field"><span className="field__label">Data de admissão {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="admission_date" type="date" value={form.admission_date} onChange={setField} required={!canIncomplete} /></label>
+            <label className="field"><span className="field__label">Cargo {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="job_title" value={form.job_title} onChange={setField} required={!canIncomplete} /></label>
             <label className="field">
               <span className="field__label">Setor</span>
               <select className="field__input" name="sector_id" value={form.sector_id} onChange={setField}>
@@ -185,24 +187,25 @@ export function EmployeeCreatePage() {
                 {sectors.map((sector) => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
               </select>
             </label>
-            <label className="field"><span className="field__label">Salário atual <RequiredMark /></span><MoneyInput className="field__input" value={form.current_salary} onChange={value=>setForm(current=>({...current,current_salary:value}))} required disabled={!!standard&&!canAccessPermission(user,'employees.salary_standards.manage')}/>{standard&&<small>Obtido do padrão de {standard.job_title} em {sectors.find(item=>item.id===standard.sector_id)?.name}.</small>}</label>
-            {standard&&canAccessPermission(user,'employees.salary_standards.manage')&&form.current_salary&&Number(form.current_salary)!==Number(standard.salary)&&<label className="field"><span className="field__label">Motivo da exceção salarial</span><input className="field__input" name="salary_exception_reason" value={form.salary_exception_reason||''} onChange={setField} required/></label>}
-            <label className="field"><span className="field__label">Vale alimentação <RequiredMark /></span><MoneyInput className="field__input" value={form.meal_allowance} onChange={value=>setForm(current=>({...current,meal_allowance:value}))} required /></label>
-            <label className="field"><span className="field__label">Tipo de chave Pix <RequiredMark /></span><select className="field__input" name="pix_key_type" value={form.pix_key_type} onChange={setField} required><option value="">Selecione</option>{pixTypes.map(type=><option key={type}>{type}</option>)}</select></label>
-            <label className="field"><span className="field__label">Chave Pix <RequiredMark /></span><input className="field__input" name="pix_key" inputMode={['CPF','CNPJ','Celular'].includes(form.pix_key_type)?'numeric':form.pix_key_type==='E-mail'?'email':'text'} value={form.pix_key} onChange={setField} required /></label>
+            <label className="field"><span className="field__label">Salário atual {!canIncomplete&&<RequiredMark />}</span><MoneyInput className="field__input" value={form.current_salary} onChange={value=>setForm(current=>({...current,current_salary:value}))} required={!canIncomplete} disabled={!!standard&&!canAccessPermission(user,'employees.salary_standards.manage')}/>{standard&&<small>Obtido do padrão de {standard.job_title} em {sectors.find(item=>item.id===standard.sector_id)?.name}.</small>}</label>
+            {standard&&canAccessPermission(user,'employees.salary_standards.manage')&&form.current_salary&&Number(form.current_salary)!==Number(standard.salary)&&<label className="field"><span className="field__label">Motivo da exceção salarial</span><input className="field__input" name="salary_exception_reason" value={form.salary_exception_reason||''} onChange={setField} required={!canIncomplete}/></label>}
+            <label className="field"><span className="field__label">Vale alimentação {!canIncomplete&&<RequiredMark />}</span><MoneyInput className="field__input" value={form.meal_allowance} onChange={value=>setForm(current=>({...current,meal_allowance:value}))} required={!canIncomplete} /></label>
+            <label className="field"><span className="field__label">Tipo de chave Pix {!canIncomplete&&<RequiredMark />}</span><select className="field__input" name="pix_key_type" value={form.pix_key_type} onChange={setField} required={!canIncomplete}><option value="">Selecione</option>{pixTypes.map(type=><option key={type}>{type}</option>)}</select></label>
+            <label className="field"><span className="field__label">Chave Pix {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="pix_key" inputMode={['CPF','CNPJ','Celular'].includes(form.pix_key_type)?'numeric':form.pix_key_type==='E-mail'?'email':'text'} value={form.pix_key} onChange={setField} required={!canIncomplete} /></label>
             <label className="field">
-              <span className="field__label">Situação funcional <RequiredMark /></span>
-              <select className="field__input" name="employment_status" value={form.employment_status} onChange={setField} required>
+              <span className="field__label">Situação funcional {!canIncomplete&&<RequiredMark />}</span>
+              <select className="field__input" name="employment_status" value={form.employment_status} onChange={setField} required={!canIncomplete}>
                 {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
+            {form.employment_status==='desligado'&&<label className="field"><span>Data de desligamento *</span><input className="field__input" type="date" name="termination_date" required min={form.admission_date||undefined} value={form.termination_date||''} onChange={setField}/></label>}
             <label className="field"><span className="field__label">CTPS número (opcional)</span><input className="field__input" name="ctps_number" value={form.ctps_number} onChange={setField} /></label>
             <label className="field"><span className="field__label">CTPS série (opcional)</span><input className="field__input" name="ctps_series" value={form.ctps_series} onChange={setField} /></label>
             <label className="field"><span className="field__label">CTPS UF (opcional)</span><input className="field__input" name="ctps_state" value={form.ctps_state} onChange={setField} maxLength={2} /></label>
             <label className="field"><span className="field__label">PIS/PASEP (opcional)</span><input className="field__input" name="pis_pasep" value={form.pis_pasep} onChange={setField} /></label>
-            <label className="field"><span className="field__label">Título de eleitor <RequiredMark /></span><input className="field__input" name="voter_registration" value={form.voter_registration} onChange={setField} required /></label>
-            <label className="field"><span className="field__label">Zona eleitoral <RequiredMark /></span><input className="field__input" name="voter_zone" value={form.voter_zone} onChange={setField} required /></label>
-            <label className="field"><span className="field__label">Seção eleitoral <RequiredMark /></span><input className="field__input" name="voter_section" value={form.voter_section} onChange={setField} required /></label>
+            <label className="field"><span className="field__label">Título de eleitor {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="voter_registration" value={form.voter_registration} onChange={setField} required={!canIncomplete} /></label>
+            <label className="field"><span className="field__label">Zona eleitoral {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="voter_zone" value={form.voter_zone} onChange={setField} required={!canIncomplete} /></label>
+            <label className="field"><span className="field__label">Seção eleitoral {!canIncomplete&&<RequiredMark />}</span><input className="field__input" name="voter_section" value={form.voter_section} onChange={setField} required={!canIncomplete} /></label>
             <label className="field"><span className="field__label">Certificado militar</span><input className="field__input" name="military_certificate" value={form.military_certificate} onChange={setField} /></label>
           </div>
           <label className="field">
@@ -215,19 +218,19 @@ export function EmployeeCreatePage() {
           <h2>Documentos obrigatórios</h2>
           <div className="form-grid">
             <label className="field">
-              <span className="field__label">Tipo de identificação <RequiredMark /></span>
+              <span className="field__label">Tipo de identificação {!canIncomplete&&<RequiredMark />}</span>
               <select className="field__input" value={identityType} onChange={(event) => setIdentityType(event.target.value)}>
                 <option value="RG">RG</option>
                 <option value="CNH">CNH</option>
               </select>
             </label>
             <label className="field">
-              <span className="field__label">Arquivo RG ou CNH <RequiredMark /></span>
-              <input className="field__input" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => setIdentityFile(event.target.files?.[0] || null)} required />
+              <span className="field__label">Arquivo RG ou CNH {!canIncomplete&&<RequiredMark />}</span>
+              <input className="field__input" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => setIdentityFile(event.target.files?.[0] || null)} required={!canIncomplete} />
             </label>
             <label className="field">
-              <span className="field__label">Comprovante de endereço <RequiredMark /></span>
-              <input className="field__input" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => setAddressFile(event.target.files?.[0] || null)} required />
+              <span className="field__label">Comprovante de endereço {!canIncomplete&&<RequiredMark />}</span>
+              <input className="field__input" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => setAddressFile(event.target.files?.[0] || null)} required={!canIncomplete} />
             </label>
           </div>
           <p className="employees-page__hint"><Upload size={16} /> Os arquivos são enviados para endpoint protegido após a criação do registro.</p>
@@ -237,7 +240,7 @@ export function EmployeeCreatePage() {
           <Link className="button" to="/funcionarios">Cancelar</Link>
           <button className="button button_primary" type="submit" disabled={saving}>
             <Save size={18} />
-            <span>{saving ? 'Salvando...' : 'Salvar funcionário completo'}</span>
+            <span>{saving ? 'Salvando...' : canIncomplete?'Salvar funcionário':'Salvar funcionário completo'}</span>
           </button>
         </div>
       </form>

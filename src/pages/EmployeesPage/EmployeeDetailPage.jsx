@@ -1,3 +1,4 @@
+import {commercialToday} from '../../../shared/commercialPayments.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Download, Save, Upload } from 'lucide-react';
@@ -16,7 +17,7 @@ const tabs = ['Resumo', 'Férias', 'Dados pessoais', 'Endereço', 'Dados trabalh
 const editableFields = [
   'full_name', 'birth_date', 'cpf', 'rg', 'rg_issuer', 'rg_state', 'rg_issue_date', 'phone', 'alternate_phone', 'email',
   'marital_status', 'spouse_name', 'zip_code', 'street', 'address_number', 'complement', 'neighborhood', 'city', 'state',
-  'admission_date', 'job_title', 'sector_id', 'current_salary', 'meal_allowance', 'pix_key', 'pix_key_type','employment_status', 'notes', 'ctps_number', 'ctps_series',
+  'admission_date', 'job_title', 'sector_id', 'current_salary', 'meal_allowance', 'pix_key', 'pix_key_type','employment_status', 'termination_date', 'notes', 'ctps_number', 'ctps_series',
   'ctps_state', 'pis_pasep', 'voter_registration', 'voter_zone', 'voter_section', 'military_certificate',
 ];
 
@@ -51,7 +52,7 @@ function SectionFields({ form, setField, disabled, fields }) {
           ) : field.type === 'textarea' ? (
             <textarea className="field__input" name={field.name} rows={4} value={form[field.name] || ''} onChange={setField} disabled={disabled} />
           ) : (
-            <input className="field__input" name={field.name} type={field.type || 'text'} inputMode={field.inputMode} maxLength={field.maxLength} value={form[field.name] || ''} onChange={setField} disabled={disabled||field.disabled} />
+            <input className="field__input" name={field.name} type={field.type || 'text'} inputMode={field.inputMode} maxLength={field.maxLength} value={form[field.name] || ''} onChange={setField} disabled={disabled||field.disabled} required={field.required} min={field.min} />
           )}
         </label>
       ))}
@@ -112,7 +113,7 @@ export function EmployeeDetailPage() {
     setEmployee(response.data);
     setForm({
       ...emptyEmployeeForm(),
-      ...Object.fromEntries(editableFields.map((field) => [field, ['birth_date', 'rg_issue_date', 'admission_date'].includes(field) ? toDateInput(response.data[field]) : field==='cpf'?maskCpfInput(response.data[field]):['phone','alternate_phone'].includes(field)?maskPhone(response.data[field]):response.data[field] ?? ''])),
+      ...Object.fromEntries(editableFields.map((field) => [field, ['birth_date', 'rg_issue_date', 'admission_date','termination_date'].includes(field) ? toDateInput(response.data[field]) : field==='cpf'?maskCpfInput(response.data[field]):['phone','alternate_phone'].includes(field)?maskPhone(response.data[field]):response.data[field] ?? ''])),
     });
     setSalaryForm((current) => ({ ...current, salary: response.data.current_salary ?? '' }));
     setMealForm((current) => ({ ...current, amount: response.data.meal_allowance ?? '' }));
@@ -144,7 +145,7 @@ export function EmployeeDetailPage() {
     const { name, value, type, checked } = event.target;
     if(name==='pix_key_type'){setForm(current=>({...current,pix_key_type:value,pix_key:''}));return}
     const masked=name==='cpf'?maskCpfInput(value):name==='phone'||name==='alternate_phone'?maskPhone(value):name==='pix_key'?form.pix_key_type==='CPF'?maskCpfInput(value):form.pix_key_type==='CNPJ'?formatCnpj(value):form.pix_key_type==='Celular'?maskPhone(value):value:value;
-    setForm((current) => ({ ...current, [name]: type === 'checkbox' ? checked : masked }));
+    setForm((current) => ({ ...current, [name]: type === 'checkbox' ? checked : masked,...(name==='employment_status'&&value==='desligado'&&current.employment_status!=='desligado'?{termination_date:commercialToday()}:{}) }));
   }
 
   function buildEmployeePayload() {
@@ -373,7 +374,7 @@ export function EmployeeDetailPage() {
           <h1 className="page__title">{employee.full_name}</h1>
           <div className="employees-page__meta">
             <span className={`employees-page__status employees-page__status_${employee.employment_status}`}>{statusLabels[employee.employment_status] || employee.employment_status}</span>
-            {!employee.profile_completed && <span className="employees-page__badge">Ficha incompleta</span>}
+            {!employee.profile_completed && <span className="employees-page__badge">Cadastro incompleto</span>}
           </div>
         </div>
         <div className="page__actions">
@@ -422,7 +423,7 @@ export function EmployeeDetailPage() {
           <div><span>CPF</span><strong>{formatCpf(employee.cpf)}</strong></div>
           <div><span>Cargo</span><strong>{employee.job_title || '-'}</strong></div>
           <div><span>Setor</span><strong>{employee.sector_name ? `${employee.sector_name}${employee.sector_is_active === false ? ' — inativo' : ''}` : 'Não informado'}</strong></div>
-          <div><span>Admissão</span><strong>{formatDate(employee.admission_date)}</strong></div>
+          {employee.employment_status==='desligado'&&<div><span>Desligamento</span><strong>{employee.termination_date?formatDate(employee.termination_date):'Não informado'}</strong></div>}<div><span>Admissão</span><strong>{formatDate(employee.admission_date)}</strong></div>
           <div><span>Salário atual</span><strong>{formatMoney(employee.current_salary)}</strong></div>
           {employee.salary_exception_reason&&<div><span>Regra salarial</span><strong>Personalizado · {employee.salary_exception_reason}</strong></div>}
           <div><span>Vale alimentação</span><strong>{formatMoney(employee.meal_allowance)}</strong></div>
@@ -480,6 +481,7 @@ export function EmployeeDetailPage() {
                 ...(canMealManage ? [{ name: 'meal_allowance', label: 'Vale-alimentação', type: 'money' }] : []),
                 { name: 'pix_key_type',label:'Tipo de chave Pix',type:'select',options:pixTypes },
                 { name: 'pix_key', label: 'Chave Pix',inputMode:['CPF','CNPJ','Celular'].includes(form.pix_key_type)?'numeric':form.pix_key_type==='E-mail'?'email':'text' },
+                ...(form.employment_status==='desligado'?[{name:'termination_date',label:'Data de desligamento',type:'date',min:form.admission_date||undefined,required:employee.employment_status!=='desligado'}]:[]),
                 { name: 'employment_status', label: 'Situação funcional', type: 'select', options: Object.entries(statusLabels).map(([value, label]) => ({ value, label })) },
                 { name: 'ctps_number', label: 'CTPS número (opcional)' },
                 { name: 'ctps_series', label: 'CTPS série (opcional)' },

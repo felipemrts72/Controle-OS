@@ -1,0 +1,13 @@
+{
+  "environment": "sandbox",
+  "productionRequests": 0,
+  "paymentSimulated": false,
+  "bankPaymentConfirmed": false,
+  "stage": "query",
+  "qrCreated": true,
+  "returnedIdentity": true,
+  "singlePaymentConfirmed": true,
+  "expirationReturned": true,
+  "paymentQueryConfirmed": true,
+  "invalidationConfirmed": true
+}

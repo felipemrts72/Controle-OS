@@ -1,3 +1,4 @@
+import {employeeIndicators} from '../services/employeeIndicators.js';
 import express, { Router } from 'express';
 import * as payments from '../controllers/employeePaymentController.js';
 import * as compensation from '../controllers/employeeCompensationController.js';
@@ -70,6 +71,7 @@ employeeRoutes.get('/compensation/report', compensation.report);
 employeeRoutes.get('/compensation/report-pdf', compensation.pdf);
 employeeRoutes.post('/:id/compensation', compensation.update);
 
+employeeRoutes.get('/indicators', requirePermission('employees.view'), requirePermission('employees.indicators.view'), respond(req=>employeeIndicators(req.user,req.query)));
 employeeRoutes.get('/', requirePermission('employees.view'), index);
 employeeRoutes.get('/report-pdf', requirePermission('employees.view'), requirePermission('employees.profile.print'), listReportPdf);
 employeeRoutes.get('/report-excel', requirePermission('employees.view'), requirePermission('employees.profile.print'), listReportExcel);

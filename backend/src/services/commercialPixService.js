@@ -17,7 +17,7 @@ export async function regenerateCommercialPix(saleId,chargeId,user){
  // Reconcile the old bank object; a visual timer is never proof of cancellation.
  await query('UPDATE finance_charges SET next_attempt=now() WHERE id=$1',[charge.id]);await processCharge(charge.id);
  charge=(await query('SELECT * FROM finance_charges WHERE id=$1',[charge.id])).rows[0];
- if(charge.status!=='cancelled'||charge.external_id&&charge.external_status!=='DELETED')throw httpError(409,['received','confirmed','review'].includes(charge.status)?'O Pix possui pagamento confirmado ou em conferência. Não será emitida outra cobrança.':'Cancelamento ainda não confirmado pela instituição. Aguarde a conferência.');
+ if(charge.status!=='cancelled'||charge.anonymous_pix&&charge.attempted_at&&!charge.pix_invalidated_at||!charge.anonymous_pix&&charge.external_id&&charge.external_status!=='DELETED')throw httpError(409,['received','confirmed','review'].includes(charge.status)?'O Pix possui pagamento confirmado ou em conferência. Não será emitida outra cobrança.':'Cancelamento ainda não confirmado pela instituição. Aguarde a conferência.');
  const option=chooseCommercialBank(await commercialBankOptions(),'PIX');
  const replacement=await requestCharge(saleId,{installment:charge.installment,method:'PIX',integration_id:option.integration_id,confirmed:true,commercial:true,pix_window:true,replaces_charge_id:charge.id},user);
  await processCharge(replacement.id);return {charges:await commercialSaleCharges(saleId)};

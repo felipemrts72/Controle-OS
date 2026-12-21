@@ -1,3 +1,4 @@
+import {processAnonymousPix} from './anonymousAsaasPix.js';
 import {assertCommercialChargeAccess} from './commercialChargeAuthorization.js';
 import {hasPermission} from './permissionService.js';
 import { boletoInstructions } from './boletoInstructions.js';
@@ -27,8 +28,10 @@ export async function requestCharge(saleId,b,user){return transaction(async db=>
  if(current)return current;
  if(b.replaces_charge_id){const replacement=(await db.query('SELECT id FROM finance_charges WHERE replaces_charge_id=$1',[b.replaces_charge_id])).rows[0];if(replacement)return replacement;}
  if(b.automatic===true){const cancelled=(await db.query("SELECT id FROM finance_charges WHERE sale_id=$1 AND installment=$2 AND status='cancelled' ORDER BY created_at DESC LIMIT 1",[saleId,b.installment])).rows[0];if(cancelled)return cancelled;}
- const result=(await db.query(`INSERT INTO finance_charges(sale_id,installment,account_id,integration_id,method,amount,due_on,actor,pix_expires_at,replaces_charge_id)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $9::boolean THEN now()+interval '5 minutes' ELSE NULL END,$10) RETURNING id`,[saleId,b.installment,integration.account_id,integration.id,b.method,slot.remaining,slot.due,user.id,b.method==='PIX'&&b.pix_window===true,b.replaces_charge_id||null])).rows[0];
+ const anonymous=b.method==='PIX'&&!sale.customer_id;
+ if(anonymous){check(sale.origin==='pdv'&&b.pix_window===true,'Pix sem identificação disponível apenas para vendas imediatas no PDV.',409);const pref=(await db.query('SELECT anonymous_pix_enabled,anonymous_pix_key FROM finance_asaas_preferences WHERE integration_id=$1',[integration.id])).rows[0];check(pref?.anonymous_pix_enabled&&pref.anonymous_pix_key,'Configure o Pix automático sem identificação na Asaas antes de finalizar.',409);}
+ const result=(await db.query(`INSERT INTO finance_charges(sale_id,installment,account_id,integration_id,method,amount,due_on,actor,pix_expires_at,replaces_charge_id,anonymous_pix)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $9::boolean THEN now()+interval '5 minutes' ELSE NULL END,$10,$11) RETURNING id`,[saleId,b.installment,integration.account_id,integration.id,b.method,slot.remaining,slot.due,user.id,b.method==='PIX'&&b.pix_window===true,b.replaces_charge_id||null,anonymous])).rows[0];
  await financeAudit(db,saleId,'charge_requested',user,null,{...result,installment:b.installment});return result;
 })}
 
@@ -56,17 +59,18 @@ export async function processCharge(chargeId=null){
  try{
   const integration=(await client.query(`SELECT DISTINCT i.* FROM finance_integrations i JOIN finance_charges c ON c.integration_id=i.id
    WHERE i.enabled AND i.provider='asaas' AND i.environment='production' AND i.production_authorized AND (i.boleto_enabled OR i.pix_enabled)
-   AND c.next_attempt<=now() AND c.status IN ('queued','uncertain','failed','issued','cancel_pending','processing','confirmed','cancelled') AND ($1::uuid IS NULL OR c.id=$1) LIMIT 1`,[chargeId])).rows[0];
+   AND c.next_attempt<=now() AND (c.status IN ('queued','uncertain','failed','issued','cancel_pending','processing','confirmed','cancelled') OR c.anonymous_pix AND c.status='received') AND ($1::uuid IS NULL OR c.id=$1) LIMIT 1`,[chargeId])).rows[0];
   if(!integration)return;
   if(!(await client.query('SELECT pg_try_advisory_lock(hashtext($1)) locked',['finance:'+integration.id])).rows[0].locked)return;
   locked=integration.id;
   const c=(await client.query(`SELECT *,due_on::text FROM finance_charges WHERE integration_id=$1 AND next_attempt<=now()
-   AND status IN ('queued','uncertain','failed','issued','cancel_pending','processing','confirmed','cancelled') AND ($2::uuid IS NULL OR id=$2) ORDER BY next_attempt LIMIT 1`,[integration.id,chargeId])).rows[0];
+   AND (status IN ('queued','uncertain','failed','issued','cancel_pending','processing','confirmed','cancelled') OR anonymous_pix AND status='received') AND ($2::uuid IS NULL OR id=$2) ORDER BY next_attempt LIMIT 1`,[integration.id,chargeId])).rows[0];
   if(!c)return;
   const api=asaasAdapter({...decryptFinancialSecret(integration.credentials),environment:integration.environment});
   let payment;
   const pixExpired=Boolean(c.pix_expires_at)&&new Date(c.pix_expires_at).getTime()<=Date.now();
   try{
+   if(c.anonymous_pix){await processAnonymousPix(client,c,integration,api,settleCharge);return;}
    if(c.external_id)payment=await api.get(c.external_id);
    else{
     const found=await api.find(c.id);check(!found.hasMore&&found.data.length<=1,'Mais de uma cobrança localizada para a referência.',409);

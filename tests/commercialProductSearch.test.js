@@ -24,8 +24,9 @@ test('pesquisa comercial ignora situação operacional, retorna todos os resulta
   const noCatalog=all.find(row=>row.commercial_product_id!==linked.id);assert.equal(noCatalog.reference_price,null);assert.equal(noCatalog.product_catalog_id,null);
   const edited=token+' Renomeado H-5';await client.query('UPDATE commercial_products SET name=$2 WHERE id=$1',[linked.id,edited]);await client.query('UPDATE product_catalogs SET reference_price=150.00 WHERE commercial_product_id=$1',[linked.id]);
   const fresh=(await searchCommercialQuoteProducts(edited,user))[0];assert.equal(fresh.name,edited);assert.equal(Number(fresh.reference_price),150);
+  const customer=(await client.query("INSERT INTO customers(name,normalized_name,person_type) VALUES('Cliente de teste','cliente de teste','individual') RETURNING id")).rows[0];
   for(const product of [linked,{id:noCatalog.commercial_product_id}]){
-   const input={quote_date:'2026-12-18',items:[{commercial_product_id:product.id,quantity:'1',unit_price:product.id===linked.id?'150.00':'100.00',discount_amount:'0'}],delivery:{mode:'retirada'}};
+   const input={customer_id:customer.id,quote_date:'2026-12-18',items:[{commercial_product_id:product.id,quantity:'1',unit_price:product.id===linked.id?'150.00':'100.00',discount_amount:'0'}],delivery:{mode:'retirada'}};
    const quote=await createCommercialQuote(input,user);assert.equal(quote.items[0].commercial_product_id,product.id);
    const sale=await createDirectSale({...input,request_id:randomUUID(),payment_methods:[{method_type:'cash',amount:input.items[0].unit_price,payment_date:'2099-01-01'}]},user);assert.ok(sale.id);
    assert.equal((await client.query('SELECT count(*)::int n FROM internal_orders WHERE commercial_sale_id=$1',[sale.id])).rows[0].n,0);

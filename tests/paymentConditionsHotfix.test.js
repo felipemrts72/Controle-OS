@@ -37,7 +37,8 @@ test('orçamentos reais reproduzidos com dados fictícios: salvar, editar, dupli
  try{
   await prepareSellerPayments(client);const actor=(await client.query('SELECT id FROM users WHERE is_active LIMIT 1')).rows[0].id;
   const user={id:actor,permissions:['commercial.quotes.create','commercial.quotes.edit','commercial.quotes.approve','commercial.quotes.view','commercial.sales.create']};
-  const base=total=>({quote_date:commercialToday(),customer_name:'Cliente fictício hotfix',delivery:{mode:'retirada'},items:[{name:'Item fictício '+randomUUID(),unit:'UN',quantity:'1',unit_price:total,discount_amount:'0',save_product:false}]});
+  const fictitiousCustomer=(await client.query("INSERT INTO customers(name,normalized_name,person_type) VALUES('Cliente fictício identificado','cliente ficticio identificado','individual') RETURNING id")).rows[0].id;
+  const base=total=>({customer_id:fictitiousCustomer,quote_date:commercialToday(),customer_name:'Cliente fictício hotfix',delivery:{mode:'retirada'},items:[{name:'Item fictício '+randomUUID(),unit:'UN',quantity:'1',unit_price:total,discount_amount:'0',save_product:false}]});
   const cases=[
    [{method_type:'pix',amount:'100.00',installments:[]}],
    [{method_type:'check',amount:'100.00',installments:[],first_due_date:'2027-02-19'}],

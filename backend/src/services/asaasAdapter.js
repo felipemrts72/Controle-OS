@@ -11,6 +11,10 @@ export function asaasAdapter({environment,apiKey},transport=fetch){
     return response.json();
   }
   return {
+    pixKeys:(offset=0)=>request('/pix/addressKeys?status=ACTIVE&limit=100&offset='+offset),
+    createStaticPix:data=>request('/pix/qrCodes/static','POST',data),
+    deleteStaticPix:id=>request('/pix/qrCodes/static/'+encodeURIComponent(id),'DELETE'),
+    staticPixPayments:id=>request('/payments?pixQrCodeId='+encodeURIComponent(id)+'&limit=100'),
     test:()=>request('/customers?limit=1'),
     customers:tax=>request('/customers?cpfCnpj='+encodeURIComponent(tax)),
     customer:id=>request('/customers/'+encodeURIComponent(id)),

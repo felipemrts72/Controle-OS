@@ -112,7 +112,7 @@ export async function update(req, res, next) {
 
 export async function updateStatus(req, res, next) {
   try {
-    res.json(await updateEmployeeStatus(req.params.id, req.body.status, req.user));
+    res.json(await updateEmployeeStatus(req.params.id, req.body.status, req.user, req.body.termination_date));
   } catch (error) { next(error); }
 }
 

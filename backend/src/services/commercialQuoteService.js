@@ -1,3 +1,4 @@
+import {requiresIdentifiedCustomer} from '../../../shared/commercialCustomerRequirement.js';
 import { paymentSchedule, paymentNames } from '../../../shared/paymentSchedule.js';
 import { recordImmediateSaleReceipts } from './immediateSaleReceipts.js';
 import {commercialToday,paymentFields} from '../../../shared/commercialPayments.js';
@@ -614,7 +615,9 @@ export async function createDirectSale(body, user) {
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['pdv:' + body.request_id]);
     const existing = (await client.query('SELECT s.* FROM commercial_sales s JOIN commercial_quotes q ON q.id=s.commercial_quote_id WHERE q.pdv_request_id=$1', [body.request_id])).rows[0];
     if (existing) return existing;
-    if (integrated) {
+    const needsIdentity=body.payment_methods.some(method=>requiresIdentifiedCustomer(method));
+    if(needsIdentity&&!body.customer_id)throw httpError(400,'Selecione um cliente identificado para cheques, boletos ou pagamentos futuros.',{code:'CHARGE_CUSTOMER_INCOMPLETE',details:{require_boleto:body.payment_methods.some(m=>m.method_type==='bank_slip'),missing:['cliente identificado']}});
+    if (integrated&&body.customer_id) {
       if (!body.customer_id) throw httpError(400,'Selecione um cliente identificado para cobrança integrada.');
       const customer=(await client.query('SELECT * FROM customers WHERE id=$1 AND is_active=true',[body.customer_id])).rows[0];
       if (!customer) throw httpError(400,'Cliente não encontrado ou inativo.');
@@ -626,8 +629,9 @@ export async function createDirectSale(body, user) {
     const payment_methods=body.payment_methods.map(method=>{
       if(method.method_type!=='bank_slip'&&!bankPix(method))return method;
       const boleto=method.method_type==='bank_slip';if(boleto&&!method.first_due_date&&!method.installments?.[0]?.due_date)throw httpError(400,'Informe o primeiro vencimento do boleto.');const choice=chooseCommercialBank(integrations,boleto?'BOLETO':'PIX',method.bank_account_id||null,user);
+      if(!body.customer_id&&(!choice.anonymous_pix_enabled||!choice.anonymous_pix_configured))throw httpError(409,'Pix automático sem identificação indisponível. Configure a chave Pix na integração Asaas ou selecione um cliente identificado.');
       const count=boleto?(Number.parseInt(method.installment_count,10)||1):1;
-      return {...method,is_dynamic_pix:!boleto,installment_count:count,method_type:boleto?'bank_slip':'pix',description:boleto?'Boleto':'Pix dinâmico Asaas',installments:Array.from({length:count},(_,index)=>({...method.installments?.[index],bank_account_id:choice.account_id}))};
+      return {...method,is_dynamic_pix:!boleto,installment_count:count,method_type:boleto?'bank_slip':'pix',description:boleto?'Boleto':!body.customer_id?'Pix automático Asaas':'Pix dinâmico Asaas',installments:Array.from({length:count},(_,index)=>({...method.installments?.[index],bank_account_id:choice.account_id}))};
     });
     const quote = await createQuoteInTransaction(client, { ...body,payment_methods, manufacturing_enabled: false, delivery: body.delivery || { mode: 'retirada' } }, user, body.request_id);
     for(const item of quote.items||[]){
@@ -873,6 +877,9 @@ export async function changeCommercialQuoteStatus(id, newStatus, user, options =
     if (newStatus === 'approved' && current.status !== 'approved') {
       if (typeof options.manufacture !== 'boolean' || options.confirmed !== true) throw httpError(400, 'Confirme a conversão em venda com ou sem fabricação.');
       if (!options.expected_updated_at || new Date(options.expected_updated_at).getTime() !== new Date(current.updated_at).getTime()) throw httpError(409, 'O orçamento foi atualizado. Reabra a confirmação.');
+      const future=(await client.query("SELECT m.method_type,m.payment_date::text,m.first_due_date::text,m.is_dynamic_pix FROM commercial_quote_payment_methods m WHERE m.commercial_quote_id=$1",[id])).rows.some(method=>requiresIdentifiedCustomer(method));
+      if(future&&!options.customer_id&&!current.customer_id)throw httpError(400,'Selecione um cliente identificado para cheques, boletos ou pagamentos futuros.',{code:'CHARGE_CUSTOMER_INCOMPLETE',details:{missing:['cliente identificado']}});
+      if(future&&options.customer_id&&!current.customer_id){const customer=(await client.query('SELECT * FROM customers WHERE id=$1 AND is_active=true',[options.customer_id])).rows[0];if(!customer)throw httpError(400,'Cliente não encontrado ou inativo.');saleCustomer=buildCustomerSnapshot(customer);}
       const integrated=(await client.query(`SELECT COALESCE(i.payment_type,m.method_type) method FROM commercial_quote_payment_methods m LEFT JOIN commercial_quote_installments i ON i.payment_method_id=m.id WHERE m.commercial_quote_id=$1 AND (COALESCE(i.payment_type,m.method_type)='bank_slip' OR (COALESCE(i.payment_type,m.method_type)='pix' AND (i.bank_account_id IS NOT NULL OR m.is_dynamic_pix)))`,[id])).rows;
       if(integrated.length){
         assertCommercialChargeAccess(user);
