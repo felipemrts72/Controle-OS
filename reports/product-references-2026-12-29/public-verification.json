@@ -1,0 +1,70 @@
+{
+  "checked_at": "2026-12-29T18:58:28.119Z",
+  "origin": "https://os.torneadorauniversal.com.br",
+  "asset": "/assets/index-btrfiBss.js",
+  "checks": [
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/products/reference-options?q=H6",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/commercial/catalog?reference=none&search=&sort=code_desc&limit=1",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/commercial/catalog/products/b41abf21-3325-476d-9532-46f5342abe17",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/products/reference-options?q=H6",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/commercial/catalog?reference=none&search=&sort=code_desc&limit=1",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/commercial/catalog/products/b41abf21-3325-476d-9532-46f5342abe17",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/products/reference-options?q=H6",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/catalog?reference=none&search=&sort=code_desc&limit=1",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/catalog/products/b41abf21-3325-476d-9532-46f5342abe17",
+      "status": 200
+    }
+  ],
+  "anonymous_access_blocked": true,
+  "migration": "20261229_product_references.sql",
+  "read_only": true
+}

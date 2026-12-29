@@ -1,6 +1,6 @@
 # Produtos de referência — Etapa 1
 
-Implementação preparada sobre develop 576ac9d, em worktree separado. As alterações locais anteriores do diretório principal foram preservadas.
+Implementação publicada no commit fe0bd8c, enviado para develop, a partir da revisão 576ac9d, em worktree separado. As alterações locais anteriores do diretório principal foram preservadas.
 
 ## Funcionalidades
 
@@ -27,7 +27,7 @@ O status identificou três divergências históricas de checksum em 20261117_emp
 - Regressões relacionadas: 28 testes passaram em productEditing, productTree, catalogQuickProduct, commercialOperationalProducts, commercialQuantity e nos dois casos compatíveis de catalogConsolidation. Após os últimos ajustes de integração, os seis testes de productTree/catalogQuickProduct/commercialOperationalProducts foram executados novamente e passaram.
 - Três casos antigos de catalogConsolidation falham também na revisão anterior de produção 576ac9d, com os mesmos erros: expectativas de criação implícita de gêmeo e cadastro rápido sem unidade. Não foram alterados nesta etapa.
 - Build de produção aprovado; aviso existente de chunk grande. git diff --check aprovado.
-- Verificação pública e revisão publicada: consultar public-verification.json e o histórico Git deste relatório após a troca dos processos.
+- Publicação verificada em 29/12/2026 às 18:58 UTC: backend direto (3333), frontend/proxy (4173) e domínio público retornaram HTTP 200 para saúde, seletor e catálogo. Acesso anônimo ao seletor retornou 401. O asset público /assets/index-btrfiBss.js coincide com o build local. Ambos os processos PM2 estão online no worktree product-references-release; configuração salva com pm2 save. Evidências em public-verification.json e deployment.json.
 
 ## Como começar
 
