@@ -1,0 +1,19 @@
+{
+  "checked_at": "2026-12-29T21:32:08.139Z",
+  "commit": "3310621c70caf3e823450d54b3e8572ba50b31a1",
+  "pm2_saved": true,
+  "processes": [
+    {
+      "name": "controle-os-backend",
+      "status": "online",
+      "cwd": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\reference-p0-release",
+      "script": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\reference-p0-release\\backend\\src\\server.js"
+    },
+    {
+      "name": "controle-os-frontend",
+      "status": "online",
+      "cwd": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\reference-p0-release",
+      "script": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\reference-p0-release\\server.js"
+    }
+  ]
+}

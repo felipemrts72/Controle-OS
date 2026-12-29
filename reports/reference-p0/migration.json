@@ -1,0 +1,82 @@
+{
+  "filename": "20261229_commercial_reference_confirmation.sql",
+  "checked_at": "2026-12-29T21:32:04.885Z",
+  "backup": {
+    "bytes": 205334947,
+    "sha256": "85f1bec7a84a3d2a2aa0b8a55280be500a4bd1df6081fd079a7f2bfad9b74c29",
+    "verified_toc": true
+  },
+  "before": {
+    "products": {
+      "rows": 229,
+      "checksum": "ec3d9ba32b423bda98abd4d72fd0642b"
+    },
+    "commercial_products": {
+      "rows": 155,
+      "checksum": "73433c05d863a0a77b2a0afa94e79f09"
+    },
+    "product_reference_identities": {
+      "rows": 13,
+      "checksum": "2c00e3923c1d994df6c72e6b6dabfd38"
+    },
+    "product_reference_links": {
+      "rows": 11,
+      "checksum": "57739f4774733f8ce1df095cfc13de78"
+    },
+    "product_catalogs": {
+      "rows": 153,
+      "checksum": "adf3c7ca3f4ebff34a8dc5a41c849c35"
+    },
+    "measurement_units": {
+      "rows": 26,
+      "checksum": "739848fa95084324d0d7b3ba4128680a"
+    },
+    "product_components": {
+      "rows": 57,
+      "checksum": "eafd30ccee1dc1a7f6c0923e3b06f9f1"
+    },
+    "product_tree_nodes": {
+      "rows": 38,
+      "checksum": "9c595d279556c058c7ae990ffc865533"
+    }
+  },
+  "after": {
+    "products": {
+      "rows": 229,
+      "checksum": "ec3d9ba32b423bda98abd4d72fd0642b"
+    },
+    "commercial_products": {
+      "rows": 155,
+      "checksum": "73433c05d863a0a77b2a0afa94e79f09"
+    },
+    "product_reference_identities": {
+      "rows": 13,
+      "checksum": "2c00e3923c1d994df6c72e6b6dabfd38"
+    },
+    "product_reference_links": {
+      "rows": 11,
+      "checksum": "57739f4774733f8ce1df095cfc13de78"
+    },
+    "product_catalogs": {
+      "rows": 153,
+      "checksum": "adf3c7ca3f4ebff34a8dc5a41c849c35"
+    },
+    "measurement_units": {
+      "rows": 26,
+      "checksum": "739848fa95084324d0d7b3ba4128680a"
+    },
+    "product_components": {
+      "rows": 57,
+      "checksum": "eafd30ccee1dc1a7f6c0923e3b06f9f1"
+    },
+    "product_tree_nodes": {
+      "rows": 38,
+      "checksum": "9c595d279556c058c7ae990ffc865533"
+    }
+  },
+  "original_data_unchanged": true,
+  "confirmed": {
+    "configurations": 13,
+    "links": 11
+  }
+}

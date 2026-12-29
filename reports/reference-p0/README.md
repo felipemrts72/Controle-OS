@@ -44,3 +44,13 @@ Os vínculos comerciais/operacionais de **80** e **58** têm descrições incomp
 Evidências finais: `migration.json` (backup e preservação), `deployment.json` (commit e PM2) e `public.json` (bundle e validação pública). As alterações do diretório principal permanecem preservadas; correção em worktree isolado.
 
 Após publicar, **atualizar a aba do sistema** para carregar o novo bundle e os novos tokens de confirmação. Seleções abertas na versão anterior devem ser refeitas.
+
+## Resultado confirmado em produção
+
+Código publicado em develop: **3310621**. Verificação pública concluída em **2026-12-29T21:32:18.693Z**, com o asset **/assets/index-CwT_fSJq.js** idêntico byte a byte ao build local. Backend direto, proxy/frontend e domínio público passaram em 32 verificações dirigidas. Ambos os processos PM2 estão online no worktree reference-p0-release, com configuração salva e uploads/ambiente preservados.
+
+O H-3.5 retornou os códigos comerciais **154, 104, 70, 79, 81, 153, 65, 17, 67, 155, 66**. Os códigos **80 e 58 foram excluídos** da seleção por ausência de confirmação comercial própria. Os modais reais de orçamento e PDV, em WebKit/iPad vertical, selecionaram os 11 registros spare_part e passaram pela revalidação do servidor antes de inclusão apenas em rascunhos locais descartáveis. Nenhum orçamento ou venda foi salvo e não houve operação bancária ou de estoque.
+
+A migration registrou 13 configurações e 11 vínculos comerciais comprovados pela auditoria. As 13 identidades compartilhadas, 11 vínculos originais, 155 produtos comerciais, 229 produtos operacionais, 153 catálogos, 26 unidades e as duas tabelas de árvore/componentes mantiveram exatamente as contagens e checksums anteriores. Não houve correção cadastral de 80, 58 ou 79.
+
+Backup privado verificado: pre-reference-p0-2026-12-29T21-21-52-568Z.dump, 205.334.947 bytes, em tmp/db-backups deste worktree; hash e preservação registrados em migration.json.
