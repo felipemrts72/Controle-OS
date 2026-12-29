@@ -1,4 +1,5 @@
 import {catalogReferenceCondition} from './productReferenceService.js';
+import {createHash} from 'node:crypto';
 import {requiresIdentifiedCustomer} from '../../../shared/commercialCustomerRequirement.js';
 import { paymentSchedule, paymentNames } from '../../../shared/paymentSchedule.js';
 import { recordImmediateSaleReceipts } from './immediateSaleReceipts.js';
@@ -1044,13 +1045,14 @@ export async function searchCommercialQuoteProducts(search = '', user = null, re
        SELECT cp.id,cp.id AS commercial_product_id,NULL::uuid AS product_id,'commercial'::text AS origin_type,
         COALESCE(cp.commercial_number::text,NULLIF(cp.commercial_code,'')) AS code,cp.name,cp.measurement_unit_code AS unit,(mu.code IS NOT NULL AND mu.is_active) AS unit_is_valid,
         p.internal_code,p.unit_weight_kg,cp.operational_product_id,cp.commercial_description AS description,
-        rl.relationship_type,rl.default_quantity,
+        rl.relationship_type,rl.default_quantity,rc.confirmed_at AS reference_confirmed_at,rc.revision AS reference_confirmation_revision,
         catalog.reference_price,catalog.id AS product_catalog_id,catalog.active_version_id AS product_catalog_version_id,
         catalog.sop_discount_type,catalog.sop_discount_value,version.version_number AS catalog_version_number,
         version.commercial_title AS catalog_title,0 AS origin_order
        FROM commercial_products cp
        LEFT JOIN products p ON p.id=cp.operational_product_id
-       LEFT JOIN product_reference_links rl ON rl.product_identity_id=COALESCE(cp.operational_product_id,cp.id) AND rl.reference_id=$3::uuid
+       LEFT JOIN commercial_reference_links rl ON rl.commercial_product_id=cp.id AND rl.reference_id=$3::uuid
+       LEFT JOIN commercial_reference_configurations rc ON rc.commercial_product_id=cp.id
        LEFT JOIN product_catalogs catalog ON catalog.commercial_product_id=cp.id
        LEFT JOIN product_catalog_versions version ON version.id=catalog.active_version_id
        LEFT JOIN measurement_units mu ON mu.code=cp.measurement_unit_code
@@ -1063,10 +1065,29 @@ export async function searchCommercialQuoteProducts(search = '', user = null, re
     [term, `%${term}%`,reference&&reference!=='none'?reference:null],
   );
   const canViewSop = user && hasPermission(user, 'commercial.catalog.sop.view');
-  return result.rows.map((row) => ({ ...row, catalog_configured: Boolean(row.product_catalog_id),
+  return result.rows.map((row) => ({ ...row, reference_selection_token:row.relationship_type?createHash('sha256').update(JSON.stringify([reference,row.commercial_product_id,row.relationship_type,row.default_quantity,row.unit,row.reference_price,row.code,row.name,row.operational_product_id,row.reference_confirmed_at,row.reference_confirmation_revision])).digest('hex'):undefined, catalog_configured: Boolean(row.product_catalog_id),
     sop_minimum_price: canViewSop ? calculateSop(row.reference_price,row.sop_discount_type,row.sop_discount_value)?.minimum_price || null : undefined,
     sop_discount_type: canViewSop ? row.sop_discount_type : undefined,
     sop_discount_value: canViewSop ? row.sop_discount_value : undefined }));
+}
+
+export async function validateCommercialReferenceSelection(body,user){
+  const reference=String(body.reference_id||'');
+  if(reference==='none'||!reference)throw httpError(400,'Selecione o produto de referência exato.');
+  catalogReferenceCondition(reference);
+  if(!Array.isArray(body.items)||!body.items.length||body.items.length>1000)throw httpError(400,'Seleção de produtos inválida.');
+  const rows=await searchCommercialQuoteProducts('',user,reference,true),byId=new Map(rows.map(row=>[row.commercial_product_id,row]));
+  const units=(await pool.query('SELECT code,is_fractional,commercial_precision FROM measurement_units WHERE code=ANY($1::text[])',[[...new Set(rows.map(row=>row.unit))]])).rows;
+  const byUnit=new Map(units.map(unit=>[unit.code,unit])),seen=new Set(),items=[];
+  for(const selected of body.items){
+    const row=byId.get(selected.commercial_product_id);
+    if(!row||seen.has(row.commercial_product_id)||!selected.reference_selection_token||selected.reference_selection_token!==row.reference_selection_token)
+      throw httpError(409,'A seleção contém relacionamentos comerciais ausentes ou alterados. Reabra o modal e selecione os produtos novamente.',{code:'COMMERCIAL_REFERENCE_SELECTION_STALE'});
+    if(!row.unit_is_valid||!byUnit.has(row.unit))throw httpError(409,'Regularize a unidade comercial antes de incluir '+row.name+'.');
+    let quantity;try{quantity=normalizeCommercialQuantity(selected.quantity,byUnit.get(row.unit));}catch(error){throw httpError(400,error.message)}
+    seen.add(row.commercial_product_id);items.push({...row,quantity});
+  }
+  return {items};
 }
 
 export function concealQuoteSop(quote, user) {

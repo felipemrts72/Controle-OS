@@ -288,9 +288,8 @@ export async function updateCommercialProduct(id, payload, user) {
       [normalized.name, normalized.commercialCode, normalized.isActive, normalized.commercialDescription,
         normalized.operationalProductId, user.id, id,unit],
     );
-    const adoptedReference=await reconcileReferenceIdentity(client,id,current.operational_product_id,normalized.operationalProductId);
-    const referencePayload=adoptedReference?{...payload,reference_revision:String(payload.reference_revision||0).replace(adoptedReference.oldId+':',adoptedReference.newId+':')}:payload;
-    await saveReferenceState(client,'commercial',id,referencePayload,user);
+    await reconcileReferenceIdentity(client,id,current.operational_product_id,normalized.operationalProductId);
+    await saveReferenceState(client,'commercial',id,payload,user);
     const existing = (await client.query('SELECT * FROM product_catalogs WHERE commercial_product_id=$1 FOR UPDATE', [id])).rows[0];
     if(normalized.operationalProductId&&normalized.operationalProductId!==current.operational_product_id){await client.query('UPDATE product_catalogs SET product_id=$1,updated_by=$2,updated_at=NOW() WHERE commercial_product_id=$3',[normalized.operationalProductId,user.id,id]);}
     await upsertCommercialBase(client, id, { ...payload, commercial_description: normalized.commercialDescription }, user, existing);

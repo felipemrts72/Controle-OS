@@ -8,6 +8,7 @@ import {
   listCommercialQuotes,
   searchCommercialQuoteCustomers,
   searchCommercialQuoteProducts,
+  validateCommercialReferenceSelection,
   updateCommercialQuote,
   concealQuoteSop,
 } from '../services/commercialQuoteService.js';
@@ -106,3 +107,5 @@ export async function pdf(req, res, next) {
     next(error);
   }
 }
+
+export const validateReferenceProducts=async(req,res,next)=>{try{res.set('Cache-Control','private, no-store').json(await validateCommercialReferenceSelection(req.body,req.user))}catch(error){next(error)}};

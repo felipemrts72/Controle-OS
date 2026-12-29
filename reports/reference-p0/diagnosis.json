@@ -1,0 +1,694 @@
+{
+  "checked_at": "2026-12-29T21:27:24.975Z",
+  "read_only": true,
+  "products": [
+    {
+      "id": "42495ec2-cd35-47ac-9d81-633c6727dc08",
+      "commercial_number": "58",
+      "name": "Britador 30 - 20 com motor eletrico 10 CV",
+      "operational_product_id": "7bf63d1b-2932-4449-bc70-de0730e7b605",
+      "operational_name": "Telhado Completo Universal H-3.5",
+      "internal_code": "58",
+      "operational_active": true,
+      "is_active": true
+    },
+    {
+      "id": "cdb79c70-d88a-44f7-8d44-7c6410f114d2",
+      "commercial_number": "66",
+      "name": "Telhado Completo Universal H-3.5",
+      "operational_product_id": "7bf63d1b-2932-4449-bc70-de0730e7b605",
+      "operational_name": "Telhado Completo Universal H-3.5",
+      "internal_code": "58",
+      "operational_active": true,
+      "is_active": true
+    },
+    {
+      "id": "e79f18a7-b212-489c-9cd3-d1121e0817e0",
+      "commercial_number": "70",
+      "name": "Eixo Universal H-3.5 com rolamentos",
+      "operational_product_id": "2b100719-fa46-472c-ad50-8d0d2c3a886a",
+      "operational_name": "Eixo Universal H-3.5 com rolamentos",
+      "internal_code": "11",
+      "operational_active": true,
+      "is_active": true
+    },
+    {
+      "id": "5c8692ae-93fb-4395-9971-9173da5ff6c4",
+      "commercial_number": "79",
+      "name": "Lateral Superior Média para Universal H-3.5",
+      "operational_product_id": "162af0a3-7b3c-4f9b-bf45-88b92efea6a5",
+      "operational_name": "Lateral Superior Grande para Universal H-3.5",
+      "internal_code": "80",
+      "operational_active": true,
+      "is_active": true
+    },
+    {
+      "id": "fd9816d6-c9de-4e84-b039-04912b51db3b",
+      "commercial_number": "80",
+      "name": "Alimentador para britador",
+      "operational_product_id": "162af0a3-7b3c-4f9b-bf45-88b92efea6a5",
+      "operational_name": "Lateral Superior Grande para Universal H-3.5",
+      "internal_code": "80",
+      "operational_active": true,
+      "is_active": true
+    },
+    {
+      "id": "875445b6-b58b-46ad-80a9-31466cb81796",
+      "commercial_number": "81",
+      "name": "Lateral Superior Pequena para Universal H-3.5",
+      "operational_product_id": "4d156c96-832c-4751-9667-c1ca55a4d5df",
+      "operational_name": "Lateral Superior Pequena para Universal H-3.5",
+      "internal_code": "81",
+      "operational_active": true,
+      "is_active": true
+    },
+    {
+      "id": "dfb96267-9f34-42da-91a6-3b1dcafd53cb",
+      "commercial_number": "104",
+      "name": "35 Parafusos P/ Revestimento (Universal H-3.5)",
+      "operational_product_id": null,
+      "operational_name": null,
+      "internal_code": null,
+      "operational_active": null,
+      "is_active": true
+    },
+    {
+      "id": "a2d192bf-7e90-4e15-9d1c-db37ba22a6fe",
+      "commercial_number": "154",
+      "name": "3 Parafusos P/ Queixo (Universal H-3.5)",
+      "operational_product_id": "46d266f9-a351-4935-adeb-7aa6683ba95e",
+      "operational_name": "Parafusos P/ Queixo (3 unidades)",
+      "internal_code": "712",
+      "operational_active": true,
+      "is_active": true
+    }
+  ],
+  "refs": [
+    {
+      "id": "8e92828b-1948-4c6b-a9fc-784c14e01af7",
+      "operational_product_id": "8e92828b-1948-4c6b-a9fc-784c14e01af7",
+      "commercial_product_id": null,
+      "revision": 2,
+      "is_reference": true,
+      "operational_name": "Moinho Universal H-6 caixa alta",
+      "commercial_name": null
+    },
+    {
+      "id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "operational_product_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "commercial_product_id": null,
+      "revision": 1,
+      "is_reference": true,
+      "operational_name": "Moinho Universal H-3.5",
+      "commercial_name": null
+    }
+  ],
+  "links": [
+    {
+      "product_identity_id": "162af0a3-7b3c-4f9b-bf45-88b92efea6a5",
+      "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "relationship_type": "spare_part",
+      "default_quantity": "2.000000",
+      "notes": null,
+      "commercial_number": null,
+      "commercial_name": null,
+      "operational_name": "Lateral Superior Grande para Universal H-3.5"
+    },
+    {
+      "product_identity_id": "2b100719-fa46-472c-ad50-8d0d2c3a886a",
+      "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "relationship_type": "spare_part",
+      "default_quantity": "1.000000",
+      "notes": null,
+      "commercial_number": null,
+      "commercial_name": null,
+      "operational_name": "Eixo Universal H-3.5 com rolamentos"
+    },
+    {
+      "product_identity_id": "46d266f9-a351-4935-adeb-7aa6683ba95e",
+      "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "relationship_type": "spare_part",
+      "default_quantity": "1.000000",
+      "notes": null,
+      "commercial_number": null,
+      "commercial_name": null,
+      "operational_name": "Parafusos P/ Queixo (3 unidades)"
+    },
+    {
+      "product_identity_id": "4d156c96-832c-4751-9667-c1ca55a4d5df",
+      "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "relationship_type": "spare_part",
+      "default_quantity": "2.000000",
+      "notes": null,
+      "commercial_number": null,
+      "commercial_name": null,
+      "operational_name": "Lateral Superior Pequena para Universal H-3.5"
+    },
+    {
+      "product_identity_id": "7bf63d1b-2932-4449-bc70-de0730e7b605",
+      "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "relationship_type": "spare_part",
+      "default_quantity": "1.000000",
+      "notes": null,
+      "commercial_number": null,
+      "commercial_name": null,
+      "operational_name": "Telhado Completo Universal H-3.5"
+    },
+    {
+      "product_identity_id": "dfb96267-9f34-42da-91a6-3b1dcafd53cb",
+      "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "relationship_type": "spare_part",
+      "default_quantity": "1.000000",
+      "notes": null,
+      "commercial_number": "104",
+      "commercial_name": "35 Parafusos P/ Revestimento (Universal H-3.5)",
+      "operational_name": null
+    }
+  ],
+  "historical_updates": [
+    {
+      "id": "af1cbde7-6085-42a7-8488-0d7d9ec1e3dd",
+      "created_at": "2026-09-14T15:55:33.002Z",
+      "entity_id": "fd9816d6-c9de-4e84-b039-04912b51db3b",
+      "action": "update",
+      "previous_operational_product_id": null,
+      "operational_product_id": "162af0a3-7b3c-4f9b-bf45-88b92efea6a5"
+    },
+    {
+      "id": "6740e584-fd0a-46b6-af4b-78ec53620884",
+      "created_at": "2026-09-14T15:59:59.159Z",
+      "entity_id": "42495ec2-cd35-47ac-9d81-633c6727dc08",
+      "action": "update",
+      "previous_operational_product_id": null,
+      "operational_product_id": "7bf63d1b-2932-4449-bc70-de0730e7b605"
+    },
+    {
+      "id": "60e99e81-f1c3-45ac-9f68-a1a99d14cb87",
+      "created_at": "2026-11-23T20:23:12.415Z",
+      "entity_id": "fd9816d6-c9de-4e84-b039-04912b51db3b",
+      "action": "update",
+      "previous_operational_product_id": "162af0a3-7b3c-4f9b-bf45-88b92efea6a5",
+      "operational_product_id": "162af0a3-7b3c-4f9b-bf45-88b92efea6a5"
+    },
+    {
+      "id": "5e843897-5c0a-4347-9ee8-41d163c00811",
+      "created_at": "2026-12-15T21:25:38.505Z",
+      "entity_id": "fd9816d6-c9de-4e84-b039-04912b51db3b",
+      "action": "update",
+      "previous_operational_product_id": "162af0a3-7b3c-4f9b-bf45-88b92efea6a5",
+      "operational_product_id": "162af0a3-7b3c-4f9b-bf45-88b92efea6a5"
+    },
+    {
+      "id": "24f2ccbf-585d-4c09-a474-4fd89091d162",
+      "created_at": "2026-12-17T00:47:32.514Z",
+      "entity_id": "fd9816d6-c9de-4e84-b039-04912b51db3b",
+      "action": "commercial_units_regularized"
+    },
+    {
+      "id": "6fc12eb0-cb3e-403a-9f6a-3afaefb89a04",
+      "created_at": "2026-12-17T00:47:32.514Z",
+      "entity_id": "42495ec2-cd35-47ac-9d81-633c6727dc08",
+      "action": "commercial_units_regularized"
+    }
+  ],
+  "confirmed_saves": [
+    {
+      "id": "d674911f-e06c-42d7-a333-0f0bc07671c9",
+      "created_at": "2026-12-29T19:34:46.296Z",
+      "identity_id": "8e92828b-1948-4c6b-a9fc-784c14e01af7",
+      "is_reference": true,
+      "reference_links": [],
+      "commercial_saves": [
+        {
+          "id": "16f806aa-6a88-4e0f-9237-a73482640964",
+          "new": {
+            "name": "Moinho Universal H-6 Caixa Alta",
+            "is_active": true,
+            "measurement_unit_code": "UN",
+            "operational_product_id": "8e92828b-1948-4c6b-a9fc-784c14e01af7"
+          }
+        }
+      ]
+    },
+    {
+      "id": "9d491593-1168-4689-a38e-d5bd21aca2de",
+      "created_at": "2026-12-29T19:36:11.591Z",
+      "identity_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "is_reference": true,
+      "reference_links": [],
+      "commercial_saves": [
+        {
+          "id": "bfb54546-8d3f-4403-9ada-128f64fceb74",
+          "new": {
+            "name": "Moinho Universal H-3.5",
+            "is_active": true,
+            "measurement_unit_code": "UN",
+            "operational_product_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21"
+          }
+        }
+      ]
+    },
+    {
+      "id": "21503fb7-dcc6-4371-a285-358a2c326abb",
+      "created_at": "2026-12-29T19:36:42.641Z",
+      "identity_id": "162af0a3-7b3c-4f9b-bf45-88b92efea6a5",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "2",
+          "relationship_type": "spare_part"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "5c8692ae-93fb-4395-9971-9173da5ff6c4",
+          "new": {
+            "name": "Lateral Superior Média para Universal H-3.5",
+            "is_active": true,
+            "measurement_unit_code": "UN",
+            "operational_product_id": "162af0a3-7b3c-4f9b-bf45-88b92efea6a5"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fc59b54f-536e-4212-bba9-b098164126b9",
+      "created_at": "2026-12-29T19:36:52.266Z",
+      "identity_id": "162af0a3-7b3c-4f9b-bf45-88b92efea6a5",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "2",
+          "relationship_type": "spare_part",
+          "product_identity_id": "162af0a3-7b3c-4f9b-bf45-88b92efea6a5"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "5c8692ae-93fb-4395-9971-9173da5ff6c4",
+          "new": {
+            "name": "Lateral Superior Média para Universal H-3.5",
+            "is_active": true,
+            "measurement_unit_code": "UN",
+            "operational_product_id": "162af0a3-7b3c-4f9b-bf45-88b92efea6a5"
+          }
+        }
+      ]
+    },
+    {
+      "id": "1059a5c6-9094-421b-ae83-de8678caf82e",
+      "created_at": "2026-12-29T19:37:29.143Z",
+      "identity_id": "4d156c96-832c-4751-9667-c1ca55a4d5df",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "2",
+          "relationship_type": "spare_part"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "875445b6-b58b-46ad-80a9-31466cb81796",
+          "new": {
+            "name": "Lateral Superior Pequena para Universal H-3.5",
+            "is_active": true,
+            "measurement_unit_code": "UN",
+            "operational_product_id": "4d156c96-832c-4751-9667-c1ca55a4d5df"
+          }
+        }
+      ]
+    },
+    {
+      "id": "50ea242c-e7c6-42a0-91f7-1cdce5841ffa",
+      "created_at": "2026-12-29T19:38:03.529Z",
+      "identity_id": "2a2c2d76-82ef-49a9-b911-14a9de03026f",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "2",
+          "relationship_type": "spare_part"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "cb1bfbda-95bf-407f-a457-11efeafe0730",
+          "new": {
+            "name": "Meia Lua grande para Universal H-3.5",
+            "is_active": true,
+            "measurement_unit_code": "PC",
+            "operational_product_id": "2a2c2d76-82ef-49a9-b911-14a9de03026f"
+          }
+        }
+      ]
+    },
+    {
+      "id": "58773a64-48f0-498b-880d-5ac3e29cbfd3",
+      "created_at": "2026-12-29T19:38:47.469Z",
+      "identity_id": "2a2c2d76-82ef-49a9-b911-14a9de03026f",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "2",
+          "relationship_type": "spare_part",
+          "product_identity_id": "2a2c2d76-82ef-49a9-b911-14a9de03026f"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "cb1bfbda-95bf-407f-a457-11efeafe0730",
+          "new": {
+            "name": "Meia Lua grande para Universal H-3.5",
+            "is_active": true,
+            "measurement_unit_code": "UN",
+            "operational_product_id": "2a2c2d76-82ef-49a9-b911-14a9de03026f"
+          }
+        }
+      ]
+    },
+    {
+      "id": "e6df10a0-ac5b-4c12-900d-3bb01bf4c718",
+      "created_at": "2026-12-29T19:39:40.874Z",
+      "identity_id": "7bf63d1b-2932-4449-bc70-de0730e7b605",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "1",
+          "relationship_type": "spare_part"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "cdb79c70-d88a-44f7-8d44-7c6410f114d2",
+          "new": {
+            "name": "Telhado Completo Universal H-3.5",
+            "is_active": true,
+            "measurement_unit_code": "UN",
+            "operational_product_id": "7bf63d1b-2932-4449-bc70-de0730e7b605"
+          }
+        }
+      ]
+    },
+    {
+      "id": "4857fce8-6770-4477-a939-8b5039923ccb",
+      "created_at": "2026-12-29T19:40:35.842Z",
+      "identity_id": "2b100719-fa46-472c-ad50-8d0d2c3a886a",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "1",
+          "relationship_type": "spare_part"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "e79f18a7-b212-489c-9cd3-d1121e0817e0",
+          "new": {
+            "name": "Eixo Universal H-3.5 com rolamentos",
+            "is_active": true,
+            "measurement_unit_code": "UN",
+            "operational_product_id": "2b100719-fa46-472c-ad50-8d0d2c3a886a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "87e7b8e6-be35-4f72-bc87-146d59865059",
+      "created_at": "2026-12-29T19:40:58.010Z",
+      "identity_id": "1099daa1-c9cc-47fe-9b43-490a709012f5",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "1",
+          "relationship_type": "spare_part"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "24961356-9d62-41d2-b2ef-d7f8e4412f3a",
+          "new": {
+            "name": "Queixo P/ Universal H-3.5 Liso",
+            "is_active": true,
+            "measurement_unit_code": "UN",
+            "operational_product_id": "1099daa1-c9cc-47fe-9b43-490a709012f5"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ef539117-e016-43d4-b60a-3922d8073893",
+      "created_at": "2026-12-29T19:41:26.120Z",
+      "identity_id": "534a3c43-1d7a-497f-826d-5995799bda5e",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "1",
+          "relationship_type": "spare_part"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "d40a4821-6c9d-4466-8b23-f16e75644018",
+          "new": {
+            "name": "Queixo p/ Universal H3.5 furado",
+            "is_active": true,
+            "measurement_unit_code": "UN",
+            "operational_product_id": "534a3c43-1d7a-497f-826d-5995799bda5e"
+          }
+        }
+      ]
+    },
+    {
+      "id": "21a2f9f0-ed58-4efb-a782-d4ea68993f5a",
+      "created_at": "2026-12-29T19:43:48.259Z",
+      "identity_id": "83adc7ee-6894-49af-a721-2de83ef07b92",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "1",
+          "relationship_type": "spare_part"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "83adc7ee-6894-49af-a721-2de83ef07b92",
+          "new": {
+            "name": "Mancal SN 513 (Universal H-3.5)",
+            "operational_product_id": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "d7aa7d87-256d-44ac-bedd-ca6ebd314c48",
+      "created_at": "2026-12-29T19:43:58.238Z",
+      "identity_id": "83adc7ee-6894-49af-a721-2de83ef07b92",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "2",
+          "relationship_type": "spare_part",
+          "product_identity_id": "83adc7ee-6894-49af-a721-2de83ef07b92"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "83adc7ee-6894-49af-a721-2de83ef07b92",
+          "new": {
+            "name": "Mancal SN 513 (Universal H-3.5)",
+            "is_active": true,
+            "measurement_unit_code": "UN",
+            "operational_product_id": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "2b2f32d9-fda9-4400-9703-39581f5f2d48",
+      "created_at": "2026-12-29T19:44:04.990Z",
+      "identity_id": "ab380fbc-1883-4336-89f9-642748d216cb",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "2",
+          "relationship_type": "spare_part",
+          "product_identity_id": "83adc7ee-6894-49af-a721-2de83ef07b92"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "83adc7ee-6894-49af-a721-2de83ef07b92",
+          "new": {
+            "name": "Mancal SN 513 (Universal H-3.5)",
+            "is_active": true,
+            "measurement_unit_code": "UN",
+            "operational_product_id": "ab380fbc-1883-4336-89f9-642748d216cb"
+          }
+        }
+      ]
+    },
+    {
+      "id": "2a9fc2c4-9ad9-4ba6-9d5c-7dbd440de12e",
+      "created_at": "2026-12-29T19:45:21.956Z",
+      "identity_id": "46d266f9-a351-4935-adeb-7aa6683ba95e",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "1",
+          "relationship_type": "spare_part"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "a2d192bf-7e90-4e15-9d1c-db37ba22a6fe",
+          "new": {
+            "name": "Parafusos P/ Queixo (3 unidades)",
+            "operational_product_id": "46d266f9-a351-4935-adeb-7aa6683ba95e"
+          }
+        }
+      ]
+    },
+    {
+      "id": "3eb99c6c-32a8-4436-ac24-dd6953b46bfc",
+      "created_at": "2026-12-29T19:46:30.465Z",
+      "identity_id": "dfb96267-9f34-42da-91a6-3b1dcafd53cb",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "1",
+          "relationship_type": "spare_part"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "dfb96267-9f34-42da-91a6-3b1dcafd53cb",
+          "new": {
+            "name": "35 Parafusos P/ Revestimento (Universal H-3.5)",
+            "is_active": true,
+            "measurement_unit_code": "KIT",
+            "operational_product_id": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "befa4aa4-1795-4e46-ab95-5cbb8088954e",
+      "created_at": "2026-12-29T19:46:51.488Z",
+      "identity_id": "46d266f9-a351-4935-adeb-7aa6683ba95e",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "1",
+          "relationship_type": "spare_part",
+          "product_identity_id": "46d266f9-a351-4935-adeb-7aa6683ba95e"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "a2d192bf-7e90-4e15-9d1c-db37ba22a6fe",
+          "new": {
+            "name": "3 Parafusos P/ Queixo (Universal H-3.5)",
+            "is_active": true,
+            "measurement_unit_code": "KIT",
+            "operational_product_id": "46d266f9-a351-4935-adeb-7aa6683ba95e"
+          }
+        }
+      ]
+    },
+    {
+      "id": "7e10bda0-fb90-45bc-a8d3-8390a42a5883",
+      "created_at": "2026-12-29T19:52:59.299Z",
+      "identity_id": "46d266f9-a351-4935-adeb-7aa6683ba95e",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "1",
+          "relationship_type": "spare_part",
+          "product_identity_id": "46d266f9-a351-4935-adeb-7aa6683ba95e"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "a2d192bf-7e90-4e15-9d1c-db37ba22a6fe",
+          "new": {
+            "name": "3 Parafusos P/ Queixo (Universal H-3.5)",
+            "is_active": true,
+            "measurement_unit_code": "KIT",
+            "operational_product_id": "46d266f9-a351-4935-adeb-7aa6683ba95e"
+          }
+        }
+      ]
+    },
+    {
+      "id": "152fd65a-63a9-4ae6-8fdd-3d7db6ec5fa2",
+      "created_at": "2026-12-29T20:01:08.126Z",
+      "identity_id": "d6eeeb6d-907a-48b1-b39a-ae3f0e209a2c",
+      "is_reference": false,
+      "reference_links": [
+        {
+          "notes": "",
+          "reference_id": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+          "reference_name": "Moinho Universal H-3.5",
+          "default_quantity": "2",
+          "relationship_type": "spare_part"
+        }
+      ],
+      "commercial_saves": [
+        {
+          "id": "d6eeeb6d-907a-48b1-b39a-ae3f0e209a2c",
+          "new": {
+            "name": "Rolamento 22311 (Universal H-3.5)",
+            "operational_product_id": null
+          }
+        }
+      ]
+    }
+  ]
+}

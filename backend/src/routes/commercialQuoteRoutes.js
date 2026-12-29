@@ -21,6 +21,7 @@ commercialQuoteRoutes.get('/:id/manufacturing', requirePermission('commercial.qu
 commercialQuoteRoutes.post('/:id/manufacturing/issue', requirePermission('commercial.quotes.approve'), manufacturing.issue);
 commercialQuoteRoutes.get('/bank-options',planPermission,async(_req,res,next)=>{try{res.json(await commercialBankOptions())}catch(e){next(e)}});
 commercialQuoteRoutes.get('/products', requireAnyPermission('commercial.quotes.create', 'commercial.quotes.edit'), controller.products);
+commercialQuoteRoutes.post('/products/validate',planPermission,controller.validateReferenceProducts);
 commercialQuoteRoutes.get('/customers', requireAnyPermission('commercial.quotes.create', 'commercial.quotes.edit'), controller.customers);
 commercialQuoteRoutes.get('/', requirePermission('commercial.quotes.view'), controller.index);
 commercialQuoteRoutes.post('/', requirePermission('commercial.quotes.create'), controller.store);

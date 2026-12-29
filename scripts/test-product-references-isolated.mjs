@@ -16,13 +16,14 @@ try {
     CREATE TABLE products(id UUID PRIMARY KEY,name TEXT,internal_code TEXT,measurement_unit_code TEXT,unit_weight_kg NUMERIC,is_active BOOLEAN DEFAULT TRUE);
     CREATE TABLE commercial_products(id UUID PRIMARY KEY,name TEXT,commercial_code TEXT,commercial_number INTEGER,commercial_description TEXT,is_active BOOLEAN DEFAULT TRUE,source_system TEXT,source_id TEXT,operational_product_id UUID,measurement_unit_code TEXT);
     CREATE TABLE measurement_units(code TEXT PRIMARY KEY,is_fractional BOOLEAN,commercial_precision INTEGER,is_active BOOLEAN DEFAULT TRUE);
-    CREATE TABLE audit_logs(entity_type TEXT,entity_id UUID,action TEXT,previous_value JSONB,new_value JSONB,user_id UUID);
+    CREATE TABLE audit_logs(id UUID PRIMARY KEY DEFAULT gen_random_uuid(),created_at TIMESTAMPTZ DEFAULT now(),entity_type TEXT,entity_id UUID,action TEXT,previous_value JSONB,new_value JSONB,user_id UUID);
     CREATE TABLE product_catalogs(LIKE public.product_catalogs INCLUDING DEFAULTS);
     CREATE TABLE product_catalog_versions(LIKE public.product_catalog_versions INCLUDING DEFAULTS);
     CREATE TABLE product_catalog_images(LIKE public.product_catalog_images INCLUDING DEFAULTS);
     CREATE TABLE product_images(product_id UUID);`);
   const sql=await fs.readFile(new URL('../database/migrations/20261229_product_references.sql',import.meta.url),'utf8');
   await client.query(sql.replace(/^BEGIN;/m,'').replace(/COMMIT;\s*$/,''));
+  const confirmation=await fs.readFile('database/migrations/20261229_commercial_reference_confirmation.sql','utf8');await client.query(confirmation.replace(/^BEGIN;\s*/,'').replace(/COMMIT;\s*$/,''));
   await client.query("INSERT INTO measurement_units(code,is_fractional,commercial_precision) VALUES('UN',FALSE,0),('KG',TRUE,2)");
   for(const [id,name,code,unit] of [[h6,'Moinho fictício H-6','H-6','UN'],[h35,'Moinho fictício H-3.5','H-3.5','UN'],[part,'Lateral superior fictícia','LAT-1','UN'],[kg,'Revestimento fictício','REV-1','KG'],[freeOp,'Equipamento sem classificação','FREE','UN']])
     await client.query('INSERT INTO products(id,name,internal_code,measurement_unit_code,unit_weight_kg) VALUES($1,$2,$3,$4,NULL)',[id,name,code,unit]);
@@ -37,9 +38,12 @@ try {
   for(const search of ['H6','H-6'])assert.equal((await listReferenceOptions(search,client))[0].id,h6);
   for(const search of ['H3.5','H3,5','H-3.5'])assert.equal((await listReferenceOptions(search,client))[0].id,h35);
   assert.equal((await listReferenceOptions('',client)).length,3);
-  assert.equal((await referenceState(client,'commercial',cpH6)).is_reference,true);
+  assert.equal((await referenceState(client,'commercial',cpH6)).is_reference,false);
+  await save('commercial',cpH6,{is_reference:true});
   const link=(id,qty=1,type='spare_part')=>({reference_id:id,relationship_type:type,default_quantity:qty,notes:'Dado fictício'});
   await save('operational',part,{reference_links:[link(h6,2),link(h35,4)]});
+  assert.equal((await referenceState(client,'commercial',cpPart)).reference_links.length,0);
+  await save('commercial',cpPart,{reference_links:(await referenceState(client,'operational',part)).reference_links});
   let state=await referenceState(client,'commercial',cpPart);
   assert.deepEqual(state.reference_links.map(l=>Number(l.default_quantity)).sort(),[2,4]);
   await save('commercial',cpPart,{});
@@ -77,13 +81,15 @@ try {
   listed=await listCatalogs({reference:h6,limit:1,page:2,sort:'code_desc'},actor);
   assert.equal(listed.pagination.total_pages,3);assert.equal(listed.items.length,1);
   await save('commercial',cpPart,{reference_links:[link(h6,3,'variant')]});
-  state=await referenceState(client,'operational',part);
+  state=await referenceState(client,'commercial',cpPart);
   assert.equal(state.reference_links[0].relationship_type,'variant');assert.equal(Number(state.reference_links[0].default_quantity),3);
   await save('commercial',cpPart,{reference_links:[]});
-  assert.equal((await referenceState(client,'operational',part)).reference_links.length,0);
+  assert.equal((await referenceState(client,'operational',part)).reference_links.length,2);
+  assert.equal((await referenceState(client,'commercial',cpPart)).reference_links.length,0);
   await reconcileReferenceIdentity(client,cpOnly,null,freeOp);
   await client.query('UPDATE commercial_products SET operational_product_id=$2 WHERE id=$1',[cpOnly,freeOp]);
-  assert.equal((await referenceState(client,'operational',freeOp)).reference_links.length,1);
+  assert.equal((await referenceState(client,'operational',freeOp)).reference_links.length,0);
+  assert.equal((await referenceState(client,'commercial',cpOnly)).reference_links.length,1);
   await assert.rejects(()=>reconcileReferenceIdentity(client,independent,null,h6),/Revise/);
   assert.ok((await client.query('SELECT count(*)::int n FROM audit_logs')).rows[0].n>0);
   console.log('PASS: referências exclusivas, busca normalizada, múltiplos equipamentos, precisão, persistência, edição, remoção, duplicidade, auto-vínculo, revisão concorrente, desmarcação protegida, identidade compartilhada, adoção sem conflito e catálogo combinado/paginado/ordenado; rollback integral.');

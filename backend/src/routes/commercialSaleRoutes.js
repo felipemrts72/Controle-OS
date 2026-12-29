@@ -6,7 +6,7 @@ import { Router } from 'express';
 import { index, show } from '../controllers/commercialSaleController.js';
 import { authenticate, requirePermission,requireAnyPermission } from '../middlewares/authMiddleware.js';
 import { hasPermission } from '../services/permissionService.js';
-import { createDirectSale, searchCommercialQuoteCustomers, searchCommercialQuoteProducts } from '../services/commercialQuoteService.js';
+import { createDirectSale, searchCommercialQuoteCustomers, searchCommercialQuoteProducts,validateCommercialReferenceSelection } from '../services/commercialQuoteService.js';
 import { automaticSaleCharges } from '../services/automaticSaleCharges.js';
 import { query } from '../database/pool.js';
 import { createCustomer, getCustomer, updateCustomer } from '../services/customerService.js';
@@ -33,6 +33,7 @@ commercialSaleRoutes.get('/pdv/customers/:id', requirePermission('commercial.sal
 commercialSaleRoutes.post('/pdv/customers', requirePermission('commercial.sales.create'), async (req,res,next) => { try { res.status(201).json(await createCustomer(req.body,req.user.id)); } catch(error) { next(error); } });
 commercialSaleRoutes.put('/pdv/customers/:id', requirePermission('commercial.sales.create'), async (req,res,next) => { try { res.json(await updateCustomer(req.params.id,req.body,req.user.id)); } catch(error) { next(error); } });
 commercialSaleRoutes.get('/pdv/cep/:zip', requirePermission('commercial.sales.create'), async (req,res) => { const result=await lookupBrazilianZip(req.params.zip);res.status(result.status).json(result.body); });
+commercialSaleRoutes.post('/pdv/products/validate',requirePermission('commercial.sales.create'),async(req,res,next)=>{try{res.set('Cache-Control','private, no-store').json(await validateCommercialReferenceSelection(req.body,req.user))}catch(error){next(error)}});
 commercialSaleRoutes.get('/pdv/products', requirePermission('commercial.sales.create'), async (req,res,next) => { try { res.set('Cache-Control','private, no-store').json(await searchCommercialQuoteProducts(req.query.q,req.user,req.query.reference,req.query.related_only==='true')); } catch(error) { next(error); } });
 commercialSaleRoutes.get('/pdv/carriers',requirePermission('commercial.sales.create'),async(req,res,next)=>{try{const q=String(req.query.q||'').trim().slice(0,100);res.json((await query("SELECT id,name,trade_name,tax_id,phone,is_active FROM carriers WHERE is_active=true AND ($1='' OR name ILIKE '%'||$1||'%' OR COALESCE(trade_name,'') ILIKE '%'||$1||'%') ORDER BY CASE WHEN lower(name)=lower($1) THEN 0 ELSE 1 END,name LIMIT 30",[q])).rows)}catch(error){next(error)}});
 commercialSaleRoutes.post('/pdv/carriers',requirePermission('commercial.sales.create'),async(req,res,next)=>{

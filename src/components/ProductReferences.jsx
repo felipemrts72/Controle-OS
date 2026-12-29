@@ -25,12 +25,12 @@ export function ReferencePicker({value='',label='Produto de referência',onChang
   </div>;
 }
 
-export function ProductReferences({value,onChange,unit,disabled=false}) {
+export function ProductReferences({value,onChange,unit,disabled=false,commercial=false}) {
   const links=value.reference_links||[];
   function change(index,field,content){onChange({...value,reference_links:links.map((link,i)=>i===index?{...link,[field]:content}:link)});}
   return <section className="product-references"><h2>Produtos de referência</h2>
     <label><input type="checkbox" checked={value.is_reference||false} disabled={disabled} onChange={e=>onChange({...value,is_reference:e.target.checked})}/> Utilizar como produto de referência</label>
-    <p>Classificação e compatibilidade compartilhadas com o produto vinculado. Não altera a fabricação ou o estoque.</p>
+    <p>{commercial?'Somente os relacionamentos confirmados e salvos nesta ficha são usados no Catálogo, orçamento e PDV. Referências do Estoque podem ser carregadas para revisão antes de salvar.':'Classificação operacional. As referências precisam ser confirmadas e salvas na ficha comercial para uso em orçamentos e vendas.'} Não altera a fabricação ou o estoque.</p>
     <div className="product-references__links">{links.map((link,index)=><div className="product-references__row" key={index}>
       <ReferencePicker label="Produto de referência" value={link.reference_name||''} disabled={disabled} exclude={links.filter((_,i)=>i!==index).map(item=>item.reference_id)} onChange={(id,name)=>onChange({...value,reference_links:links.map((item,i)=>i===index?{...item,reference_id:id,reference_name:name}:item)})}/>
       <label className="field"><span className="field__label">Tipo de relacionamento</span><select className="field__input" value={link.relationship_type} disabled={disabled} onChange={e=>change(index,'relationship_type',e.target.value)}>{types.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
