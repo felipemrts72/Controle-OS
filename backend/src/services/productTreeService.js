@@ -1,3 +1,4 @@
+import { saveReferenceState } from './productReferenceService.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { transaction } from '../database/pool.js';
 import { httpError } from '../utils/httpError.js';
@@ -107,7 +108,7 @@ export async function saveProductTree(productId, body, user, connection = null) 
   permit(user, productId ? 'products.edit' : 'products.create');
   const { nodes, root } = validateTree(body, productId);
   if (nodes.some((n) => n.new_product)) permit(user, 'products.create');
-  const fingerprint = createHash('sha256').update(JSON.stringify({ productId, version: body.version, nodes })).digest('hex');
+  const fingerprint = createHash('sha256').update(JSON.stringify({ productId, version: body.version, nodes, ...(body.product_references?{product_references:body.product_references}:{}) })).digest('hex');
   const execute = async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext('product_components_graph'))");
     const previousRequest = (await client.query('SELECT * FROM product_tree_requests WHERE user_id=$1 AND request_id=$2', [user.id, body.request_id])).rows[0];
@@ -152,6 +153,7 @@ export async function saveProductTree(productId, body, user, connection = null) 
       }
     }
     const rootId = root.product_id;
+    if (!productId && body.product_references) await saveReferenceState(client,'operational',rootId,body.product_references,user);
     // Valida também caminhos por outras composições, sem alterá-las.
     const edges = (await client.query(`SELECT p.product_id AS parent,c.product_id AS child FROM product_tree_nodes c
       JOIN product_tree_nodes p ON p.tree_id=c.tree_id AND p.id=c.parent_id WHERE c.tree_id<>$1

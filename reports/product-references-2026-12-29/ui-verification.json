@@ -1,0 +1,338 @@
+[
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "light",
+    "page": "catalog",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "light",
+    "page": "commercial-form",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "light",
+    "page": "operational-form",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "light",
+    "page": "operational-create",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "dark",
+    "page": "catalog",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "dark",
+    "page": "commercial-form",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "dark",
+    "page": "operational-form",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "desktop",
+    "theme": "dark",
+    "page": "operational-create",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "light",
+    "page": "catalog",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "light",
+    "page": "commercial-form",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "light",
+    "page": "operational-form",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "light",
+    "page": "operational-create",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "dark",
+    "page": "catalog",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "dark",
+    "page": "commercial-form",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "dark",
+    "page": "operational-form",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "ipad",
+    "theme": "dark",
+    "page": "operational-create",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "light",
+    "page": "catalog",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "light",
+    "page": "commercial-form",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "light",
+    "page": "operational-form",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "light",
+    "page": "operational-create",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "dark",
+    "page": "catalog",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "dark",
+    "page": "commercial-form",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "dark",
+    "page": "operational-form",
+    "overflow": false
+  },
+  {
+    "engine": "chromium",
+    "device": "iphone",
+    "theme": "dark",
+    "page": "operational-create",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "light",
+    "page": "catalog",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "light",
+    "page": "commercial-form",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "light",
+    "page": "operational-form",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "light",
+    "page": "operational-create",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "dark",
+    "page": "catalog",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "dark",
+    "page": "commercial-form",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "dark",
+    "page": "operational-form",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "dark",
+    "page": "operational-create",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "light",
+    "page": "catalog",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "light",
+    "page": "commercial-form",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "light",
+    "page": "operational-form",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "light",
+    "page": "operational-create",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "dark",
+    "page": "catalog",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "dark",
+    "page": "commercial-form",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "dark",
+    "page": "operational-form",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "dark",
+    "page": "operational-create",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "light",
+    "page": "catalog",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "light",
+    "page": "commercial-form",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "light",
+    "page": "operational-form",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "light",
+    "page": "operational-create",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "dark",
+    "page": "catalog",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "dark",
+    "page": "commercial-form",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "dark",
+    "page": "operational-form",
+    "overflow": false
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "dark",
+    "page": "operational-create",
+    "overflow": false
+  }
+]

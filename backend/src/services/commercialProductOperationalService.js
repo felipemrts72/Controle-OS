@@ -1,3 +1,4 @@
+import { reconcileReferenceIdentity } from './productReferenceService.js';
 import { httpError } from '../utils/httpError.js';
 import { normalizeMeasurementUnitCode } from './measurementUnitService.js';
 const NORMALIZED_NAME_SQL = "lower(regexp_replace(btrim(name), '[[:space:]]+', ' ', 'g'))";
@@ -58,6 +59,7 @@ export async function createQuickOperationalProduct(client, { name, sector_id: s
   }
   const unit=await normalizeMeasurementUnitCode(unitCode,client);
   const product = await insertOperationalProduct(client, { name }, sectorId,unit);
+  if (commercialProductId) await reconcileReferenceIdentity(client,commercialProductId,null,product.id);
   if (commercialProductId) await client.query('UPDATE commercial_products SET operational_product_id=$1,updated_by=$2,updated_at=NOW() WHERE id=$3', [product.id, user.id, commercialProductId]);
   return product;
 }
@@ -102,6 +104,7 @@ export async function ensureCommercialProductOperationalProduct(client, commerci
      WHERE id=$2 AND operational_product_id IS NULL`,
     [product.id, commercialProductId],
   );
+  await reconcileReferenceIdentity(client,commercialProductId,null,product.id);
   return { ...decision, productId: product.id, product };
 }
 

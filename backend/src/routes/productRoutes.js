@@ -1,3 +1,4 @@
+import { listReferenceOptions } from '../services/productReferenceService.js';
 import express, { Router } from 'express';
 import { organizationProducts, organizationUpdate, organizationDuplicates, reviewDuplicate, organizationContext, reviewCommercialLink } from '../services/productOrganizationService.js';
 import { safeMergePreview, executeSafeMerge, recoverSafeMerge, listSafeMerges } from '../services/productMergeService.js';
@@ -12,6 +13,7 @@ import { remove as removeProductImage, show as showProductImage, upload as uploa
 
 export const productRoutes = Router();
 productRoutes.use(authenticate);
+productRoutes.get('/reference-options', requireAnyPermission('products.view','products.create','products.edit','commercial.catalog.view','commercial.catalog.create','commercial.catalog.edit'), async(req,res,next)=>{try{res.json(await listReferenceOptions(req.query.q));}catch(error){next(error);}});
 productRoutes.get('/organization/merges',requirePermission('products.merge.manage'),async(req,res,next)=>{try{res.json(await listSafeMerges());}catch(e){next(e);}});
 productRoutes.get('/organization/references',requirePermission('products.organization.manage'),async(req,res,next)=>{try{const ids=String(req.query.ids||'').split(',');if(ids.length>10||ids.some(id=>!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)))throw httpError(400,'Produtos inválidos.');res.json(await productReferenceMap({query},ids));}catch(e){next(e);}});
 productRoutes.get('/organization/units',requirePermission('products.organization.manage'),async(req,res,next)=>{try{res.json(await unitNormalizationReport());}catch(e){next(e);}});

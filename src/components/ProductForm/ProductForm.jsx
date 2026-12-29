@@ -1,3 +1,4 @@
+import { ProductReferences } from '../ProductReferences.jsx';
 import { useEffect, useState } from 'react';
 import { api, getStoredUser } from '../../services/api.js';
 import { canAccessPermission } from '../../utils/permissions.js';
@@ -93,6 +94,7 @@ export function ProductForm({ initialProduct, onSubmit, onPhotoUploaded }) {
         </label>}
       </div>
       {initialProduct?.review_status === 'pending_review' && <details><summary>Complementação do cadastro</summary><p>A revisão completa é independente da árvore. Esta aprovação não cria saldo nem movimentação.</p><label><input type="checkbox" checked={form.review_status==='approved'} onChange={(event)=>setForm((current)=>({...current,review_status:event.target.checked?'approved':'pending_review'}))}/> Marcar cadastro como revisado</label></details>}
+      <ProductReferences value={form} onChange={setForm} unit={form.measurement_unit_code}/>
       <ProductComponentsEditor
         components={form.components || []}
         productId={form.id || null}

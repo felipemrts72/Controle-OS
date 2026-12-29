@@ -1,3 +1,4 @@
+import { referenceState, saveReferenceState } from '../services/productReferenceService.js';
 import bcrypt from 'bcrypt';
 import { query, transaction } from '../database/pool.js';
 import { httpError } from '../utils/httpError.js';
@@ -400,7 +401,7 @@ export async function getProduct(req, res, next) {
       [req.params.id],
     );
     const manufacturingSteps = await getProductManufacturingSteps({ query }, req.params.id);
-    res.json(concealProductCost({ ...product.rows[0], components: components.rows, manufacturing_steps: manufacturingSteps }, req.user));
+    res.json(concealProductCost({ ...product.rows[0], ...await referenceState({query},'operational',req.params.id), components: components.rows, manufacturing_steps: manufacturingSteps }, req.user));
   } catch (error) { next(error); }
 }
 
@@ -586,7 +587,8 @@ export async function saveProduct(req, res, next) {
       }
       await logAudit(client, { entityType: 'product', entityId: product.rows[0].id, action: previous?.review_status==='pending_review'&&reviewStatus==='approved'?'preliminary_reviewed':req.params.id?'update':'create', previousValue:previous, newValue: product.rows[0], userId: req.user?.id });
       if(previous&&previous.measurement_unit_code!==measurementUnitCode)await logAudit(client,{entityType:'product',entityId:product.rows[0].id,action:'measurement_unit_changed',previousValue:{measurement_unit_code:previous.measurement_unit_code},newValue:{measurement_unit_code:measurementUnitCode},userId:req.user?.id});
-      return product.rows[0];
+      await saveReferenceState(client,'operational',product.rows[0].id,req.body,req.user);
+      return {...product.rows[0],...await referenceState(client,'operational',product.rows[0].id)};
     });
     const visibleResult = concealProductCost(result, req.user);
     res.status(req.params.id ? 200 : 201).json(req.params.id ? visibleResult : {

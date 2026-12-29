@@ -1,3 +1,4 @@
+import { ProductReferences } from '../ProductReferences.jsx';
 import { requiredQuantities, shouldManufacture } from '../../utils/manufacturingQuantities.js';
 import { validateIndustrialQuantity } from '../../../shared/industrialQuantity.js';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -228,6 +229,7 @@ export function ProductTreeEditor({ productId, planning = null, onPlanChange, qu
         <label className="field">Tipo do produto principal<select className="field__input" value={root.new_product.type} onChange={(e) => patchRoot('type', e.target.value)}><option value="">Selecione</option>{types.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}</select></label>
         <label className="field">Unidade do produto principal<select className="field__input" value={root.unit_code} onChange={(e) => patchRoot('unit_code', e.target.value)}><option value="">Selecione</option>{units.map((u) => <option key={u.code} value={u.code}>{u.code} — {u.name}</option>)}</select></label>
       </div>}
+      {!planning&&!productId&&<ProductReferences value={tree.product_references||{}} unit={root?.unit_code} disabled={busy||!canSave} onChange={value=>{setTree(current=>({...current,product_references:value,request_id:key()}));setDirty(true);}}/>}
       {root && !root.new_product && !root.unit_code && <label className="field">Unidade da composição<select className="field__input" value={root.unit_code} onChange={(e) => patchRoot('unit_code', e.target.value)}><option value="">Selecione</option>{units.map((u) => <option key={u.code} value={u.code}>{u.name}</option>)}</select></label>}
       <div className="product-tree__toolbar"><span>{tree.nodes.length} item(ns)</span>
         <button type="button" className="button" onClick={() => setCollapsed(new Set())}>Expandir tudo</button>

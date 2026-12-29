@@ -1,3 +1,4 @@
+import { referenceState, saveReferenceState, reconcileReferenceIdentity, catalogReferenceCondition, validateReferenceQuantities } from './productReferenceService.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -134,6 +135,7 @@ export async function listCatalogs(params = {}, user) {
   if (status === 'inactive') filters.push('cp.is_active=FALSE');
   if (configured === 'yes') filters.push('EXISTS(SELECT 1 FROM product_catalog_versions cv WHERE cv.product_catalog_id=c.id)');
   if (configured === 'no') filters.push('NOT EXISTS(SELECT 1 FROM product_catalog_versions cv WHERE cv.product_catalog_id=c.id)');
+  if (params.reference) filters.push(catalogReferenceCondition(params.reference));
   const where = filters.join(' AND ');
   const count = await pool.query(`SELECT COUNT(*)::int total FROM commercial_products cp LEFT JOIN product_catalogs c ON c.commercial_product_id=cp.id WHERE ${where}`, values);
   values.push(limit, (page - 1) * limit);
@@ -174,6 +176,7 @@ export async function getCatalogByCommercialProduct(commercialProductId, user, d
   if (!row) throw httpError(404, 'Produto Comercial não encontrado.');
   const base = {
     ...row,
+    ...await referenceState(database,'commercial',commercialProductId),
     commercial_description: row.product_commercial_description,
     configured: Boolean(row.id),
     catalog_configured: false,
@@ -260,6 +263,7 @@ export async function createCommercialProduct(payload, user) {
       [normalized.name, normalized.commercialCode, normalized.isActive, normalized.commercialDescription,
         normalized.operationalProductId, user.id,unit],
     )).rows[0];
+    await saveReferenceState(client,'commercial',created.id,payload,user);
     await upsertCommercialBase(client, created.id, { ...payload, commercial_description: normalized.commercialDescription }, user);
     await logAudit(client, { entityType: 'commercial_product', entityId: created.id, action: 'create',
       newValue: { name: created.name, operational_product_id: created.operational_product_id }, userId: user.id });
@@ -284,6 +288,9 @@ export async function updateCommercialProduct(id, payload, user) {
       [normalized.name, normalized.commercialCode, normalized.isActive, normalized.commercialDescription,
         normalized.operationalProductId, user.id, id,unit],
     );
+    const adoptedReference=await reconcileReferenceIdentity(client,id,current.operational_product_id,normalized.operationalProductId);
+    const referencePayload=adoptedReference?{...payload,reference_revision:String(payload.reference_revision||0).replace(adoptedReference.oldId+':',adoptedReference.newId+':')}:payload;
+    await saveReferenceState(client,'commercial',id,referencePayload,user);
     const existing = (await client.query('SELECT * FROM product_catalogs WHERE commercial_product_id=$1 FOR UPDATE', [id])).rows[0];
     if(normalized.operationalProductId&&normalized.operationalProductId!==current.operational_product_id){await client.query('UPDATE product_catalogs SET product_id=$1,updated_by=$2,updated_at=NOW() WHERE commercial_product_id=$3',[normalized.operationalProductId,user.id,id]);}
     await upsertCommercialBase(client, id, { ...payload, commercial_description: normalized.commercialDescription }, user, existing);
@@ -606,6 +613,7 @@ export async function updateCommercialProductUnit(id, value, user) {
     if(!before)throw httpError(404,'Produto Comercial não encontrado.');
     const code=await normalizeMeasurementUnitCode(value,client);
     await client.query('UPDATE commercial_products SET measurement_unit_code=$2,updated_by=$3,updated_at=NOW() WHERE id=$1',[id,code,user.id]);
+    await validateReferenceQuantities(client,'commercial',id);
     await logAudit(client,{entityType:'commercial_product',entityId:id,action:'commercial_unit_update',previousValue:before,newValue:{measurement_unit_code:code},userId:user.id});
     return {id,measurement_unit_code:code};
   });

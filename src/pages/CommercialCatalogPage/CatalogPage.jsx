@@ -1,3 +1,4 @@
+import { ReferencePicker } from '../../components/ProductReferences.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, Plus, Search } from 'lucide-react';
@@ -14,6 +15,8 @@ export function CatalogPage() {
   const toast = useToast();
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState('');
+  const [reference,setReference]=useState('');
+  const [referenceLabel,setReferenceLabel]=useState('Todos os produtos de referência');
   const [configured, setConfigured] = useState('');
   const [status, setStatus] = useState('active');
   const [sort, setSort] = useState('code_asc');
@@ -27,7 +30,7 @@ export function CatalogPage() {
       setLoading(true);
       setError('');
       const response = await api.get('/commercial/catalog', {
-        params: { search, configured: configured || undefined, status, sort: requestedSort, page: requestedPage, limit: 20 },
+        params: { search, reference:reference||undefined, configured: configured || undefined, status, sort: requestedSort, page: requestedPage, limit: 20 },
         timeout: CATALOG_REQUEST_TIMEOUT_MS,
       });
       if (!Array.isArray(response.data?.items)) {
@@ -51,6 +54,7 @@ export function CatalogPage() {
     <div className="panel">
       <form className="commercial-catalog__filters" onSubmit={(event) => { event.preventDefault(); load(1); }}>
         <label className="field"><span className="field__label">Buscar Produto Comercial</span><input className="field__input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nome ou código comercial" /></label>
+        <ReferencePicker filter value={referenceLabel} onChange={(id,name)=>{setReference(id);setReferenceLabel(name);}}/>
         <label className="field"><span className="field__label">Catálogo Técnico</span><select className="field__input" value={configured} onChange={(event) => setConfigured(event.target.value)}><option value="">Todos</option><option value="yes">Configurado</option><option value="no">Não configurado</option></select></label>
         <label className="field"><span className="field__label">Status</span><select className="field__input" value={status} onChange={(event) => setStatus(event.target.value)}><option value="active">Ativos</option><option value="inactive">Inativos</option><option value="all">Todos</option></select></label>
         <label className="field commercial-catalog__sort"><span className="field__label">Ordenar por</span><select className="field__input" value={sort} onChange={(event) => { setSort(event.target.value); load(1, event.target.value); }} disabled={loading}><option value="code_asc">Código: menor → maior</option><option value="code_desc">Código: maior → menor</option></select></label>

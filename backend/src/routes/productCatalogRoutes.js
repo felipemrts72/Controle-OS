@@ -1,3 +1,5 @@
+import { pool } from '../database/pool.js';
+import { referenceState, listReferenceOptions } from '../services/productReferenceService.js';
 import express, { Router } from 'express';
 import { updateCommercialProductUnit } from '../services/productCatalogService.js';
 import * as controller from '../controllers/productCatalogController.js';
@@ -5,6 +7,8 @@ import { authenticate, requireAnyPermission, requirePermission } from '../middle
 
 export const productCatalogRoutes = Router();
 productCatalogRoutes.use(authenticate);
+productCatalogRoutes.get('/reference-state/:id', requireAnyPermission('commercial.catalog.view','commercial.catalog.create','commercial.catalog.edit'), async(req,res,next)=>{try{res.json(await referenceState(pool,'operational',req.params.id));}catch(error){next(error);}});
+productCatalogRoutes.get('/reference-options', requireAnyPermission('commercial.catalog.view','commercial.catalog.create','commercial.catalog.edit'), async(req,res,next)=>{try{res.json(await listReferenceOptions(req.query.q));}catch(error){next(error);}});
 productCatalogRoutes.get('/', requirePermission('commercial.catalog.view'), controller.index);
 productCatalogRoutes.get('/operational-products', requirePermission('commercial.catalog.view'), controller.operationalProducts);
 productCatalogRoutes.get('/manufacturing-sectors', requirePermission('commercial.catalog.view'), controller.manufacturingSectors);
