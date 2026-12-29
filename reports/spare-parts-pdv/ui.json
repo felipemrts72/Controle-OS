@@ -1,8 +1,8 @@
 [
   {
-    "engine": "edge",
-    "device": "desktop",
-    "theme": "light",
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "dark",
     "quote": true,
     "edit": true,
     "pdv": true,

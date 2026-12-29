@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {preview} from 'vite';
 const {webkit}=await import('file:///C:/Users/Win%2010/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs');
 const user={id:'mock-filters',is_super_admin:true,permissions:[],name:'Teste'},refs=[{id:'11111111-1111-4111-8111-111111111111',name:'H-6 fictício'},{id:'22222222-2222-4222-8222-222222222222',name:'H-3.5 fictício'}];
-const product={id:'part',commercial_product_id:'part',code:'101',name:'Lateral fictícia',unit:'UN',unit_is_valid:true,default_quantity:'2',reference_price:10,relationship_type:'spare_part'};
+const product={id:'part',commercial_product_id:'part',code:'101',name:'Lateral fictícia',unit:'UN',unit_is_valid:true,default_quantity:'2.000000',reference_price:10,relationship_type:'spare_part'};
 const results=[];
 const server=await preview({preview:{host:'127.0.0.1',port:0}}),base='http://127.0.0.1:'+server.httpServer.address().port,browser=await webkit.launch();
 try{for(const viewport of [{width:1366,height:900},{width:768,height:1024},{width:390,height:844}])for(const theme of ['light','dark']){

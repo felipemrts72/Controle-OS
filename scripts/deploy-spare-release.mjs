@@ -7,7 +7,7 @@ const root=process.cwd();const names=['controle-os-backend','controle-os-fronten
 await call('connect');
 try{
  for(const name of names){const [proc]=await call('describe',name);if(!proc||proc.pm2_env.status!=='online')throw new Error(name+' não está online');previous.push({name,script:proc.pm2_env.pm_exec_path,cwd:proc.pm2_env.pm_cwd,env:proc.pm2_env.env});}
- await fs.copyFile(path.join(previous[0].cwd,'.env'),path.join(root,'.env'));
+ if(path.resolve(previous[0].cwd)!==path.resolve(root))await fs.copyFile(path.join(previous[0].cwd,'.env'),path.join(root,'.env'));
  const uploads=path.join(root,'uploads');try{await fs.lstat(uploads)}catch{await fs.symlink(await fs.realpath(path.join(previous[0].cwd,'uploads')),uploads,'junction')}
  for(const [index,old] of previous.entries()){
   await call('delete',old.name);

@@ -1,0 +1,138 @@
+{
+  "checked_at": "2026-12-29T20:42:46.578Z",
+  "commit": "4146071ee8844bedfa4ea8bf730a46ebfe23785d",
+  "origin": "https://os.torneadorauniversal.com.br",
+  "asset": "/assets/index-D1i3gDvd.js",
+  "bundle_bytes_identical": true,
+  "html_cache_control": "no-cache, must-revalidate",
+  "checks": [
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/products/reference-options",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/commercial/sales/pdv/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&related_only=true",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/commercial/quotes/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/products?paginated=true&reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/finance/charges?page=1",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/commercial/sales/completed/680db02d-dc1d-4d7d-bd27-450eb44f3d50/summary",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/products/reference-options",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/commercial/sales/pdv/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&related_only=true",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/commercial/quotes/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/products?paginated=true&reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/finance/charges?page=1",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/commercial/sales/completed/680db02d-dc1d-4d7d-bd27-450eb44f3d50/summary",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/health",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/products/reference-options",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/sales/pdv/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&related_only=true",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/quotes/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/products?paginated=true&reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/finance/charges?page=1",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/sales/completed/680db02d-dc1d-4d7d-bd27-450eb44f3d50/summary",
+      "status": 200
+    }
+  ],
+  "public_webkit_routes": [
+    "/financeiro/cobrancas",
+    "/comercial/orcamentos/novo",
+    "PDV Nova venda",
+    "/produtos"
+  ],
+  "finance_list_requests": 1,
+  "periodic_reload": false,
+  "mutations": 0,
+  "blocked_automatic_requests": [
+    {
+      "method": "POST",
+      "path": "/api/calendar/notifications/pulse"
+    },
+    {
+      "method": "POST",
+      "path": "/api/calendar/notifications/pulse"
+    },
+    {
+      "method": "POST",
+      "path": "/api/calendar/notifications/pulse"
+    }
+  ]
+}

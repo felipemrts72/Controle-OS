@@ -1,6 +1,7 @@
 import {normalizeCommercialQuantity} from './commercialQuantity.js';
 export const relationshipNames={spare_part:'Peça de reposição',component:'Componente',accessory:'Acessório',variant:'Variante do equipamento'};
 export const maintenanceTypes=new Set(['spare_part','component','accessory']);
+export const editableReferenceQuantity=value=>String(value??'').replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'');
 export function commercialLine(product,quantity){
   return {...product,id:undefined,_row_key:crypto.randomUUID(),item_type:'product',quantity:normalizeCommercialQuantity(quantity,product.unit),unit_price:product.reference_price??0,discount_amount:0,description:product.description||product.name};
 }

@@ -12,7 +12,7 @@
 - Modal compartilhado em criação/edição de orçamento e PDV; reutiliza identidades e vínculos existentes. Nenhuma referência ou quantidade cadastrada foi reconstruída.
 - Seletor limitado a identidades marcadas como referência e ativas em um dos cadastros associados; pesquisa normalizada existente preservada.
 - A pesquisa comercial existente aceita referência opcional, incluindo equipamento e todos os relacionamentos. `related_only` retorna exclusivamente os vínculos para o modal, com código, nome, preço, unidade e quantidade padrão comerciais. Produto comercial ativo permanece elegível com operacional ausente ou inativo.
-- Modal apresenta peças/componentes/acessórios por padrão, variantes em filtro separado, pesquisa interna, seleção individual/coletiva sobre resultados filtrados, seleção persistente na pesquisa, confirmação na troca de equipamento e validação central das unidades. Edição de quantidade não grava cadastro.
+- Modal apresenta peças/componentes/acessórios por padrão, variantes em filtro separado, pesquisa interna, seleção individual/coletiva sobre resultados filtrados, seleção persistente na pesquisa, confirmação na troca de equipamento e validação central das unidades. Edição de quantidade não grava cadastro. Valores NUMERIC do banco como `2.000000` são convertidos para edição como `2`, removendo somente zeros decimais; o padrão persistido permanece intacto.
 - Inclusão simultânea preserva itens e ordenação. Duplicados oferecem soma à linha existente, preservando preço/desconto, ou nova linha com preço vigente carregado. Permissões comerciais e validações do servidor permanecem aplicadas.
 - Estoque `/produtos` combina referência compartilhada com os filtros existentes.
 - PDV envia `promised_date`, campo interno já utilizado no orçamento e no acompanhamento da venda; disponível nas quatro modalidades. Consulta e edição posteriores permanecem nos fluxos existentes da Central de Vendas. Nenhuma data foi preenchida em vendas antigas.
@@ -24,7 +24,7 @@
 
 - `scripts/test-product-references-isolated.mjs`: esquema fictício e rollback; referências, H6/H-6/H3.5/H3,5, vínculos compartilhados, quantidades distintas, precisão, concorrência, catálogo e busca comercial; inclusão de comercial sem operacional e com operacional inativo.
 - `tests/sparePartsPersistence.test.js`: dados fictícios com rollback; inclusão de múltiplos produtos no orçamento e PDV; itens existentes; previsão persistida nas quatro modalidades e refletida em `sale_hub`; nenhuma cobrança ou ordem criada pelos cenários.
-- Seleção final de 21 testes passou: unidades, inclusão, duplicados, parcelas, logística, cartão/PDF, ordenação e persistência. Outros 13 testes documentais passaram na execução inicial; dois casos compatíveis de `directSalePdv` passaram.
+- Seleção final de 22 testes passou: unidades, inclusão, duplicados, parcelas, logística, cartão/PDF, ordenação e persistência. Outros 13 testes documentais passaram na execução inicial; dois casos compatíveis de `directSalePdv` passaram.
 - Teste antigo “PDV usa orçamento interno...” falha ao solicitar pagamento futuro sem cliente identificado. Mesma falha reproduzida em `5ce8a8d`; regra comercial preservada.
 - O caso integrado “códigos comerciais em busca...” de `financeCommercialCorrections` exige banco cujo nome comece por `codex_`; a proteção de ambiente o bloqueou antes de alterações. Foi excluído da seleção final; testes específicos desta entrega cobrem busca, persistência e rotas por esquema/transação isolados e GETs reais. Não houve chamada bancária nos testes.
 - `verify-spare-pdv-ui`: Edge e WebKit, desktop 1366×900, iPad vertical 768×1024 e iPhone 390×844, claro/escuro. Criação e edição de orçamento, inclusão no PDV, previsão, todas as modalidades de pagamento, 2/6/12 cobranças, acesso à última cobrança, cabeçalho/rodapé visíveis, ações acessíveis, ausência de polling e atualização localizada do Financeiro. Após correção do foco, WebKit repetido nas seis configurações e Edge novamente no desktop.
@@ -34,6 +34,6 @@
 
 ## Publicação
 
-A evidência final de commit, PM2, bundle público e navegação somente leitura está em `deployment.json` e `public.json`, gerados após a publicação. O diretório principal e suas alterações anteriores permanecem preservados; entrega em worktree próprio.
+A publicação inicial foi feita em `4146071`; o ajuste de representação de quantidades NUMERIC e as evidências finais são registrados no commit seguinte. A evidência final de commit, PM2, bundle público e navegação somente leitura está em `deployment.json` e `public.json`, gerados após a publicação. O diretório principal e suas alterações anteriores permanecem preservados; entrega em worktree próprio.
 
 **Após a publicação, atualizar a aba aberta do sistema para carregar a nova versão.**

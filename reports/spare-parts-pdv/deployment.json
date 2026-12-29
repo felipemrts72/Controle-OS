@@ -1,0 +1,19 @@
+{
+  "checked_at": "2026-12-29T20:38:41.123Z",
+  "commit": "4146071ee8844bedfa4ea8bf730a46ebfe23785d",
+  "pm2_saved": true,
+  "processes": [
+    {
+      "name": "controle-os-backend",
+      "status": "online",
+      "cwd": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\spare-parts-release",
+      "script": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\spare-parts-release\\backend\\src\\server.js"
+    },
+    {
+      "name": "controle-os-frontend",
+      "status": "online",
+      "cwd": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\spare-parts-release",
+      "script": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\spare-parts-release\\server.js"
+    }
+  ]
+}
