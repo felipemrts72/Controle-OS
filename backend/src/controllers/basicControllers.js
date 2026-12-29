@@ -1,4 +1,4 @@
-import { referenceState, saveReferenceState } from '../services/productReferenceService.js';
+import { referenceState, saveReferenceState, catalogReferenceCondition } from '../services/productReferenceService.js';
 import bcrypt from 'bcrypt';
 import { query, transaction } from '../database/pool.js';
 import { httpError } from '../utils/httpError.js';
@@ -205,6 +205,7 @@ export async function listProducts(req, res, next) {
 
       const params = [];
       const filters = ['TRUE'];
+      if(req.query.reference)filters.push(catalogReferenceCondition(req.query.reference,'p.id'));
       if(activeFilter==='active')filters.push('p.is_active=TRUE');
       else if(activeFilter==='inactive')filters.push('p.is_active=FALSE');
       else if(activeFilter!=='all')throw httpError(400,'Filtro de situação inválido.');

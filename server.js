@@ -36,12 +36,12 @@ app.use(
   }),
 );
 
-app.use(express.static(path.join(__dirname, 'dist')));
+app.use(express.static(path.join(__dirname, 'dist'),{setHeaders:(res,file)=>{if(file.endsWith('.html'))res.setHeader('Cache-Control','no-cache, must-revalidate')}}));
 
 // Fallback do React Router:
 // qualquer rota que não seja /api entrega index.html.
 app.use((req, res) => {
-  res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+  res.set('Cache-Control','no-cache, must-revalidate').sendFile(path.join(__dirname, 'dist', 'index.html'));
 });
 
 app.listen(PORT, '0.0.0.0', () => {

@@ -42,3 +42,6 @@ tmp/manual-bank-release-verification.json
 
 # Evidências locais das correções financeiras e comerciais
 tmp/finance-commercial-ui/
+
+# Evidências fictícias da seleção de peças e conclusão do PDV
+tmp/spare-ui/

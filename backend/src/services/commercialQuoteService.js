@@ -1,3 +1,4 @@
+import {catalogReferenceCondition} from './productReferenceService.js';
 import {requiresIdentifiedCustomer} from '../../../shared/commercialCustomerRequirement.js';
 import { paymentSchedule, paymentNames } from '../../../shared/paymentSchedule.js';
 import { recordImmediateSaleReceipts } from './immediateSaleReceipts.js';
@@ -1036,26 +1037,30 @@ export async function duplicateCommercialQuote(id, user) {
   });
 }
 
-export async function searchCommercialQuoteProducts(search = '', user = null) {
+export async function searchCommercialQuoteProducts(search = '', user = null, reference = '', relatedOnly = false) {
   const term = cleanText(search, 160, 'q') || '';
   const result = await pool.query(
     `SELECT * FROM (
        SELECT cp.id,cp.id AS commercial_product_id,NULL::uuid AS product_id,'commercial'::text AS origin_type,
         COALESCE(cp.commercial_number::text,NULLIF(cp.commercial_code,'')) AS code,cp.name,cp.measurement_unit_code AS unit,(mu.code IS NOT NULL AND mu.is_active) AS unit_is_valid,
-        p.internal_code,p.unit_weight_kg,cp.commercial_description AS description,
+        p.internal_code,p.unit_weight_kg,cp.operational_product_id,cp.commercial_description AS description,
+        rl.relationship_type,rl.default_quantity,
         catalog.reference_price,catalog.id AS product_catalog_id,catalog.active_version_id AS product_catalog_version_id,
         catalog.sop_discount_type,catalog.sop_discount_value,version.version_number AS catalog_version_number,
         version.commercial_title AS catalog_title,0 AS origin_order
        FROM commercial_products cp
        LEFT JOIN products p ON p.id=cp.operational_product_id
+       LEFT JOIN product_reference_links rl ON rl.product_identity_id=COALESCE(cp.operational_product_id,cp.id) AND rl.reference_id=$3::uuid
        LEFT JOIN product_catalogs catalog ON catalog.commercial_product_id=cp.id
        LEFT JOIN product_catalog_versions version ON version.id=catalog.active_version_id
        LEFT JOIN measurement_units mu ON mu.code=cp.measurement_unit_code
        WHERE cp.is_active=TRUE
+         ${reference ? 'AND '+catalogReferenceCondition(reference) : ''}
+         ${relatedOnly ? 'AND rl.reference_id IS NOT NULL' : ''}
          AND ($1='' OR cp.name ILIKE $2 OR COALESCE(cp.commercial_code,'') ILIKE $2 OR cp.commercial_number::text ILIKE $2 OR COALESCE(cp.commercial_description,'') ILIKE $2)
      ) choices
      ORDER BY origin_order,CASE WHEN LOWER(COALESCE(code,''))=LOWER($1) THEN 0 ELSE 1 END,name,id`,
-    [term, `%${term}%`],
+    [term, `%${term}%`,reference&&reference!=='none'?reference:null],
   );
   const canViewSop = user && hasPermission(user, 'commercial.catalog.sop.view');
   return result.rows.map((row) => ({ ...row, catalog_configured: Boolean(row.product_catalog_id),

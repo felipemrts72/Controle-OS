@@ -97,13 +97,12 @@ export async function listReferenceOptions(search='',db=pool) {
   const q=normalizeReferenceSearch(search).slice(0,160);
   return (await db.query(`SELECT i.id,COALESCE(p.name,cp.name) name,p.internal_code,cp.commercial_code,cp.commercial_number
     FROM product_reference_identities i LEFT JOIN products p ON p.id=i.operational_product_id
-    LEFT JOIN LATERAL (SELECT c.* FROM commercial_products c WHERE c.id=i.commercial_product_id OR c.operational_product_id=i.operational_product_id ORDER BY c.commercial_number LIMIT 1) cp ON TRUE
-    WHERE i.is_reference AND ($1='' OR regexp_replace(lower(translate(concat_ws(' ',p.name,cp.name,p.internal_code,cp.commercial_code,cp.commercial_number::text),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc')),'[^a-z0-9]','','g') LIKE '%'||$1||'%')
+    LEFT JOIN LATERAL (SELECT c.* FROM commercial_products c WHERE c.id=i.commercial_product_id OR c.operational_product_id=i.operational_product_id ORDER BY c.is_active DESC,c.commercial_number LIMIT 1) cp ON TRUE
+    WHERE i.is_reference AND (p.is_active=TRUE OR cp.is_active=TRUE) AND ($1='' OR regexp_replace(lower(translate(concat_ws(' ',p.name,cp.name,p.internal_code,cp.commercial_code,cp.commercial_number::text),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc')),'[^a-z0-9]','','g') LIKE '%'||$1||'%')
     ORDER BY COALESCE(p.name,cp.name),i.id LIMIT 50`,[q])).rows;
 }
 
-export function catalogReferenceCondition(value) {
-  const own='COALESCE(cp.operational_product_id,cp.id)';
+export function catalogReferenceCondition(value, own='COALESCE(cp.operational_product_id,cp.id)') {
   if(value==='none') return `NOT EXISTS(SELECT 1 FROM product_reference_links rl WHERE rl.product_identity_id=${own}) AND NOT EXISTS(SELECT 1 FROM product_reference_identities ri WHERE ri.id=${own} AND ri.is_reference)`;
   if(!uuid.test(String(value))) throw httpError(400,'Filtro de referência inválido.');
   // UUID validated above; leave pagination parameter positions unchanged.

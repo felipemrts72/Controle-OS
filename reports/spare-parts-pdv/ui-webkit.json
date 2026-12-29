@@ -1,0 +1,86 @@
+[
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "light",
+    "quote": true,
+    "edit": true,
+    "pdv": true,
+    "charges": [
+      2,
+      6,
+      12
+    ],
+    "finance": true
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "dark",
+    "quote": true,
+    "edit": true,
+    "pdv": true,
+    "charges": [
+      2,
+      6,
+      12
+    ],
+    "finance": true
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "light",
+    "quote": true,
+    "edit": true,
+    "pdv": true,
+    "charges": [
+      2,
+      6,
+      12
+    ],
+    "finance": true
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "dark",
+    "quote": true,
+    "edit": true,
+    "pdv": true,
+    "charges": [
+      2,
+      6,
+      12
+    ],
+    "finance": true
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "light",
+    "quote": true,
+    "edit": true,
+    "pdv": true,
+    "charges": [
+      2,
+      6,
+      12
+    ],
+    "finance": true
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "dark",
+    "quote": true,
+    "edit": true,
+    "pdv": true,
+    "charges": [
+      2,
+      6,
+      12
+    ],
+    "finance": true
+  }
+]

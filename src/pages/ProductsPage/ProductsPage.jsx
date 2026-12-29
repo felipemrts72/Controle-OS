@@ -1,3 +1,4 @@
+import {ReferencePicker} from '../../components/ProductReferences.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, getStoredUser } from '../../services/api.js';
@@ -80,7 +81,7 @@ export function ProductsPage() {
         page,
         limit: PAGE_LIMIT,
         search: search || undefined,
-        review_status: filters.review_status || undefined,
+        reference:filters.reference||undefined,review_status: filters.review_status || undefined,
         product_type: filters.product_type || undefined,
         sector_id: filters.sector_id || undefined,
         active:filters.active,code:filters.code||undefined,unit:filters.unit||undefined,commercial_link:filters.commercial_link||undefined,tree_use:filters.tree_use||undefined,duplicates:filters.duplicates||undefined,
@@ -205,7 +206,7 @@ export function ProductsPage() {
       </div>
 
       <div className="panel">
-        <form className="products-page__filters" onSubmit={submitSearch}>
+        <form className="products-page__filters" onSubmit={submitSearch}><ReferencePicker filter value={filters.reference_name||''} onChange={(reference,reference_name)=>{setFilters(current=>({...current,reference,reference_name}));setPage(1)}}/>
           <label className="field products-page__search-field">
             <span className="field__label">Buscar Produto</span>
             <input

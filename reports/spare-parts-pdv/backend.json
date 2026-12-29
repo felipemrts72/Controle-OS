@@ -1,0 +1,45 @@
+{
+  "checks": [
+    {
+      "path": "/products/reference-options",
+      "status": 200
+    },
+    {
+      "path": "/commercial/quotes/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&related_only=true",
+      "status": 200
+    },
+    {
+      "path": "/commercial/sales/pdv/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&related_only=true",
+      "status": 200
+    },
+    {
+      "path": "/products?paginated=true&reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "status": 200
+    },
+    {
+      "path": "/commercial/quotes/products?reference=8e92828b-1948-4c6b-a9fc-784c14e01af7&related_only=true",
+      "status": 200
+    },
+    {
+      "path": "/commercial/sales/pdv/products?reference=8e92828b-1948-4c6b-a9fc-784c14e01af7&related_only=true",
+      "status": 200
+    },
+    {
+      "path": "/products?paginated=true&reference=8e92828b-1948-4c6b-a9fc-784c14e01af7",
+      "status": 200
+    },
+    {
+      "path": "/commercial/sales/completed/680db02d-dc1d-4d7d-bd27-450eb44f3d50/summary",
+      "status": 200
+    },
+    {
+      "path": "/commercial/sales/completed/680db02d-dc1d-4d7d-bd27-450eb44f3d50/charges",
+      "status": 200
+    },
+    {
+      "path": "/finance/charges?page=1",
+      "status": 200
+    }
+  ],
+  "read_only": true
+}

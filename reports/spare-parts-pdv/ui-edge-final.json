@@ -1,0 +1,16 @@
+[
+  {
+    "engine": "edge",
+    "device": "desktop",
+    "theme": "light",
+    "quote": true,
+    "edit": true,
+    "pdv": true,
+    "charges": [
+      2,
+      6,
+      12
+    ],
+    "finance": true
+  }
+]

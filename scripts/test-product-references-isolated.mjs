@@ -1,3 +1,4 @@
+import {searchCommercialQuoteProducts} from '../backend/src/services/commercialQuoteService.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -12,9 +13,9 @@ try {
   await client.query('BEGIN');
   const schema='test_references_'+randomUUID().replaceAll('-','');
   await client.query(`CREATE SCHEMA "${schema}";SET LOCAL search_path TO "${schema}";
-    CREATE TABLE products(id UUID PRIMARY KEY,name TEXT,internal_code TEXT,measurement_unit_code TEXT,unit_weight_kg NUMERIC);
+    CREATE TABLE products(id UUID PRIMARY KEY,name TEXT,internal_code TEXT,measurement_unit_code TEXT,unit_weight_kg NUMERIC,is_active BOOLEAN DEFAULT TRUE);
     CREATE TABLE commercial_products(id UUID PRIMARY KEY,name TEXT,commercial_code TEXT,commercial_number INTEGER,commercial_description TEXT,is_active BOOLEAN DEFAULT TRUE,source_system TEXT,source_id TEXT,operational_product_id UUID,measurement_unit_code TEXT);
-    CREATE TABLE measurement_units(code TEXT PRIMARY KEY,is_fractional BOOLEAN,commercial_precision INTEGER);
+    CREATE TABLE measurement_units(code TEXT PRIMARY KEY,is_fractional BOOLEAN,commercial_precision INTEGER,is_active BOOLEAN DEFAULT TRUE);
     CREATE TABLE audit_logs(entity_type TEXT,entity_id UUID,action TEXT,previous_value JSONB,new_value JSONB,user_id UUID);
     CREATE TABLE product_catalogs(LIKE public.product_catalogs INCLUDING DEFAULTS);
     CREATE TABLE product_catalog_versions(LIKE public.product_catalog_versions INCLUDING DEFAULTS);
@@ -22,9 +23,9 @@ try {
     CREATE TABLE product_images(product_id UUID);`);
   const sql=await fs.readFile(new URL('../database/migrations/20261229_product_references.sql',import.meta.url),'utf8');
   await client.query(sql.replace(/^BEGIN;/m,'').replace(/COMMIT;\s*$/,''));
-  await client.query("INSERT INTO measurement_units VALUES('UN',FALSE,0),('KG',TRUE,2)");
+  await client.query("INSERT INTO measurement_units(code,is_fractional,commercial_precision) VALUES('UN',FALSE,0),('KG',TRUE,2)");
   for(const [id,name,code,unit] of [[h6,'Moinho fictício H-6','H-6','UN'],[h35,'Moinho fictício H-3.5','H-3.5','UN'],[part,'Lateral superior fictícia','LAT-1','UN'],[kg,'Revestimento fictício','REV-1','KG'],[freeOp,'Equipamento sem classificação','FREE','UN']])
-    await client.query('INSERT INTO products VALUES($1,$2,$3,$4,NULL)',[id,name,code,unit]);
+    await client.query('INSERT INTO products(id,name,internal_code,measurement_unit_code,unit_weight_kg) VALUES($1,$2,$3,$4,NULL)',[id,name,code,unit]);
   for(const [index,[id,name,op]] of [[cpH6,'Moinho comercial fictício',h6],[cpPart,'Lateral superior comercial',part],[cpOnly,'Acessório fictício',null],[cpFree,'Sem referência fictício',null],[independent,'Referência comercial independente',null]].entries())
     await client.query("INSERT INTO commercial_products(id,name,commercial_code,commercial_number,operational_product_id,measurement_unit_code) VALUES($1,$2,$3,$4,$5,'UN')",[id,name,'COM-'+index,index+1,op]);
   pool.query=(...args)=>client.query(...args);
@@ -54,6 +55,18 @@ try {
   await assert.rejects(()=>save('operational',kg,{reference_links:[link(h6,'1,255')]}),/casas decimais/);
   await assert.rejects(()=>save('operational',h6,{is_reference:false}),/vínculos associados/);
   await save('commercial',cpOnly,{reference_links:[link(h6,1,'accessory')]});
+  await client.query('UPDATE products SET is_active=FALSE WHERE id=$1',[part]);
+  let choices=await searchCommercialQuoteProducts('',actor,h6,true);
+  assert.equal(choices.length,2);
+  assert.equal(choices.find(row=>row.commercial_product_id===cpPart).default_quantity,'2.000000');
+  assert.equal(choices.find(row=>row.commercial_product_id===cpPart).name,'Lateral superior comercial');
+  assert.equal(choices.find(row=>row.commercial_product_id===cpOnly).unit,'UN');
+  assert.equal((await searchCommercialQuoteProducts('COM-1',actor,h6)).length,1);
+  assert.equal((await searchCommercialQuoteProducts('',actor,h6)).length,3);
+  assert.equal((await searchCommercialQuoteProducts('',actor,h35,true))[0].default_quantity,'4.000000');
+  await client.query('UPDATE commercial_products SET is_active=FALSE WHERE id=$1',[independent]);
+  assert.ok(!(await listReferenceOptions('',client)).some(row=>row.id===independent));
+  await client.query('UPDATE commercial_products SET is_active=TRUE WHERE id=$1',[independent]);
   let listed=await listCatalogs({reference:h6,status:'all'},actor);
   assert.equal(listed.pagination.total,3);
   assert.ok(listed.items.some(item=>item.commercial_product_id===cpH6));

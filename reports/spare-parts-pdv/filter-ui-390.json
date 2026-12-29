@@ -1,0 +1,30 @@
+[
+  {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "theme": "light",
+    "stock_filter": true,
+    "commercial_filter": true,
+    "change_confirmation": true,
+    "quantity_validation": true,
+    "duplicate_modes": true,
+    "long_modal": true,
+    "touch": true
+  },
+  {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "theme": "dark",
+    "stock_filter": true,
+    "commercial_filter": true,
+    "change_confirmation": true,
+    "quantity_validation": true,
+    "duplicate_modes": true,
+    "long_modal": true,
+    "touch": true
+  }
+]
