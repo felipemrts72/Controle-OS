@@ -34,6 +34,12 @@
 
 ## Publicação
 
-A publicação inicial foi feita em `4146071`; o ajuste de representação de quantidades NUMERIC e as evidências finais são registrados no commit seguinte. A evidência final de commit, PM2, bundle público e navegação somente leitura está em `deployment.json` e `public.json`, gerados após a publicação. O diretório principal e suas alterações anteriores permanecem preservados; entrega em worktree próprio.
+A implementação foi enviada a `develop` em `4146071`, seguida de `ddf40ef`, que normaliza as quantidades NUMERIC. Produção confirmada em **29/12/2026 às 20:45:26 UTC**, com código `ddf40ef` e asset `/assets/index-Dv3FVNR1.js` idêntico byte a byte ao build local.
+
+Backend direto (3333), frontend/proxy (4173) e domínio público responderam HTTP 200. As 22 verificações GET abrangeram saúde, referências, busca de orçamento/PDV, Estoque, resumo da venda 847, unidades e Cobranças emitidas. Os dois processos `controle-os-backend` e `controle-os-frontend` estão online no worktree `tmp/spare-parts-release`; configuração salva no PM2. Ambiente e uploads preservados.
+
+A navegação pública em WebKit/iPad confirmou `/financeiro/cobrancas`, criação de orçamento, o diálogo real de Nova venda e seu modal de peças, a seleção de referência com validação das quantidades reais e `/produtos`. Cobranças emitidas realizou uma carga inicial, exibiu “Atualizar lista” e permaneceu sem recarregamento periódico durante a observação. Nenhuma gravação foi permitida pelo teste; pulsos automáticos do calendário foram bloqueados apenas na sessão de teste. Não houve emissão, cancelamento ou movimentação bancária de teste.
+
+As evidências estão em `deployment.json` e `public.json`. O diretório principal e suas alterações anteriores permanecem preservados; entrega em worktree próprio. A conclusão com múltiplas cobranças foi exercitada na interface integrada com APIs fictícias, sem concluir vendas reais em produção.
 
 **Após a publicação, atualizar a aba aberta do sistema para carregar a nova versão.**

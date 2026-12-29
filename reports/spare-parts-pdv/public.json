@@ -1,8 +1,8 @@
 {
-  "checked_at": "2026-12-29T20:42:46.578Z",
-  "commit": "4146071ee8844bedfa4ea8bf730a46ebfe23785d",
+  "checked_at": "2026-12-29T20:45:26.946Z",
+  "commit": "ddf40ef42073985b70cad937f21fa8951d0aad37",
   "origin": "https://os.torneadorauniversal.com.br",
-  "asset": "/assets/index-D1i3gDvd.js",
+  "asset": "/assets/index-Dv3FVNR1.js",
   "bundle_bytes_identical": true,
   "html_cache_control": "no-cache, must-revalidate",
   "checks": [
@@ -109,6 +109,11 @@
     {
       "base": "https://os.torneadorauniversal.com.br",
       "path": "/commercial/sales/completed/680db02d-dc1d-4d7d-bd27-450eb44f3d50/summary",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/measurement-units",
       "status": 200
     }
   ],
