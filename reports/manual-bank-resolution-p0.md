@@ -48,3 +48,11 @@ A venda nº 582 não foi resolvida manualmente, cancelada, excluída ou alterada
 ## Referências oficiais consultadas
 
 [Eventos de cobrança e campos payment/externalReference](https://docs.asaas.com/docs/webhook-para-cobrancas), [idempotência dos eventos de webhook](https://docs.asaas.com/docs/eventos-de-webhooks) e [guia de cobranças e recuperação após resposta inconclusiva](https://docs.asaas.com/docs/guia-de-cobrancas). Nenhum endpoint ou parâmetro de emissão foi alterado.
+
+## Publicação verificada
+
+Código publicado: f7cd054451d21bcb67377ba91cd54602221eee71, enviado ao develop do repositório felipemrts72/Controle-OS. A identidade do destino foi conferida pelo conector GitHub: conta conectada proprietária e com permissão de administração/escrita; o bloqueio inicial da revisão automática de push foi resolvido após essa verificação.
+
+Em 29/12/2026, frontend e backend foram trocados para este worktree, com health checks e pm2 save. Domínio público https://os.torneadorauniversal.com.br/api/health retornou HTTP 200; HTML e asset /assets/index-j0Ww7wsj.js correspondem ao build aprovado. A leitura autenticada da cobrança pelo backend retornou o estado esperado. O modal publicado foi aberto e fechado, sem confirmar decisão. Todos os métodos de gravação foram interceptados e bloqueados no navegador; a única tentativa de fundo bloqueada foi /api/calendar/notifications/pulse.
+
+Conferência final de leitura: venda nº 582 confirmed, cobrança uncertain, manual_resolution NULL e zero eventos bank_manual_resolution na auditoria da venda. Nenhuma resolução ou cancelamento foi realizado pelo agente. Evidência privada estruturada: tmp/manual-bank-release-verification.json.
