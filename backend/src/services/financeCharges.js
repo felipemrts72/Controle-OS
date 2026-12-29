@@ -1,3 +1,4 @@
+import {reconcileManualResolution} from './reconcileManualResolution.js';
 import {processAnonymousPix} from './anonymousAsaasPix.js';
 import {assertCommercialChargeAccess} from './commercialChargeAuthorization.js';
 import {hasPermission} from './permissionService.js';
@@ -37,7 +38,7 @@ export async function requestCharge(saleId,b,user){return transaction(async db=>
 
 export async function cancelCharge(id,user,reason=''){return transaction(async db=>{
  const row=(await db.query('SELECT * FROM finance_charges WHERE id=$1 FOR UPDATE',[id])).rows[0];check(row,'Cobrança não encontrada.',404);
- check(!['received','confirmed'].includes(row.status),'A cobrança possui pagamento. Confira o recebimento.',409);
+ check(!['CONFIRMED','RECEIVED','RECEIVED_IN_CASH','REFUNDED','PARTIALLY_REFUNDED','REFUND_IN_PROGRESS'].includes(row.external_status)&&!['received','confirmed'].includes(row.status),'A cobrança possui pagamento. Confira o recebimento.',409);
  if(row.status==='cancelled')return row;
  const status=!row.attempted_at&&!row.external_id?'cancelled':'cancel_pending';
  await db.query('UPDATE finance_charges SET status=$2,next_attempt=now(),updated_at=now() WHERE id=$1',[id,status]);
@@ -59,17 +60,18 @@ export async function processCharge(chargeId=null){
  try{
   const integration=(await client.query(`SELECT DISTINCT i.* FROM finance_integrations i JOIN finance_charges c ON c.integration_id=i.id
    WHERE i.enabled AND i.provider='asaas' AND i.environment='production' AND i.production_authorized AND (i.boleto_enabled OR i.pix_enabled)
-   AND c.next_attempt<=now() AND (c.status IN ('queued','uncertain','failed','issued','cancel_pending','processing','confirmed','cancelled') OR c.anonymous_pix AND c.status='received') AND ($1::uuid IS NULL OR c.id=$1) LIMIT 1`,[chargeId])).rows[0];
+   AND c.next_attempt<=now() AND (c.status IN ('queued','uncertain','failed','issued','cancel_pending','processing','confirmed','cancelled') OR c.anonymous_pix AND c.status='received' OR c.manual_resolution IS NOT NULL AND c.status='review') AND ($1::uuid IS NULL OR c.id=$1) LIMIT 1`,[chargeId])).rows[0];
   if(!integration)return;
   if(!(await client.query('SELECT pg_try_advisory_lock(hashtext($1)) locked',['finance:'+integration.id])).rows[0].locked)return;
   locked=integration.id;
   const c=(await client.query(`SELECT *,due_on::text FROM finance_charges WHERE integration_id=$1 AND next_attempt<=now()
-   AND (status IN ('queued','uncertain','failed','issued','cancel_pending','processing','confirmed','cancelled') OR anonymous_pix AND status='received') AND ($2::uuid IS NULL OR id=$2) ORDER BY next_attempt LIMIT 1`,[integration.id,chargeId])).rows[0];
+   AND (status IN ('queued','uncertain','failed','issued','cancel_pending','processing','confirmed','cancelled') OR anonymous_pix AND status='received' OR manual_resolution IS NOT NULL AND status='review') AND ($2::uuid IS NULL OR id=$2) ORDER BY next_attempt LIMIT 1`,[integration.id,chargeId])).rows[0];
   if(!c)return;
   const api=asaasAdapter({...decryptFinancialSecret(integration.credentials),environment:integration.environment});
   let payment;
   const pixExpired=Boolean(c.pix_expires_at)&&new Date(c.pix_expires_at).getTime()<=Date.now();
   try{
+   if(c.manual_resolution&&c.status!=='cancel_pending'){await reconcileManualResolution(client,c,api);return;}
    if(c.anonymous_pix){await processAnonymousPix(client,c,integration,api,settleCharge);return;}
    if(c.external_id)payment=await api.get(c.external_id);
    else{
@@ -133,6 +135,9 @@ export async function processCharge(chargeId=null){
     catch{await client.query("UPDATE finance_charges SET failure='Situação atualizada; QR Code Pix temporariamente indisponível.' WHERE id=$1",[c.id])}
    }
   }catch(e){
+   if(c.manual_resolution){
+    await client.query("UPDATE finance_charges SET failure='Conferência manual preservada; consulta bancária posterior indisponível. Conferência administrativa necessária.',next_attempt=now()+interval '15 minutes' WHERE id=$1",[c.id]);return;
+   }
    await client.query(`UPDATE finance_charges SET status=CASE WHEN status IN ('cancel_pending','cancelled') THEN status WHEN attempted_at IS NOT NULL THEN 'uncertain' ELSE 'failed' END,failure=$2,next_attempt=now()+CASE WHEN pix_expires_at IS NOT NULL THEN interval '5 seconds' ELSE interval '15 minutes' END,updated_at=now() WHERE id=$1`,[c.id,e.status?e.message:'Falha na comunicação com a instituição.']);
   }
  }finally{if(locked)await client.query('SELECT pg_advisory_unlock(hashtext($1))',['finance:'+locked]);client.release()}

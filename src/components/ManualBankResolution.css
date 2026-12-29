@@ -1,0 +1,19 @@
+.bank-resolution-dialog{width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface);color:var(--color-text);padding:24px;overflow:auto}
+.bank-resolution-dialog::backdrop{background:rgb(0 0 0 / 45%)}
+.bank-resolution-dialog form{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
+.bank-resolution-dialog form>*{min-width:0}
+.bank-resolution-dialog h2,.bank-resolution-dialog p,.bank-resolution-dialog dl{margin:0}
+.bank-resolution-dialog dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bank-resolution-dialog dt{font-size:.85rem;color:var(--color-text-muted)}
+.bank-resolution-dialog dd{margin:4px 0 0;overflow-wrap:anywhere}
+.bank-resolution-dialog label{display:flex;flex-direction:column;gap:8px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.bank-resolution-dialog select,.bank-resolution-dialog textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface);color:var(--color-text)}
+.bank-resolution-dialog textarea{min-height:88px;resize:vertical}
+.bank-resolution-dialog .bank-resolution-check{display:flex;flex-direction:row;align-items:flex-start;gap:10px}
+.bank-resolution-check input{width:20px;min-width:20px;height:20px}
+.bank-resolution-dialog footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px}
+@media(max-width:600px){.bank-resolution-dialog{padding:16px}.bank-resolution-dialog dl{grid-template-columns:1fr}.bank-resolution-dialog footer .button{flex:1;min-height:44px}}
+
+.bank-resolution-dialog select{overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
+
+.bank-resolution-dialog fieldset{min-width:0;margin:0;padding:12px;border:1px solid var(--color-border);border-radius:6px;display:grid;gap:12px}

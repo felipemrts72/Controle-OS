@@ -8,6 +8,7 @@ export const financePermissions = {
   'receivables.view': 'Consultar contas a receber',
   'charges.issue': 'Emitir cobranças',
   'charges.cancel': 'Cancelar cobranças',
+  'charges.resolve_manual': 'Resolver conferências bancárias manualmente',
   'accounts.manage': 'Configurar contas bancárias',
   'integrations.manage': 'Configurar integrações financeiras',
   'documents.view': 'Consultar documentos financeiros',

@@ -1,3 +1,4 @@
+import {ManualBankResolution} from '../../components/ManualBankResolution.jsx';
 import {creditCardSummary} from '../../../shared/creditCard.js';
 import { useEffect, useRef, useState } from 'react';
 import { api, apiErrorMessage } from '../../services/api.js';
@@ -353,6 +354,7 @@ export function SaleRevisionDialog({ h, path, action, receipt, close, saved }) {
                       ))}
                     </details>
                   )}
+                  {action==='cancel'&&ctx.charges.map(c=><ManualBankResolution key={c.id} charge={{...c,sale_number:h.sale_number,customer_name_snapshot:h.customer_name_snapshot}} saved={async()=>{const {data}=await api.get(path+'/revision');context(data);patch({token:data.token});}}/>)}
                   {cancelCharges&&<p role="status">Esta venda possui {ctx.charges.length} cobrança(s) bancária(s). Ao confirmar, as cobranças serão canceladas e conferidas na instituição antes do cancelamento da venda.</p>}
                   {blockers.map((x) => (
                     <p role="alert" key={x}>

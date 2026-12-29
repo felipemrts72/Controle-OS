@@ -33,3 +33,9 @@ tmp/credit-item-order/
 
 # Banco e capturas de homologação isolada
 tmp/employee-pix/
+
+# Evidências locais e investigação somente leitura de pendências bancárias
+tmp/manual-bank-ui/
+tmp/read-bank-582.mjs
+tmp/inspect-sale-582-readonly.mjs
+tmp/manual-bank-release-verification.json

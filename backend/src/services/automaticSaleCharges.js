@@ -13,7 +13,7 @@ export async function automaticSaleCharges(saleId,user){
  for(const slot of slots){
   const method=slot.method==='bank_slip'?'BOLETO':slot.method==='pix'&&(slot.dynamic_pix||slot.bank_account_id)?'PIX':null;if(!method)continue;
   try{
-   if(Number(slot.remaining)<=0){const existing=(await query("SELECT id,status,external_status,payment_data,failure,pix_expires_at,pix_expired_at FROM finance_charges WHERE sale_id=$1 AND installment=$2 AND status<>'cancelled' ORDER BY created_at DESC LIMIT 1",[saleId,slot.installment])).rows[0];if(existing)results.push({...slot,method,...existing});continue;}
+   if(Number(slot.remaining)<=0){const existing=(await query("SELECT id,status,manual_resolution,external_status,payment_data,failure,pix_expires_at,pix_expired_at FROM finance_charges WHERE sale_id=$1 AND installment=$2 AND status<>'cancelled' ORDER BY created_at DESC LIMIT 1",[saleId,slot.installment])).rows[0];if(existing)results.push({...slot,method,...existing});continue;}
    const choice=chooseCommercialBank(await commercialBankOptions(),method,slot.bank_account_id||null,user);
    const requested=await requestCharge(saleId,{installment:slot.installment,integration_id:choice.integration_id,method,confirmed:true,automatic:true,pix_window:method==='PIX'},user);
    await processCharge(requested.id);

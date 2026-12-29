@@ -8,7 +8,7 @@ export const receivablesSource = `SELECT s.id sale_id,s.sale_number,s.customer_n
  i.description,i.amount,i.due::text due,i.method,
  (SELECT piece->>'bank_account_id' FROM jsonb_array_elements(s.payment_methods_snapshot) m CROSS JOIN LATERAL jsonb_array_elements(m->'installments') piece WHERE piece->>'id'=i.installment LIMIT 1) bank_account_id,COALESCE(a.received,0) received,
  greatest(i.amount-COALESCE(a.received,0),0) balance,c.id charge_id,c.status charge_status,
- c.external_status charge_external_status,c.payment_data charge_payment_data,c.account_id,
+ c.manual_resolution charge_manual_resolution,c.external_status charge_external_status,c.payment_data charge_payment_data,c.account_id,
  bank.name institution,
  CASE WHEN s.status<>'confirmed' THEN 'Cancelada' WHEN i.amount<=COALESCE(a.received,0) THEN 'Recebida'
  WHEN i.due<(now() AT TIME ZONE 'America/Cuiaba')::date THEN 'Vencida'

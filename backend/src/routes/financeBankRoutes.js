@@ -1,3 +1,4 @@
+import {resolveBankManually} from '../services/manualBankResolution.js';
 import express from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import { query, transaction } from '../database/pool.js';
@@ -75,6 +76,7 @@ financeBankRoutes.get('/charges',read,commercial,run(async req=>{
  WHERE ${where.join(' AND ')||'true'} ORDER BY c.created_at DESC,c.id LIMIT 30 OFFSET ${offset}`,values)).rows;
 }));
 financeBankRoutes.post('/sales/:id/charges',requirePermission('finance.charges.issue'),commercial,run(req=>requestCharge(req.params.id,req.body,req.user)));
+financeBankRoutes.post('/charges/:id/resolve-manual',requirePermission('finance.charges.resolve_manual'),run(req=>resolveBankManually(req.params.id,req.body,req.user)));
 financeBankRoutes.post('/charges/:id/cancel',requirePermission('finance.charges.cancel'),commercial,run(req=>cancelConfirmedCharge(req.params.id,req.user,req.body)));
 financeBankRoutes.post('/charges/:id/refresh',read,commercial,run(async req=>{await query('UPDATE finance_charges SET next_attempt=now() WHERE id=$1',[req.params.id]);return {queued:true}}));
 financeBankRoutes.post('/static-pix',read,commercial,run(async req=>{
@@ -107,9 +109,16 @@ financeWebhookRoutes.post('/asaas/:id',run(async req=>{
         const updated=await db.query(`UPDATE finance_asaas_sandbox_charges SET status=$3,payment_data=CASE WHEN $3='DELETED' THEN '{}'::jsonb ELSE payment_data END,updated_at=now() WHERE integration_id=$1 AND external_id=$2 AND (NOT $5::boolean OR $4::boolean) AND ($4::boolean OR status<>'DELETED') RETURNING id`,[row.id,b.payment.id,incoming,verified,reconciliationEvent]);
         if(updated.rowCount)await db.query('UPDATE finance_asaas_webhooks SET validated_at=now() WHERE integration_id=$1',[row.id]);
       }
-      const linked=typeof b.payment?.id==='string'&&(await db.query('SELECT 1 FROM finance_charges WHERE integration_id=$1 AND (external_id=$2 OR id::text=$3 OR pix_qr_code_id=$4) LIMIT 1',[row.id,b.payment.id,String(b.payment.externalReference||''),String(b.payment.pixQrCodeId||'')])).rowCount>0;
+      const linked=typeof b.payment?.id==='string'&&(await db.query('SELECT 1 FROM finance_charges WHERE integration_id=$1 AND (external_id=$2 OR id::text=$3 OR pix_qr_code_id=$4 OR sale_id::text||\':\'||id::text=$3) LIMIT 1',[row.id,b.payment.id,String(b.payment.externalReference||''),String(b.payment.pixQrCodeId||'')])).rowCount>0;
       const sandboxLinked=typeof b.payment?.id==='string'&&(await db.query('SELECT 1 FROM finance_asaas_sandbox_charges WHERE integration_id=$1 AND external_id=$2 LIMIT 1',[row.id,b.payment.id])).rowCount>0;
       await db.query('UPDATE finance_bank_events SET processed_at=now(),disposition=$3 WHERE integration_id=$1 AND event_id=$2',[row.id,b.id,linked?'sale_charge':sandboxLinked?'sandbox_charge':typeof b.payment?.id==='string'?'external_unlinked':'ignored_no_payment']);
+    }
+    if(inserted.rowCount && typeof b.payment?.id==='string'){
+      const affected=(await db.query(`UPDATE finance_charges SET status='review',external_id=COALESCE(external_id,$2),external_status=$5,
+        failure='Evento bancário posterior à conferência manual. Conferência administrativa necessária; nenhum recebimento ou devolução foi gerado.',next_attempt=now(),updated_at=now()
+        WHERE manual_resolution IS NOT NULL AND integration_id=$1 AND (external_id=$2 OR id::text=$3 OR pix_qr_code_id=$4 OR sale_id::text||':'||id::text=$3) RETURNING id,sale_id,actor,manual_resolution`,
+        [row.id,b.payment.id,String(b.payment.externalReference||''),String(b.payment.pixQrCodeId||''),asaasPaymentStatus(b.payment)])).rows;
+      for(const charge of affected)await financeAudit(db,charge.sale_id,'bank_event_after_manual_resolution',{id:charge.actor},null,{charge_id:charge.id,source:'bank_webhook',event_id:b.id,event:b.event,status:b.payment.status,resolution:charge.manual_resolution});
     }
     if(typeof b.payment?.id==='string')await db.query("UPDATE finance_charges SET next_attempt=now(),payment_data=CASE WHEN $4='PAYMENT_UPDATED' THEN payment_data-'identificationField'-'barCode'-'nossoNumero' ELSE payment_data END,external_status=CASE WHEN $4='PAYMENT_RESTORED' AND status='cancelled' THEN 'RESTORE_PENDING' ELSE external_status END WHERE integration_id=$1 AND (external_id=$2 OR id::text=$3 OR pix_qr_code_id=$5)",[row.id,b.payment.id,String(b.payment.externalReference||''),b.event,String(b.payment.pixQrCodeId||'')]);
   });

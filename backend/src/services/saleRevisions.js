@@ -220,7 +220,7 @@ async function context(db, id, lock = false) {
 export async function reviewContext(id, u) {
   return transaction(async (db) => {
     const { s, q, o, tasks, receipts, schedule, total, token, blockers } = await context(db, id);
-    const charges = (await db.query("SELECT id,method,amount,status FROM finance_charges WHERE sale_id=$1 AND status<>'cancelled' ORDER BY created_at,id", [id])).rows;
+    const charges = (await db.query("SELECT * FROM finance_charges WHERE sale_id=$1 AND status<>'cancelled' ORDER BY created_at,id", [id])).rows;
     return {
       token,
       blockers,
@@ -463,7 +463,7 @@ export async function reviseSale(id, op, b, u) {
         { date: b.date },
       );
     } else if (op === 'terms') {
-      check(!(await db.query("SELECT 1 FROM finance_charges c JOIN sale_installments i ON i.sale_id=c.sale_id AND i.installment=c.installment WHERE c.sale_id=$1 AND c.status NOT IN ('cancelled') AND i.amount>COALESCE((SELECT sum(a.amount) FROM sale_allocations a JOIN sale_receipts r ON r.id=a.receipt_id WHERE r.sale_id=c.sale_id AND r.reversed_at IS NULL AND a.installment=c.installment),0) LIMIT 1",[id])).rowCount,'Confira os recebimentos e cancele as cobranças antes de renegociar.',409);
+      check(!(await db.query("SELECT 1 FROM finance_charges c LEFT JOIN sale_installments i ON i.sale_id=c.sale_id AND i.installment=c.installment WHERE c.sale_id=$1 AND (c.manual_resolution IS NOT NULL AND c.status='review' OR c.status NOT IN ('cancelled') AND i.amount>COALESCE((SELECT sum(a.amount) FROM sale_allocations a JOIN sale_receipts r ON r.id=a.receipt_id WHERE r.sale_id=c.sale_id AND r.reversed_at IS NULL AND a.installment=c.installment),0)) LIMIT 1",[id])).rowCount,'Confira os recebimentos e cancele as cobranças antes de renegociar.',409);
       permit(u, 'finance');
       check(Array.isArray(b.lines) && b.lines.length <= 120, 'Confira as parcelas.');
       const left = cents(s.total) - c.total,

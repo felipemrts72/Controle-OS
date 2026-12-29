@@ -8,7 +8,7 @@ export function presentCommercialCharge(row,now=Date.now()){
  const hidden=row.method==='PIX'&&(expired||['received','confirmed','cancelled','review'].includes(row.status));
  return {...row,server_now:new Date(now).toISOString(),payment_data:hidden?{...row.payment_data,pix:undefined,invoiceUrl:undefined}:row.payment_data};
 }
-export async function commercialSaleCharges(id){return (await query('SELECT id,installment,method,amount,due_on,status,external_status,payment_data,failure,pix_expires_at,pix_expired_at,replaces_charge_id FROM finance_charges WHERE sale_id=$1 ORDER BY due_on,created_at',[id])).rows.map(row=>presentCommercialCharge(row));}
+export async function commercialSaleCharges(id){return (await query('SELECT id,installment,method,amount,due_on,status,manual_resolution,external_status,payment_data,failure,pix_expires_at,pix_expired_at,replaces_charge_id FROM finance_charges WHERE sale_id=$1 ORDER BY due_on,created_at',[id])).rows.map(row=>presentCommercialCharge(row));}
 export async function regenerateCommercialPix(saleId,chargeId,user){
  const sale=(await query('SELECT id,approved_by,status FROM commercial_sales WHERE id=$1',[saleId])).rows[0];
  assertCommercialChargeAccess(user,sale);if(sale?.status!=='confirmed')throw httpError(409,'A venda precisa estar ativa.');
