@@ -17,6 +17,7 @@ Base da entrega: develop 5b91f69. Trabalho em worktree isolado, sem modificar a 
 - Nenhuma migration ou correção retroativa em produção. Não foram alterados produtos, vínculos, endereços existentes ou configurações bancárias reais. Não há necessidade de backup de dados para esta entrega de código reversível; a revisão anterior permanece disponível para rollback.
 - A venda nº 582, cancelada pelo administrador, não foi usada como fixture nem modificada. Testes usam banco codex_employee_pix_20261221 com transações revertidas, transporte bancário simulado e APIs de interface interceptadas.
 - O schema atual não possui registro específico de homologação do Pix sem identificação. A interface informa essa ausência e não apresenta a ativação como prova de homologação. O resumo de boleto/Pix identificado usa registros de Sandbox e validação de webhook existentes. Esta entrega não cria uma certificação nem ativa modalidades.
+- PDFs oficiais já emitidos permanecem preservados no histórico. A apresentação nova é aplicada às prévias e novas gerações; para um orçamento já emitido, use “Emitir nova versão” quando o fluxo existente permitir. Comprovantes de venda são renderizados pelo padrão novo sem alterar seus snapshots.
 - A lista apresenta indicadores da página visível, identificados como “Nesta página”; não são anunciados como totais globais.
 - A matriz móvel usa emulação de viewport e WebKit; não substitui teste físico em aparelhos do administrador.
 
@@ -33,4 +34,6 @@ Base da entrega: develop 5b91f69. Trabalho em worktree isolado, sem modificar a 
 
 ## Publicação
 
-Código, commit e verificação pública serão registrados após a troca dos processos. Rollback operacional: restaurar controle-os-backend e controle-os-frontend para C:/Users/Win 10/Documents/Controle-OS/tmp/bank-manual-resolution (revisão 5b91f69), sem reverter dados ou schema.
+Código publicado: b86cb08248aae01fbc07527c575b625dc4649310, enviado para develop. Frontend e backend publicados e verificados em 29/12/2026: /api/health público HTTP 200; asset /assets/index-nRMTEsg6.js correspondente ao build aprovado; endpoints autenticados de leitura localizada e resumo de homologação aprovados. Verificação no frontend público confirmou uma única carga inicial de cobranças, nenhuma carga periódica após 5,7 segundos e uma nova carga apenas ao clicar em Atualizar lista. Os dois processos PM2 estão online, com zero reinícios e sem novas gravações nos logs de erro. pm2 save executado.
+
+Comparação de leitura antes/depois confirmou venda nº 582 ainda cancelada, com quantidades de cobranças, recebimentos e auditorias inalteradas; ambientes, flags de ativação e integridade das chaves Pix também permaneceram iguais. Navegador de verificação teve todos os métodos de gravação bloqueados; somente pulsos de notificações do próprio navegador foram interceptados, sem desativar os processos do calendário. Evidência privada: tmp/finance-commercial-ui/production-after.json. Rollback operacional: restaurar controle-os-backend e controle-os-frontend para C:/Users/Win 10/Documents/Controle-OS/tmp/bank-manual-resolution (revisão 5b91f69), sem reverter dados ou schema.
