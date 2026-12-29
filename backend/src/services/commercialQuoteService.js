@@ -219,7 +219,7 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
   const productMap = new Map();
   if (commercialProductIds.length) {
     const result = await client.query(
-      `SELECT cp.id,cp.name,cp.commercial_code,cp.commercial_description,cp.is_active,
+      `SELECT cp.id,cp.name,cp.commercial_number,cp.commercial_code,cp.commercial_description,cp.is_active,
         cp.measurement_unit_code measurement_unit_code,p.measurement_unit_code operational_unit_code,cp.operational_product_id,p.is_active operational_is_active,p.unit_weight_kg,
         catalog.id AS product_catalog_id,catalog.reference_price,catalog.sop_discount_type,catalog.sop_discount_value,
         catalog.active_version_id AS product_catalog_version_id
@@ -244,7 +244,7 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
   }
 
   const resultItems = [];
-  const previousItems=existingQuoteId?(await client.query('SELECT id,quantity,product_id,commercial_product_id,measurement_unit_snapshot FROM commercial_quote_items WHERE commercial_quote_id=$1',[existingQuoteId])).rows:[];
+  const previousItems=existingQuoteId?(await client.query('SELECT id,quantity,product_id,commercial_product_id,measurement_unit_snapshot,product_code_snapshot,commercial_product_code_snapshot FROM commercial_quote_items WHERE commercial_quote_id=$1',[existingQuoteId])).rows:[];
   const previousQuantity=new Map(previousItems.map(row=>[String(row.id),row]));
   for (let index = 0; index < calculated.length; index += 1) {
     const item = calculated[index];
@@ -277,9 +277,9 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
       resultItems.push({
         ...item,
         item_type: 'product', product_id: null, commercial_product_id: product.id,
-        product_code_snapshot: product.commercial_code || null,
+        product_code_snapshot: oldItem?.commercial_product_id===product.id ? oldItem.product_code_snapshot : String(product.commercial_number||product.commercial_code||'')||null,
         product_name_snapshot: product.name,
-        commercial_product_code_snapshot: product.commercial_code || null,
+        commercial_product_code_snapshot: oldItem?.commercial_product_id===product.id ? oldItem.commercial_product_code_snapshot : String(product.commercial_number||product.commercial_code||'')||null,
         commercial_product_name_snapshot: product.name,
         measurement_unit_snapshot: product.measurement_unit_code || item.unit || 'UN',
         unit_weight_kg_snapshot: product.unit_weight_kg,
@@ -309,7 +309,7 @@ async function buildItems(client, items, userId = null, existingQuoteId = null) 
         item_type: 'product',
         product_id: product.id,
         commercial_product_id: null,
-        product_code_snapshot: product.internal_code || null,
+        product_code_snapshot: oldItem?.product_id===product.id ? oldItem.product_code_snapshot : product.internal_code || null,
         product_name_snapshot: product.name,
         commercial_product_code_snapshot: null,
         commercial_product_name_snapshot: null,
@@ -1041,7 +1041,7 @@ export async function searchCommercialQuoteProducts(search = '', user = null) {
   const result = await pool.query(
     `SELECT * FROM (
        SELECT cp.id,cp.id AS commercial_product_id,NULL::uuid AS product_id,'commercial'::text AS origin_type,
-        COALESCE(NULLIF(cp.commercial_code,''),cp.commercial_number::text) AS code,cp.name,cp.measurement_unit_code AS unit,(mu.code IS NOT NULL AND mu.is_active) AS unit_is_valid,
+        COALESCE(cp.commercial_number::text,NULLIF(cp.commercial_code,'')) AS code,cp.name,cp.measurement_unit_code AS unit,(mu.code IS NOT NULL AND mu.is_active) AS unit_is_valid,
         p.internal_code,p.unit_weight_kg,cp.commercial_description AS description,
         catalog.reference_price,catalog.id AS product_catalog_id,catalog.active_version_id AS product_catalog_version_id,
         catalog.sop_discount_type,catalog.sop_discount_value,version.version_number AS catalog_version_number,

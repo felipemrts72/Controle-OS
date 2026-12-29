@@ -32,8 +32,11 @@ asaasSetupRoutes.get('/:id/status',run(async req=>{
  const row=await connection(req.params.id);const hook=(await query('SELECT remote_id,url,email,configured_at,authenticated_at,validated_at,last_synced_at FROM finance_asaas_webhooks WHERE integration_id=$1',[row.id])).rows[0];
  const eventsState=(await query('SELECT max(received_at) last_received,max(processed_at) last_processed,count(*) FILTER(WHERE processed_at IS NULL)::int pending FROM finance_bank_events WHERE integration_id=$1',[row.id])).rows[0];
  const tests=(await query("SELECT method,count(*)::int total,count(*) FILTER(WHERE status IN ('RECEIVED','CONFIRMED'))::int received,count(*) FILTER(WHERE status NOT IN ('RECEIVED','CONFIRMED','DELETED','REFUNDED'))::int pending FROM finance_asaas_sandbox_charges WHERE integration_id=$1 GROUP BY method",[row.id])).rows;
+ const homologation=(await query(`SELECT
+ EXISTS(SELECT 1 FROM finance_integrations i JOIN finance_asaas_webhooks w ON w.integration_id=i.id WHERE i.account_id=$1 AND i.environment='sandbox' AND w.validated_at IS NOT NULL) webhook_validated,
+ ARRAY(SELECT DISTINCT c.method FROM finance_asaas_sandbox_charges c JOIN finance_integrations i ON i.id=c.integration_id WHERE i.account_id=$1 AND i.environment='sandbox' AND c.status IN ('RECEIVED','CONFIRMED')) received_methods`,[row.account_id])).rows[0];
  const prefs=(await query('SELECT * FROM finance_asaas_preferences WHERE integration_id=$1',[row.id])).rows[0]||null;
- return {integration:{id:row.id,environment:row.environment,connection_status:row.connection_status,tested_at:row.tested_at,last_test_at:row.last_test_at,enabled:row.enabled},webhook:hook,events:eventsState,tests,prefs,webhookUrl:process.env.FINANCE_PUBLIC_BASE_URL?url(row.id):null,requiredEvents:events};
+ return {integration:{id:row.id,environment:row.environment,connection_status:row.connection_status,tested_at:row.tested_at,last_test_at:row.last_test_at,enabled:row.enabled},webhook:hook,events:eventsState,tests,prefs,homologation,webhookUrl:process.env.FINANCE_PUBLIC_BASE_URL?url(row.id):null,requiredEvents:events};
 }));
 asaasSetupRoutes.post('/:id/webhook-token',run(async req=>{
  const row=await connection(req.params.id);const secret=decryptFinancialSecret(row.credentials);const value=token();

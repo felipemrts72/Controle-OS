@@ -1,3 +1,4 @@
+import {applyZipAddress,zipReviewMessage} from '../../../shared/customerZip.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Pencil, Save } from 'lucide-react';
@@ -30,7 +31,7 @@ export function CustomerFormPage({ mode }) {
   const [loading, setLoading] = useState(!isCreate);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [cepBusy,setCepBusy]=useState(false);
+  const [cepBusy,setCepBusy]=useState(false),[cepNotice,setCepNotice]=useState('');
   const tradeEdited=useRef(false),formRef=useRef(null);
 
   useEffect(() => {
@@ -60,7 +61,7 @@ export function CustomerFormPage({ mode }) {
     setForm((current) => ({ ...current, [name]: nextValue,...(name==='name'&&!tradeEdited.current?{trade_name:nextValue}:{}) }));
   }
 
-  async function lookupZip(){if(form.zip_code.length!==8){setError('Informe um CEP com oito dígitos.');return;}setCepBusy(true);setError('');try{const data=(await api.get('/commercial/customers/cep/'+form.zip_code)).data;if(!data.found){setError(data.message||'CEP não encontrado. Preencha o endereço manualmente.');return;}setForm(current=>({...current,address:current.address||data.address,neighborhood:current.neighborhood||data.neighborhood,city:current.city||data.city,state:current.state||data.state}));}catch(error){setError(error.response?.data?.message||'Consulta de CEP indisponível. Preencha o endereço manualmente.')}finally{setCepBusy(false)}}
+  async function lookupZip(){if(form.zip_code.length!==8){setError('Informe um CEP com oito dígitos.');return;}setCepBusy(true);setError('');setCepNotice('');try{const data=(await api.get('/commercial/customers/cep/'+form.zip_code)).data;if(!data.found){setError(data.message||'CEP não encontrado. Preencha o endereço manualmente.');return;}setForm(current=>applyZipAddress(current,data,form.zip_code));setCepNotice(zipReviewMessage);}catch(error){setError(error.response?.data?.message||'Consulta de CEP indisponível. Preencha o endereço manualmente.')}finally{setCepBusy(false)}}
   function advance(event){if(event.key!=='Enter'||event.shiftKey||event.target.tagName==='TEXTAREA'||event.target.tagName==='SELECT')return;event.preventDefault();const controls=[...event.currentTarget.querySelectorAll('input:not([disabled]),select:not([disabled]),textarea:not([disabled])')];controls[controls.indexOf(event.target)+1]?.focus()}
 
   async function submit(event) {
@@ -150,7 +151,7 @@ export function CustomerFormPage({ mode }) {
             {field('complement', 'Complemento', { maxLength: 120 })}
             {field('neighborhood', 'Bairro', { maxLength: 120 })}
             {field('city', 'Cidade', { maxLength: 120 })}
-            {field('state', 'UF', { maxLength: 2 })}
+            {field('state', 'UF', { maxLength: 2 })}{cepNotice&&<p role="status">{cepNotice}</p>}
           </div>
         </section>
 

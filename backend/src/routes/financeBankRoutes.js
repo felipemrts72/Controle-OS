@@ -7,7 +7,7 @@ import { check, uuid } from '../services/saleHub.js';
 import { encryptFinancialSecret, decryptFinancialSecret } from '../services/financeSecrets.js';
 import { asaasAdapter } from '../services/asaasAdapter.js';
 import { financeAudit } from '../services/financePayables.js';
-import { requestCharge, cancelConfirmedCharge } from '../services/financeCharges.js';
+import { requestCharge, cancelConfirmedCharge, processCharge } from '../services/financeCharges.js';
 import { staticPix } from '../services/financePix.js';
 import { asaasSetupRoutes } from './financeAsaasRoutes.js';
 import { asaasCredentialForSave } from '../services/financeAsaasCredentials.js';
@@ -21,7 +21,7 @@ const read=requirePermission('finance.receivables.view');
 const commercial=requirePermission('commercial.sales.finance');
 financeBankRoutes.get('/integrations',manage,run(async()=>({
   encryptionConfigured:/^[a-f0-9]{64}$/i.test(process.env.FINANCE_ENCRYPTION_KEY||''),
-  items:(await query(`SELECT i.id,i.account_id,a.name account,i.provider,i.environment,i.enabled,i.production_authorized,i.connection_status,i.tested_at,i.last_test_at FROM finance_integrations i JOIN finance_accounts a ON a.id=i.account_id ORDER BY a.name`)).rows,
+  items:(await query(`SELECT i.id,i.account_id,a.name account,i.provider,i.environment,i.enabled,i.production_authorized,i.connection_status,i.tested_at,i.last_test_at,i.boleto_enabled,i.pix_enabled,i.auto_receipts_enabled FROM finance_integrations i JOIN finance_accounts a ON a.id=i.account_id ORDER BY a.name`)).rows,
 })));
 financeBankRoutes.post('/integrations',manage,run(req=>transaction(async db=>{
   const b=req.body;
@@ -69,16 +69,22 @@ financeBankRoutes.get('/charges',read,commercial,run(async req=>{
  if(req.query.institution)where.push('a.name ILIKE '+add('%'+req.query.institution+'%'));
  for(const [key,op] of [['from','>='],['to','<=']])if(req.query[key]){check(/^\d{4}-\d{2}-\d{2}$/.test(req.query[key]),'Período inválido.');where.push('c.due_on'+op+add(req.query[key])+'::date')}
  const offset=add((Math.max(1,Math.min(100000,parseInt(req.query.page)||1))-1)*30);
- return (await query(`SELECT c.*,s.sale_number,s.customer_name_snapshot,a.name account,i.number installment_number,
+ return (await query(`SELECT c.*,s.sale_number,s.customer_name_snapshot,s.status sale_status,(SELECT COALESCE(sum(r.amount),0) FROM sale_receipts r WHERE r.sale_id=s.id AND r.reversed_at IS NULL) sale_received,a.name account,i.number installment_number,
  (SELECT count(*) FROM sale_installments n WHERE n.sale_id=c.sale_id) installment_count
  FROM finance_charges c JOIN commercial_sales s ON s.id=c.sale_id JOIN finance_accounts a ON a.id=c.account_id
  LEFT JOIN sale_installments i ON i.sale_id=c.sale_id AND i.installment=c.installment
  WHERE ${where.join(' AND ')||'true'} ORDER BY c.created_at DESC,c.id LIMIT 30 OFFSET ${offset}`,values)).rows;
 }));
+financeBankRoutes.get('/charges/:id',read,commercial,run(async req=>{
+ check(uuid(req.params.id),'Cobrança inválida.');
+ const charge=(await query(`SELECT c.*,s.sale_number,s.customer_name_snapshot,s.status sale_status,a.name account,
+ (SELECT COALESCE(sum(r.amount),0) FROM sale_receipts r WHERE r.sale_id=s.id AND r.reversed_at IS NULL) sale_received
+ FROM finance_charges c JOIN commercial_sales s ON s.id=c.sale_id JOIN finance_accounts a ON a.id=c.account_id WHERE c.id=$1`,[req.params.id])).rows[0];check(charge,'Cobrança não encontrada.',404);return charge;
+}));
 financeBankRoutes.post('/sales/:id/charges',requirePermission('finance.charges.issue'),commercial,run(req=>requestCharge(req.params.id,req.body,req.user)));
 financeBankRoutes.post('/charges/:id/resolve-manual',requirePermission('finance.charges.resolve_manual'),run(req=>resolveBankManually(req.params.id,req.body,req.user)));
 financeBankRoutes.post('/charges/:id/cancel',requirePermission('finance.charges.cancel'),commercial,run(req=>cancelConfirmedCharge(req.params.id,req.user,req.body)));
-financeBankRoutes.post('/charges/:id/refresh',read,commercial,run(async req=>{await query('UPDATE finance_charges SET next_attempt=now() WHERE id=$1',[req.params.id]);return {queued:true}}));
+financeBankRoutes.post('/charges/:id/refresh',read,commercial,run(async req=>{await query('UPDATE finance_charges SET next_attempt=now() WHERE id=$1',[req.params.id]);await processCharge(req.params.id);return {queued:true}}));
 financeBankRoutes.post('/static-pix',read,commercial,run(async req=>{
   const account=(await query('SELECT * FROM finance_accounts WHERE id=$1 AND active',[req.body.account_id])).rows[0];check(account,'Conta indisponível.',404);
   return staticPix(account,req.body.amount,req.body.reference||'***');

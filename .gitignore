@@ -39,3 +39,6 @@ tmp/manual-bank-ui/
 tmp/read-bank-582.mjs
 tmp/inspect-sale-582-readonly.mjs
 tmp/manual-bank-release-verification.json
+
+# Evidências locais das correções financeiras e comerciais
+tmp/finance-commercial-ui/

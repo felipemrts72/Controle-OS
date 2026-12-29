@@ -1,4 +1,4 @@
-import {creditCardSummary} from '../../../../../shared/creditCard.js';
+import {creditCardDocumentSummary} from '../../../../../shared/creditCard.js';
 import { containSize } from './image.js';
 import { splitTextToFit } from './layout.js';
 import { formatDate, formatDocument, formatMoney, formatPhone, safeText } from './format.js';
@@ -146,7 +146,9 @@ function discountLabel(item) {
 function drawTableRow(doc, layout, item, description, { continuation = false } = {}) {
   doc.font('Helvetica-Bold').fontSize(8.5);
   const descriptionHeight = doc.heightOfString(description, { width: TABLE_COLUMNS[1].width - 10, lineGap: 1 });
-  const height = Math.max(27, descriptionHeight + 10);
+  doc.font('Helvetica').fontSize(7.8);
+  const codeHeight=continuation?0:doc.heightOfString(safeText(item.code),{width:TABLE_COLUMNS[0].width-8,lineGap:1});
+  const height = Math.max(27, descriptionHeight + 10,codeHeight+10);
   const values = {
     code: continuation ? '' : safeText(item.code),
     description: continuation ? `(continuação) ${description}` : description,
@@ -177,7 +179,9 @@ function drawItems(doc, layout, data) {
     let isContinuation = false;
     while (remaining) {
       doc.font('Helvetica-Bold').fontSize(8.5);
-      const fullHeight = Math.max(27, doc.heightOfString(isContinuation ? `(continuação) ${remaining}` : remaining, { width: TABLE_COLUMNS[1].width - 10, lineGap: 1 }) + 10);
+      const codeHeight=isContinuation?0:doc.font('Helvetica').fontSize(7.8).heightOfString(safeText(item.code),{width:TABLE_COLUMNS[0].width-8,lineGap:1});
+      doc.font('Helvetica-Bold').fontSize(8.5);
+      const fullHeight = Math.max(27,codeHeight+10, doc.heightOfString(isContinuation ? `(continuação) ${remaining}` : remaining, { width: TABLE_COLUMNS[1].width - 10, lineGap: 1 }) + 10);
       if (fullHeight > layout.availableHeight && fullHeight < 250) {
         layout.addPage({ kind: 'orcamento', header: continuation });
         drawTableHeader(doc, layout);
@@ -202,8 +206,8 @@ function drawItems(doc, layout, data) {
   doc.y += 12;
 }
 
-function paymentText(payment) {
-  if(payment.type==='credit_card')return 'Cartão de crédito — '+creditCardSummary(payment.amount,payment.installment_count)+(payment.first_due_date?'\nData do pagamento: '+formatDate(payment.first_due_date):'')+(payment.description&&payment.description!=='Cartão de crédito'?'\n'+payment.description:'');
+export function paymentText(payment) {
+  if(payment.type==='credit_card')return 'Cartão de crédito — '+creditCardDocumentSummary(payment.amount,payment.installment_count);
   const label = PAYMENT_LABELS[payment.type] || payment.description || payment.type || '-';
   const installments = Number(payment.installment_count || 1) > 1 ? ` - ${payment.installment_count} parcelas` : '';
   const allDates = (payment.installments || []).filter((item) => item.due_date);
@@ -218,7 +222,7 @@ function drawPaymentsAndTotals(doc, layout, data) {
   const gap = 20;
   const rightWidth = layout.width - leftWidth - gap;
   doc.font('Helvetica').fontSize(9);
-  const paymentBody = [data.payment_methods.length ? data.payment_methods.map(paymentText).join('\n\n') : 'Não informado',data.delivery_label].filter(Boolean).join('\n\n');
+  const paymentBody = [data.payment_methods.length ? data.payment_methods.map(payment=>paymentText(payment)+(data.payment_methods.length>1?' · '+formatMoney(payment.amount):'')).join('\n\n') : 'Não informado',data.delivery_label].filter(Boolean).join('\n\n');
   const paymentHeight = doc.heightOfString(paymentBody, { width: leftWidth - 20, lineGap: 1 });
   const lines = [
     ['Total bruto', formatMoney(data.totals.gross)],

@@ -183,7 +183,7 @@ export async function createSaleForApprovedQuote(client, quote, userId, { direct
         production_status,production_reason,unit_weight_kg_snapshot
        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
       [sale.id, item.id, item.line_order, item.item_type, item.commercial_product_id,
-        item.operational_product_id, item.product_code_snapshot,
+        item.operational_product_id, item.commercial_product_code_snapshot || item.product_code_snapshot,
         item.commercial_product_name_snapshot || item.product_name_snapshot,
         item.measurement_unit_snapshot, item.commercial_description_snapshot || item.description_snapshot,
         item.quantity, item.unit_price, item.unit_discount_amount ?? 0, item.discount_amount,
