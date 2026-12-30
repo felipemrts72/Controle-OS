@@ -1,0 +1,19 @@
+{
+  "checked_at": "2026-12-30T15:36:47.779Z",
+  "commit": "d4857ac7e07357b9442413c45fb92305694ee17a",
+  "pm2_saved": true,
+  "processes": [
+    {
+      "name": "controle-os-backend",
+      "status": "online",
+      "cwd": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\sale-receipt-release",
+      "script": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\sale-receipt-release\\backend\\src\\server.js"
+    },
+    {
+      "name": "controle-os-frontend",
+      "status": "online",
+      "cwd": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\sale-receipt-release",
+      "script": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\sale-receipt-release\\server.js"
+    }
+  ]
+}

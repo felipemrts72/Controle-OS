@@ -25,3 +25,9 @@ O novo PDF da própria venda 881 foi gerado apenas por leitura e inspecionado vi
 Limitações: emulação WebKit, sem aparelho iOS ou impressora física. Fluxo de impressão validado pelo carregamento do mesmo PDF no iframe de impressão. Escritas de testes apenas na cópia isolada; nenhuma cobrança emitida, recebimento lançado ou dado financeiro real alterado. Em produção houve somente a migration administrativa autorizada e verificações de leitura.
 
 Publicação e comparação do bundle público serão registradas em `deployment.json` e `public.json`.
+
+## Resultado em produção
+
+Commit funcional `d4857ac`, enviado ao develop e publicado em 30/12/2026 às 15:36 UTC. PM2 backend (PID 15268) e frontend (PID 20752) online no checkout sale-receipt-release, configuração salva, ambiente e uploads preservados.
+
+Nove verificações públicas aprovadas: saúde, configurações da empresa e PDF 881 no backend direto, proxy e domínio público. O PDF corrigido da 881 possui uma página nos três acessos. Bundle `/assets/index-CTlbP1HR.js` idêntico byte a byte ao build. Valores financeiros da 881 conferidos novamente antes/depois da geração pública e intactos; nenhuma requisição de escrita financeira, recebimento ou cobrança foi realizada.
