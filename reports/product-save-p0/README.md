@@ -30,3 +30,8 @@ Cinco testes direcionados adicionais aprovados: comparações de campos omitidos
 Limitação: validação do formulário no Edge desktop; não houve nova rodada mobile, testes gerais ou escrita em produção. O teste antes/depois usa fixtures fictícias e a reprodução antes usa o checkout anterior preservado. A identificação exata da tentativa particular do administrador depende do produto/payload informado por ele.
 
 Publicação e verificação dos processos, código e bundle constam em `deployment.json` e `public.json`.
+## Publicação confirmada
+
+Commit funcional `2ede8c2`, enviado ao develop e publicado em 30/12/2026 às 14:19 UTC. Backend reiniciado (PID 3732) e frontend reiniciado (PID 17436), ambos online no checkout `product-save-p0-release`, configuração PM2 salva. O horário de início dos processos é posterior ao código/build finais. Conferidos o hash do serviço corrigido, a ausência da mensagem antiga e o ramo restrito à desativação.
+
+Bundle público `/assets/index-dibclO2B.js` idêntico byte a byte ao build. Seis GETs aprovados: saúde e consulta de produto no backend direto, proxy e domínio público. Nenhum PUT/POST de produção usado na conferência; zero gravações em registros reais e nenhuma operação bancária. Não houve migration.

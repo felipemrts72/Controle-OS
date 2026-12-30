@@ -1,0 +1,17 @@
+{
+  "checked_at": "2026-12-30T14:19:51.495Z",
+  "full_form_flow_checks": 17,
+  "successful_product_puts": 12,
+  "expected_active_production_unit_rejection": 1,
+  "additional_directed_tests_passed": 5,
+  "baseline": {
+    "unchanged_product": 200,
+    "unit_change_open_quote": 409
+  },
+  "build": "passed",
+  "backend_syntax": "passed",
+  "diff_check": "passed",
+  "isolated_writes_only": true,
+  "production_write_requests": 0,
+  "migrations": 0
+}

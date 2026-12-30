@@ -1,0 +1,67 @@
+{
+  "checked_at": "2026-12-30T14:19:33.574Z",
+  "commit": "2ede8c2bcc881b80697bc5eefb87b41797cdd0b6",
+  "asset": "/assets/index-dibclO2B.js",
+  "bundle_bytes_identical": true,
+  "backend_corrected_guard": true,
+  "backend_and_frontend_restarted": true,
+  "processes": [
+    {
+      "name": "controle-os-backend",
+      "status": "online",
+      "pid": 3732,
+      "cwd": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\product-save-p0-release",
+      "script": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\product-save-p0-release\\backend\\src\\server.js",
+      "started_at": "2026-12-30T14:19:28.944Z",
+      "source_sha256": "5cc3554a985ab62d95bf891c009cba2c6dad8a39686c0dac1d7699e4287fa6b9"
+    },
+    {
+      "name": "controle-os-frontend",
+      "status": "online",
+      "pid": 17436,
+      "cwd": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\product-save-p0-release",
+      "script": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\product-save-p0-release\\server.js",
+      "started_at": "2026-12-30T14:19:31.022Z",
+      "source_sha256": "e944251e1cac308b3014cd246012fa38f1cb74af0b1f720a967204d2a5b8aaf9"
+    }
+  ],
+  "checks": [
+    {
+      "base": "http://127.0.0.1:3333",
+      "endpoint": "/api/health",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "endpoint": "/api/products/003a5ff5-1ab3-48b4-9920-4b0264a236a6",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "endpoint": "/api/health",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "endpoint": "/api/products/003a5ff5-1ab3-48b4-9920-4b0264a236a6",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "endpoint": "/api/health",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "endpoint": "/api/products/003a5ff5-1ab3-48b4-9920-4b0264a236a6",
+      "status": 200,
+      "method": "GET"
+    }
+  ],
+  "production_write_requests": 0
+}
