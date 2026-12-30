@@ -22,3 +22,10 @@
 ## Limitações
 
 WebKit automatizado em viewports móveis; não houve teste em aparelho físico com teclado iOS. Não foram efetuadas cobranças bancárias reais, alterações de registros reais ou auditoria geral fora do escopo. Evidências de publicação e conferência pública serão registradas em `deployment.json` e `public.json`.
+## Publicação confirmada
+
+Código funcional: `7fc46c0`; normalização do teste: `a669d44`. Ambos enviados ao develop. Implantação em 30/12/2026 às 13:33 UTC: backend e frontend PM2 online no checkout isolado, configuração salva, ambiente e uploads preservados.
+
+32 verificações públicas aprovadas (backend direto, proxy e domínio público), bundle `/assets/index-CU37TTei.js` idêntico byte a byte ao build local. Modais reais de orçamento e PDV em WebKit/iPad selecionaram 11 peças confirmadas e revalidaram no servidor; códigos 80/58 continuam excluídos. Zero vendas/orçamentos persistidos nos testes públicos e zero operações bancárias.
+
+Atualizar a aba do sistema para carregar o bundle publicado. As alterações anteriores do diretório principal foram preservadas.

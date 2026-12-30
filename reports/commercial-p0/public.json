@@ -1,0 +1,243 @@
+{
+  "checked_at": "2026-12-30T13:33:41.490Z",
+  "commit": "a669d44f6cdf337754e4a92e2e90dc2c7a7525d7",
+  "asset": "/assets/index-CU37TTei.js",
+  "bundle_bytes_identical": true,
+  "checks": [
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/health",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/commercial/catalog?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&limit=100",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/commercial/quotes/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/commercial/sales/pdv/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/commercial/sales/pdv/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&related_only=true",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/commercial/quotes/products/validate",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/commercial/quotes/products/validate",
+      "method": "POST",
+      "status": 409
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/commercial/sales/pdv/products/validate",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/commercial/sales/pdv/products/validate",
+      "method": "POST",
+      "status": 409
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "path": "/products?paginated=true&reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&limit=100",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/health",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/commercial/catalog?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&limit=100",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/commercial/quotes/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/commercial/sales/pdv/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/commercial/sales/pdv/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&related_only=true",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/commercial/quotes/products/validate",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/commercial/quotes/products/validate",
+      "method": "POST",
+      "status": 409
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/commercial/sales/pdv/products/validate",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/commercial/sales/pdv/products/validate",
+      "method": "POST",
+      "status": 409
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "path": "/products?paginated=true&reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&limit=100",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/health",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/catalog?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&limit=100",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/quotes/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/sales/pdv/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/sales/pdv/products?reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&related_only=true",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/quotes/products/validate",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/quotes/products/validate",
+      "method": "POST",
+      "status": 409
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/sales/pdv/products/validate",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/sales/pdv/products/validate",
+      "method": "POST",
+      "status": 409
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/products?paginated=true&reference=d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21&limit=100",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/catalog/products/fd9816d6-c9de-4e84-b039-04912b51db3b",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "path": "/commercial/catalog/products/42495ec2-cd35-47ac-9d81-633c6727dc08",
+      "method": "GET",
+      "status": 200
+    }
+  ],
+  "related_codes": [
+    "154",
+    "104",
+    "70",
+    "79",
+    "81",
+    "153",
+    "65",
+    "17",
+    "67",
+    "155",
+    "66"
+  ],
+  "ui": [
+    {
+      "target": "quote",
+      "reference": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "excluded": [
+        "80",
+        "58"
+      ],
+      "selected_spares": 11,
+      "server_revalidated": true,
+      "local_draft_only": true
+    },
+    {
+      "target": "pdv",
+      "reference": "d7e64a7c-2177-4b4c-b7d2-08dbc1ee7b21",
+      "excluded": [
+        "80",
+        "58"
+      ],
+      "selected_spares": 11,
+      "server_revalidated": true,
+      "local_draft_only": true
+    }
+  ],
+  "bank_operations": 0,
+  "persisted_sales": 0,
+  "blocked_automatic_requests": [
+    "/api/calendar/notifications/pulse",
+    "/api/calendar/notifications/pulse"
+  ]
+}

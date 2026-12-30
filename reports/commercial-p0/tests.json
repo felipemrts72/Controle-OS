@@ -1,0 +1,24 @@
+{
+  "checked_at": "2026-12-30T13:33:59.855Z",
+  "isolated_database": true,
+  "production_records_modified": false,
+  "directed_tests": {
+    "passed": 34,
+    "failed": 0,
+    "files": [
+      "commercialP0.test.js",
+      "commercialP0Manufacturing.test.js",
+      "creditAndItemOrder.test.js",
+      "paymentConditionsHotfix.test.js",
+      "quoteManufacturing.test.js",
+      "pdvLogistics.test.js"
+    ]
+  },
+  "reference_checks": 20,
+  "browser_configurations": 12,
+  "build": "passed",
+  "backend_syntax": "passed",
+  "diff_check": "passed",
+  "physical_ios_device": false,
+  "migrations": 0
+}
