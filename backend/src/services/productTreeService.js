@@ -1,5 +1,6 @@
 import { saveReferenceState } from './productReferenceService.js';
 import { createHash, randomUUID } from 'node:crypto';
+import {canonicalUnitCode} from '../../../shared/unitCode.js';
 import { transaction } from '../database/pool.js';
 import { httpError } from '../utils/httpError.js';
 import { hasPermission } from './permissionService.js';
@@ -33,7 +34,7 @@ export function validateTree(body, productId) {
       newProduct = { name: name.trim(), type };
     }
     return { key: raw.key.toLowerCase(), parent_key: raw.parent_key?.toLowerCase() || null,
-      product_id: raw.product_id?.toLowerCase() || null, new_product: newProduct, quantity, unit_code: raw.unit_code, note: raw.note || '',
+      product_id: raw.product_id?.toLowerCase() || null, new_product: newProduct, quantity, unit_code: canonicalUnitCode(raw.unit_code), note: raw.note || '',
       ...(raw.sector_id !== undefined ? { sector_id: raw.sector_id?.toLowerCase() || null } : {}) };
   });
   const byKey = new Map(nodes.map((n) => [n.key, n]));

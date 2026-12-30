@@ -1,3 +1,4 @@
+import {canonicalUnitCode} from '../../../shared/unitCode.js';
 import {ReferencePicker} from '../../components/ProductReferences.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -242,7 +243,7 @@ export function ProductsPage() {
             </select>
           </label>
           <label className="field"><span className="field__label">Situação</span><select className="field__input" name="active" value={filters.active} onChange={changeFilter}><option value="active">Ativos</option><option value="inactive">Inativos</option><option value="all">Todos</option></select></label>
-          <label className="field"><span className="field__label">Unidade</span><select className="field__input" name="unit" value={filters.unit} onChange={changeFilter}><option value="">Todas</option>{['UN','PC','CJ','JG','KG','CONJ','KIT','G'].map(unit=><option key={unit} value={unit}>{unit}</option>)}</select></label>
+          <label className="field"><span className="field__label">Unidade</span><select className="field__input" name="unit" value={canonicalUnitCode(filters.unit)} onChange={changeFilter}><option value="">Todas</option>{['UN','PC','CJ','JG','KG','KIT','G'].map(unit=><option key={unit} value={unit}>{unit}</option>)}</select></label>
           <label className="field"><span className="field__label">Código interno</span><select className="field__input" name="code" value={filters.code} onChange={changeFilter}><option value="">Todos</option><option value="with">Com código</option><option value="without">Sem código</option></select></label>
           <label className="field"><span className="field__label">Vínculo comercial</span><select className="field__input" name="commercial_link" value={filters.commercial_link} onChange={changeFilter}><option value="">Todos</option><option value="with">Com vínculo</option><option value="without">Sem vínculo</option></select></label>
           <label className="field"><span className="field__label">Uso em árvore</span><select className="field__input" name="tree_use" value={filters.tree_use} onChange={changeFilter}><option value="">Todos</option><option value="with">Usado em árvore</option></select></label>

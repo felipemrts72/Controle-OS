@@ -1,0 +1,18 @@
+[
+  {
+    "device": "desktop",
+    "theme": "light",
+    "old_form_shows_cj": true,
+    "submitted_cj": true,
+    "other_fields_preserved": true,
+    "conj_option_absent": true
+  },
+  {
+    "device": "iphone",
+    "theme": "dark",
+    "old_form_shows_cj": true,
+    "submitted_cj": true,
+    "other_fields_preserved": true,
+    "conj_option_absent": true
+  }
+]

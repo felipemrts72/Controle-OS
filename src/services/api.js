@@ -1,4 +1,5 @@
 import axios from 'axios';
+import {canonicalUnitFields} from '../../shared/unitCode.js';
 
 export const api = axios.create({
   baseURL: import.meta.env?.VITE_API_URL || '/api',
@@ -8,6 +9,8 @@ const AUTH_CLEARED_EVENT = 'controle-os-auth-cleared';
 let isRedirectingToLogin = false;
 
 api.interceptors.request.use((config) => {
+  config.data=canonicalUnitFields(config.data);
+  config.params=canonicalUnitFields(config.params);
   const token = localStorage.getItem('token');
 
   if (token) {

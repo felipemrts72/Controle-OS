@@ -20,6 +20,7 @@ export async function measurementUnitAudit(){return (await query(`SELECT a.id,a.
 
 export async function saveMeasurementUnit(input, actorId, code = null) {
   const cleanCode = String(code || input.code || '').trim().toUpperCase();
+  if(cleanCode==='CONJ')throw httpError(400,'CONJ foi padronizado como CJ. Utilize a unidade CJ.',{code:'MEASUREMENT_UNIT_REPLACED',field:'code'});
   const name = String(input.name || '').trim();
   const description = String(input.description || '').trim() || null;
   const commercialPrecision = Number(input.commercial_precision);

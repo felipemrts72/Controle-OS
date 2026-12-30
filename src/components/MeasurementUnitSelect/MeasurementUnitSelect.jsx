@@ -1,4 +1,5 @@
 import { useEffect, useRef,useState } from 'react';
+import {canonicalUnitCode} from '../../../shared/unitCode.js';
 import { api } from '../../services/api.js';
 import { configureCommercialUnits } from '../../../shared/commercialQuantity.js';
 
@@ -14,6 +15,7 @@ export function loadMeasurementUnits(){
 }
 
 export function MeasurementUnitSelect({ value='', onChange, required=true, disabled=false, label='Unidade' }) {
+  value=canonicalUnitCode(value);
   const [units,setUnits]=useState([]);
   const typing=useRef({text:'',time:0});
   function searchByKeyboard(event){

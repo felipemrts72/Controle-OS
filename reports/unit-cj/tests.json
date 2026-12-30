@@ -1,0 +1,61 @@
+{
+  "checked_at": "2026-12-30T15:42:40.915Z",
+  "isolated": true,
+  "rollback": true,
+  "changes": [
+    {
+      "table_name": "commercial_products",
+      "column_name": "measurement_unit_code",
+      "data_type": "text",
+      "count": 1
+    },
+    {
+      "table_name": "commercial_quote_items",
+      "column_name": "manufacturing_plan",
+      "data_type": "jsonb",
+      "count": 1
+    },
+    {
+      "table_name": "commercial_quote_items",
+      "column_name": "measurement_unit_snapshot",
+      "data_type": "text",
+      "count": 1
+    },
+    {
+      "table_name": "internal_tasks",
+      "column_name": "manufacturing_snapshot",
+      "data_type": "jsonb",
+      "count": 1
+    },
+    {
+      "table_name": "internal_tasks",
+      "column_name": "measurement_unit_code",
+      "data_type": "text",
+      "count": 1
+    },
+    {
+      "table_name": "product_tree_nodes",
+      "column_name": "unit_code",
+      "data_type": "text",
+      "count": 1
+    },
+    {
+      "table_name": "product_tree_requests",
+      "column_name": "result",
+      "data_type": "jsonb",
+      "count": 1
+    },
+    {
+      "table_name": "products",
+      "column_name": "measurement_unit_code",
+      "data_type": "text",
+      "count": 1
+    }
+  ],
+  "non_unit_fields_preserved": true,
+  "audit_history_preserved": true,
+  "aliases_resolve_cj": true,
+  "options_only_cj": true,
+  "recreation_rejected": true,
+  "old_drafts_normalized": true
+}

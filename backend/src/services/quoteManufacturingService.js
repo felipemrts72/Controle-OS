@@ -1,3 +1,4 @@
+import {canonicalUnitCode} from '../../../shared/unitCode.js';
 import { validateIndustrialQuantity } from '../../../shared/industrialQuantity.js';
 import { quoteProductionTaskName } from './quoteProductionTaskNameService.js';
 import { recoverPlanningUnits } from './quoteManufacturingUnitService.js';
@@ -47,7 +48,7 @@ export function normalizeManufacturingPlan(raw) {
       product_id: n.product_id ? id(n.product_id) : null,
       ...(n.product_id ? { name: String(n.name || '').slice(0,220), type: String(n.type || '').slice(0,80) }
         : { new_product: { name: String(n.new_product?.name || '').slice(0,220), type: String(n.new_product?.type || '').slice(0,80) } }),
-      quantity, unit_code: String(n.unit_code || '').slice(0,20), sector_id: n.sector_id ? id(n.sector_id) : null,
+      quantity, unit_code: canonicalUnitCode(String(n.unit_code || '').slice(0,20)), sector_id: n.sector_id ? id(n.sector_id) : null,
       note: String(n.note || '').slice(0,1000), manufacture: n.manufacture,
       fabrication_quantity: n.fabrication_quantity == null ? null : String(n.fabrication_quantity).replace(',', '.') };
   });
