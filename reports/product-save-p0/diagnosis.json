@@ -1,0 +1,15 @@
+{
+  "checked_at": "2026-12-30T14:13:57.956Z",
+  "public_asset": "/assets/index-CU37TTei.js",
+  "previous_bundle_identical": true,
+  "previous_backend_source_sha256": "7a6bb5bc038c7eb2d8fb5a6e96581e6fc3a964f0abee519165d29e1c4cdd6025",
+  "remaining_guard": true,
+  "occurrences": "one shared backend validation; no frontend literal",
+  "triggering_fields": [
+    "measurement_unit_code (effective difference)",
+    "is_active (true -> false)"
+  ],
+  "other_product_fields_do_not_trigger_this_guard": true,
+  "real_requests_written": 0,
+  "administrator_specific_payload_available": false
+}

@@ -31,7 +31,8 @@ export function ProductForm({ initialProduct, onSubmit, onPhotoUploaded }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (!form.name || !form.measurement_unit_code || !form.default_volume_quantity || !form.default_total_weight_kg) {
+    if (event.target !== event.currentTarget) return;
+    if (!form.name || (!form.measurement_unit_code && (!initialProduct?.id || initialProduct.measurement_unit_code)) || !form.default_volume_quantity || !form.default_total_weight_kg) {
       toast.error('Preencha os campos obrigatórios.');
       return;
     }
@@ -70,7 +71,7 @@ export function ProductForm({ initialProduct, onSubmit, onPhotoUploaded }) {
             {productTypes.map((type) => <option key={type.code} value={type.code}>{type.name}</option>)}
           </select>
         </label>
-        <MeasurementUnitSelect value={form.measurement_unit_code||''} onChange={(event)=>setForm((current)=>({...current,measurement_unit_code:event.target.value}))} label="Unidade padrão" />
+        <MeasurementUnitSelect required={Boolean(!initialProduct?.id || initialProduct.measurement_unit_code)} value={form.measurement_unit_code||''} onChange={(event)=>setForm((current)=>({...current,measurement_unit_code:event.target.value}))} label="Unidade padrão" />
         <label className="field">
           <span className="field__label">Setor responsável</span>
           <select className="field__input" name="sector_id" value={form.sector_id || ''} onChange={change} required>

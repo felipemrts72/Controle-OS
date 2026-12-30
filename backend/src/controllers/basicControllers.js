@@ -520,7 +520,13 @@ async function syncProductComponents(client, productId, components, existingComp
 export async function saveProduct(req, res, next) {
   try {
     const result = await transaction(async (client) => {
-      const measurementUnitCode = await normalizeMeasurementUnitCode(req.body.measurement_unit_code, client);
+      const previous=req.params.id?(await client.query('SELECT * FROM products WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0]:null;
+      if (req.params.id && !previous) throw httpError(404, 'Produto não encontrado.');
+      if(req.body.is_active!==undefined&&typeof req.body.is_active!=='boolean')throw httpError(400,'Situação do produto inválida.',{field:'is_active'});
+      const rawUnit=req.body.measurement_unit_code===undefined?previous?.measurement_unit_code:req.body.measurement_unit_code;
+      const measurementUnitCode=previous&&!String(previous.measurement_unit_code??'').trim()&&!String(rawUnit??'').trim()
+        ? previous.measurement_unit_code
+        : await normalizeMeasurementUnitCode(rawUnit, client);
       const rawUnitWeight=req.body.unit_weight_kg;
       const unitWeight=rawUnitWeight===undefined?undefined:rawUnitWeight===null||rawUnitWeight===''?null:String(rawUnitWeight).trim().replace(',','.');
       if(unitWeight!==undefined&&unitWeight!==null&&!/^\d{1,9}(?:\.\d{1,3})?$/.test(unitWeight))throw httpError(400,'Peso unitário inválido. Informe até três casas decimais em kg.',{field:'unit_weight_kg'});
@@ -532,8 +538,6 @@ export async function saveProduct(req, res, next) {
       const sector = await client.query('SELECT id FROM sectors WHERE id = $1 AND is_active = TRUE', [sectorId]);
       if (!sector.rows[0]) throw httpError(400, 'Setor responsável inválido.');
 
-      const previous=req.params.id?(await client.query('SELECT * FROM products WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0]:null;
-      if (req.params.id && !previous) throw httpError(404, 'Produto não encontrado.');
       await assertProductChangeSafety(client,previous,{...previous,...req.body,measurement_unit_code:measurementUnitCode});
       const canEditCost = hasPermission(req.user, 'products.cost.edit');
       if (req.body.operational_cost !== undefined && !canEditCost) throw httpError(403, 'Você não possui permissão para alterar o custo do Produto.');

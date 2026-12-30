@@ -1,0 +1,118 @@
+{
+  "checked_at": "2026-12-30T14:09:32.874Z",
+  "isolated": true,
+  "endpoint": "PUT /api/products/:id",
+  "checks": [
+    "sem alterações",
+    "alteração de unidade com orçamento aberto"
+  ],
+  "captures": [
+    {
+      "payload": {
+        "id": "339a7636-5c3e-459b-9a01-a0e131e21e2b",
+        "name": "P0 formulário 65a958f5-aff0-4df8-a7b8-e2aa9c5b3b75",
+        "type": "manufactured",
+        "sector_id": "13412383-8671-4176-aa4a-149a5c04b57c",
+        "default_volume_quantity": 1,
+        "default_total_weight_kg": "1.00",
+        "is_active": true,
+        "created_at": "2026-12-30T14:09:30.999Z",
+        "updated_at": "2026-12-30T14:09:30.999Z",
+        "internal_code": null,
+        "measurement_unit_code": "UN",
+        "review_status": "approved",
+        "creation_origin": "manual",
+        "preliminary_created_by": null,
+        "preliminary_created_at": null,
+        "reviewed_by": null,
+        "reviewed_at": null,
+        "operational_cost": "1.00",
+        "unit_weight_kg": null,
+        "sector_name": "Torno",
+        "has_photo": false,
+        "product_type_id": "9279c877-b9ba-4e0f-ad21-558c37652bf7",
+        "type_name": "Fabricado",
+        "product_type": {
+          "id": "9279c877-b9ba-4e0f-ad21-558c37652bf7",
+          "code": "manufactured",
+          "name": "Fabricado",
+          "is_system": true,
+          "is_active": true
+        },
+        "reference_revision": 0,
+        "is_reference": false,
+        "reference_links": [],
+        "components": [],
+        "manufacturing_steps": []
+      },
+      "status": 200,
+      "response": {
+        "id": "339a7636-5c3e-459b-9a01-a0e131e21e2b",
+        "name": "P0 formulário 65a958f5-aff0-4df8-a7b8-e2aa9c5b3b75",
+        "type": "manufactured",
+        "sector_id": "13412383-8671-4176-aa4a-149a5c04b57c",
+        "default_volume_quantity": 1,
+        "default_total_weight_kg": "1.00",
+        "is_active": true,
+        "created_at": "2026-12-30T14:09:30.999Z",
+        "updated_at": "2026-12-30T14:09:32.346Z",
+        "internal_code": null,
+        "measurement_unit_code": "UN",
+        "review_status": "approved",
+        "creation_origin": "manual",
+        "preliminary_created_by": null,
+        "preliminary_created_at": null,
+        "reviewed_by": null,
+        "reviewed_at": null,
+        "operational_cost": "1.00",
+        "unit_weight_kg": null,
+        "reference_revision": "339a7636-5c3e-459b-9a01-a0e131e21e2b:1",
+        "is_reference": false,
+        "reference_links": []
+      }
+    },
+    {
+      "payload": {
+        "id": "339a7636-5c3e-459b-9a01-a0e131e21e2b",
+        "name": "P0 formulário 65a958f5-aff0-4df8-a7b8-e2aa9c5b3b75",
+        "type": "manufactured",
+        "sector_id": "13412383-8671-4176-aa4a-149a5c04b57c",
+        "default_volume_quantity": 1,
+        "default_total_weight_kg": "1.00",
+        "is_active": true,
+        "created_at": "2026-12-30T14:09:30.999Z",
+        "updated_at": "2026-12-30T14:09:32.346Z",
+        "internal_code": null,
+        "measurement_unit_code": "KG",
+        "review_status": "approved",
+        "creation_origin": "manual",
+        "preliminary_created_by": null,
+        "preliminary_created_at": null,
+        "reviewed_by": null,
+        "reviewed_at": null,
+        "operational_cost": "1.00",
+        "unit_weight_kg": null,
+        "sector_name": "Torno",
+        "has_photo": false,
+        "product_type_id": "9279c877-b9ba-4e0f-ad21-558c37652bf7",
+        "type_name": "Fabricado",
+        "product_type": {
+          "id": "9279c877-b9ba-4e0f-ad21-558c37652bf7",
+          "code": "manufactured",
+          "name": "Fabricado",
+          "is_system": true,
+          "is_active": true
+        },
+        "reference_revision": "339a7636-5c3e-459b-9a01-a0e131e21e2b:1",
+        "is_reference": false,
+        "reference_links": [],
+        "components": [],
+        "manufacturing_steps": []
+      },
+      "status": 409,
+      "response": {
+        "message": "Produto utilizado em orçamento aberto; revise essa operação antes de alterar características físicas ou desativar."
+      }
+    }
+  ]
+}

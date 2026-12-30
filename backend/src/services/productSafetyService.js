@@ -1,3 +1,4 @@
+import { resolveMeasurementUnit } from './measurementUnitService.js';
 import { httpError } from '../utils/httpError.js';
 export async function assertCommercialLinkChange(client,current,target){
  if(!target||target===current.operational_product_id)return;
@@ -11,15 +12,21 @@ export async function assertCommercialLinkChange(client,current,target){
 }
 export async function assertProductChangeSafety(client,previous,next){
  if(!previous)return;
- const physicalChange=Object.hasOwn(next,'measurement_unit_code')&&String(previous.measurement_unit_code||'').trim()!==String(next.measurement_unit_code||'').trim();
+ const oldUnit=String(previous.measurement_unit_code??'').trim();
+ const newUnit=String(next.measurement_unit_code??'').trim();
+ let physicalChange=Object.hasOwn(next,'measurement_unit_code')&&Boolean(oldUnit)&&oldUnit!==newUnit;
+ if(physicalChange){
+  const [before,after]=await Promise.all([resolveMeasurementUnit(oldUnit,client,{allowLegacy:true}),resolveMeasurementUnit(newUnit,client,{allowLegacy:true})]);
+  physicalChange=before.code!==after.code;
+ }
  const deactivating=previous.is_active&&next.is_active===false;
  if(!physicalChange&&!deactivating)return;
  const active=(await client.query(`SELECT 1 FROM internal_orders o JOIN sold_items s ON s.internal_order_id=o.id LEFT JOIN internal_tasks t ON t.sold_item_id=s.id WHERE o.status NOT IN ('shipped','deleted') AND (s.product_id=$1 OR t.component_product_id=$1) LIMIT 1`,[previous.id])).rowCount;
  if(active)throw httpError(409,'Produto utilizado em produção em andamento; alteração bloqueada.');
- if(deactivating||physicalChange&&previous.measurement_unit_code){
+ if(deactivating){
   const commercial=(await client.query(`SELECT 1 FROM commercial_quote_items i JOIN commercial_quotes q ON q.id=i.commercial_quote_id LEFT JOIN commercial_products c ON c.id=i.commercial_product_id WHERE q.status IN ('draft','sent') AND (i.product_id=$1 OR c.operational_product_id=$1 OR strpos(i.manufacturing_plan::text,$1::text)>0) LIMIT 1`,[previous.id])).rowCount;
-  if(commercial)throw httpError(409,'Produto utilizado em orçamento aberto; revise essa operação antes de alterar características físicas ou desativar.');
+  if(commercial)throw httpError(409,'Produto vinculado a orçamento aberto; revise os vínculos antes de desativar.');
  }
  const tree=(await client.query(`SELECT 1 FROM product_components WHERE product_id=$1 OR material_product_id=$1 UNION ALL SELECT 1 FROM product_tree_nodes WHERE product_id=$1 OR tree_id=$1 LIMIT 1`,[previous.id])).rowCount;
- if(tree&&(deactivating||previous.measurement_unit_code&&previous.measurement_unit_code!==next.measurement_unit_code))throw httpError(409,'Produto utilizado em árvore de fabricação; revise as dependências antes de alterar a unidade ou desativar.');
+ if(tree&&(deactivating||physicalChange))throw httpError(409,'Produto utilizado em árvore de fabricação; revise as dependências antes de alterar a unidade ou desativar.');
 }

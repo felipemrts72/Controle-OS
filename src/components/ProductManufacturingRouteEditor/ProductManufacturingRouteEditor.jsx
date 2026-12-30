@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useMemo, useState } from 'react';
 import { useEscapeKey } from '../../hooks/useEscapeKey.js';
 import './ProductManufacturingRouteEditor.css';
@@ -37,6 +38,7 @@ export function ProductManufacturingRouteEditor({ steps = [], sectors = [], onCh
 
   function saveStep(event) {
     event.preventDefault();
+    event.stopPropagation();
     const normalized = {
       ...editingStep,
       quantity: Number(editingStep.quantity || 1),
@@ -124,7 +126,7 @@ export function ProductManufacturingRouteEditor({ steps = [], sectors = [], onCh
         </div>
       )}
 
-      {editingStep && (
+      {editingStep && createPortal(
         <div className="manufacturing-route-editor__modal">
           <form className="manufacturing-route-editor__modal-content" onSubmit={saveStep}>
             <div className="manufacturing-route-editor__modal-header">
@@ -169,7 +171,7 @@ export function ProductManufacturingRouteEditor({ steps = [], sectors = [], onCh
 
             <button className="button button_primary" type="submit">Salvar etapa</button>
           </form>
-        </div>
+        </div>, document.body
       )}
     </section>
   );

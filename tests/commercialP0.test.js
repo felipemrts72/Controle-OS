@@ -19,11 +19,12 @@ test('endereço padrão, alternativo, retorno e legado preservam logística',()=
 });
 test('tipo e campos omitidos não bloqueiam cadastro; unidade e desativação mantêm proteção',async()=>{
  const previous={id:'fixture',type:'resale',measurement_unit_code:'UN',is_active:true};let calls=0;
- const client={query:async()=>{calls++;return {rowCount:1,rows:[{}]}}};
+ const units=[{code:'UN',name:'Unidade',aliases:[]},{code:'KG',name:'Quilograma',aliases:[]}];
+ const client={query:async sql=>{if(sql.includes('FROM measurement_units'))return {rows:units};calls++;return {rowCount:1,rows:[{}]}}};
  await assertProductChangeSafety(client,previous,{type:'manufactured'});assert.equal(calls,0);
  await assertProductChangeSafety(client,previous,{...previous,type:'manufactured'});assert.equal(calls,0);
  await assert.rejects(()=>assertProductChangeSafety(client,previous,{...previous,measurement_unit_code:'KG'}),/produção/);
  await assert.rejects(()=>assertProductChangeSafety(client,previous,{...previous,is_active:false}),/produção/);
- const quotesOnly={query:async sql=>({rowCount:sql.includes('commercial_quotes')?1:0})};
+ const quotesOnly={query:async sql=>({rowCount:sql.includes('commercial_quotes')?1:0,rows:sql.includes('FROM measurement_units')?units:[]})};
  await assert.rejects(()=>assertProductChangeSafety(quotesOnly,previous,{...previous,is_active:false}),/orçamento aberto/);
 });
