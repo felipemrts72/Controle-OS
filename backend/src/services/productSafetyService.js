@@ -27,6 +27,9 @@ export async function assertProductChangeSafety(client,previous,next){
   const commercial=(await client.query(`SELECT 1 FROM commercial_quote_items i JOIN commercial_quotes q ON q.id=i.commercial_quote_id LEFT JOIN commercial_products c ON c.id=i.commercial_product_id WHERE q.status IN ('draft','sent') AND (i.product_id=$1 OR c.operational_product_id=$1 OR strpos(i.manufacturing_plan::text,$1::text)>0) LIMIT 1`,[previous.id])).rowCount;
   if(commercial)throw httpError(409,'Produto vinculado a orçamento aberto; revise os vínculos antes de desativar.');
  }
- const tree=(await client.query(`SELECT 1 FROM product_components WHERE product_id=$1 OR material_product_id=$1 UNION ALL SELECT 1 FROM product_tree_nodes WHERE product_id=$1 OR tree_id=$1 LIMIT 1`,[previous.id])).rowCount;
- if(tree&&(deactivating||physicalChange))throw httpError(409,'Produto utilizado em árvore de fabricação; revise as dependências antes de alterar a unidade ou desativar.');
+ // A composition has its own units. Editing the assembly does not change its children.
+ const tree=(await client.query(deactivating
+  ? `SELECT 1 FROM product_components WHERE product_id=$1 OR material_product_id=$1 UNION ALL SELECT 1 FROM product_tree_nodes WHERE product_id=$1 OR tree_id=$1 LIMIT 1`
+  : `SELECT 1 FROM product_components WHERE material_product_id=$1 UNION ALL SELECT 1 FROM product_tree_nodes WHERE product_id=$1 AND unit_code IS DISTINCT FROM $2 LIMIT 1`,deactivating?[previous.id]:[previous.id,newUnit])).rowCount;
+ if(tree)throw httpError(409,deactivating?'Produto utilizado em árvore de fabricação; revise as dependências antes de desativar.':'A unidade informada difere da unidade utilizada nas composições deste produto; revise as dependências antes de alterar.');
 }
