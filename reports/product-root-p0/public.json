@@ -1,0 +1,67 @@
+{
+  "checked_at": "2026-12-30T14:38:24.867Z",
+  "commit": "f2c2886c65414b780435f681dcca9bdfc50ef0e0",
+  "asset": "/assets/index-dibclO2B.js",
+  "bundle_bytes_identical": true,
+  "backend_corrected_guard": true,
+  "backend_and_frontend_restarted": true,
+  "processes": [
+    {
+      "name": "controle-os-backend",
+      "status": "online",
+      "pid": 20324,
+      "cwd": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\product-root-p0-release",
+      "script": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\product-root-p0-release\\backend\\src\\server.js",
+      "started_at": "2026-12-30T14:38:20.089Z",
+      "source_sha256": "97e99569e6b95057facf96a54bb67b19fc9c958c6b2b87af9b1fa901bca8d6c3"
+    },
+    {
+      "name": "controle-os-frontend",
+      "status": "online",
+      "pid": 24396,
+      "cwd": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\product-root-p0-release",
+      "script": "C:\\Users\\Win 10\\Documents\\Controle-OS\\tmp\\product-root-p0-release\\server.js",
+      "started_at": "2026-12-30T14:38:22.159Z",
+      "source_sha256": "e944251e1cac308b3014cd246012fa38f1cb74af0b1f720a967204d2a5b8aaf9"
+    }
+  ],
+  "checks": [
+    {
+      "base": "http://127.0.0.1:3333",
+      "endpoint": "/api/health",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "base": "http://127.0.0.1:3333",
+      "endpoint": "/api/products/003a5ff5-1ab3-48b4-9920-4b0264a236a6",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "endpoint": "/api/health",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "base": "http://127.0.0.1:4173",
+      "endpoint": "/api/products/003a5ff5-1ab3-48b4-9920-4b0264a236a6",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "endpoint": "/api/health",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "base": "https://os.torneadorauniversal.com.br",
+      "endpoint": "/api/products/003a5ff5-1ab3-48b4-9920-4b0264a236a6",
+      "status": 200,
+      "method": "GET"
+    }
+  ],
+  "production_write_requests": 0
+}

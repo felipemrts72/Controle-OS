@@ -11,3 +11,5 @@ Teste `verify-product-root-p0.mjs`: reprodução pelo formulário completo com f
 Cinco testes adicionais direcionados de comparações, planejamento e produção idempotente aprovados. Build, sintaxe do serviço e `git diff --check` aprovados. Frontend não teve mudança de código neste complemento; o build anterior e o atual são idênticos. Sem migration. Não foram realizados testes gerais, escritas em registros reais ou operações bancárias.
 
 Evidências: `before.json`, `after.json`, `deployment.json`, `public.json`.
+
+Publicado no develop e em produção no commit `f2c2886`, em 30/12/2026 às 14:38 UTC. Backend e frontend reiniciados e online no PM2. Verificação do código em execução, seis consultas HTTP de leitura e comparação byte a byte do bundle público aprovadas. O cadastro real do H-1 permanece inalterado para edição pelo administrador.
