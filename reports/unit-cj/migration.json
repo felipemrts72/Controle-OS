@@ -1,0 +1,70 @@
+{
+  "applied_at": "2026-12-30T15:46:56.169Z",
+  "filename": "20261230_standardize_cj.sql",
+  "checksum": "4575f763299f00e3fab898063fe1be0ff691af71d44f4abbb84a74b30975eaf6",
+  "backup": {
+    "bytes": 208348942,
+    "sha256": "40d6376a2c41afab96dfe29948c358aba862e4c7aec56213353b86c2f1ff7a77",
+    "verified": true
+  },
+  "changes": [
+    {
+      "table_name": "commercial_products",
+      "column_name": "measurement_unit_code",
+      "data_type": "character varying",
+      "count": 1
+    },
+    {
+      "table_name": "commercial_quote_items",
+      "column_name": "manufacturing_plan",
+      "data_type": "jsonb",
+      "count": 1
+    },
+    {
+      "table_name": "commercial_quote_items",
+      "column_name": "measurement_unit_snapshot",
+      "data_type": "character varying",
+      "count": 5
+    },
+    {
+      "table_name": "internal_tasks",
+      "column_name": "manufacturing_snapshot",
+      "data_type": "jsonb",
+      "count": 1
+    },
+    {
+      "table_name": "internal_tasks",
+      "column_name": "measurement_unit_code",
+      "data_type": "character varying",
+      "count": 1
+    },
+    {
+      "table_name": "product_tree_nodes",
+      "column_name": "unit_code",
+      "data_type": "character varying",
+      "count": 1
+    },
+    {
+      "table_name": "product_tree_requests",
+      "column_name": "result",
+      "data_type": "jsonb",
+      "count": 1
+    },
+    {
+      "table_name": "products",
+      "column_name": "measurement_unit_code",
+      "data_type": "character varying",
+      "count": 5
+    }
+  ],
+  "converted_product_ids": [
+    "0cd86676-d458-4e10-adbb-dad607bd57ae",
+    "e16e69bb-c7c8-4877-b1b2-b61c244e99ba",
+    "f33debfd-ace5-4437-83b9-91508df23fc3",
+    "a79ad870-9ee9-4cdf-b7b5-a708bf1c1177",
+    "566c93c7-3ee7-4b01-b729-5f023765b3df"
+  ],
+  "rows_preserved_except_unit_codes": true,
+  "no_remaining_conj_units": true,
+  "central_conj_removed": true
+}
