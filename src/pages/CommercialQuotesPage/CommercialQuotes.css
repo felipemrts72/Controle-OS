@@ -522,3 +522,15 @@
 
 .commercial-quotes__actions-compact { flex-wrap: wrap; }
 .commercial-quotes__actions-compact .commercial-quotes__convert { height: auto; min-height: 36px; padding: 6px 10px; width: auto; white-space: normal; }
+
+/* Compact actions and native Safari date controls. */
+.commercial-quote-form input, .commercial-quote-form select,
+.commercial-quote-form textarea { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.commercial-quote-form input[type="date"] { width: 100%; min-inline-size: 0; }
+@media (max-width: 768px) {
+ .commercial-quote-form__footer { position: static; grid-template-columns: minmax(0,1fr) minmax(0,.8fr) minmax(0,1.4fr); gap: 6px; padding-bottom: max(8px,env(safe-area-inset-bottom)); }
+ .commercial-quote-form__footer .button { min-width: 0; min-height: 44px; white-space: nowrap; font-size: 12px; padding: 8px 5px; }
+ .commercial-quote-form__footer .button svg { display: none; }
+ .commercial-quote-form .field { min-width: 0; }
+ .commercial-quote-form input[type="date"] { appearance: none; -webkit-appearance: none; }
+}

@@ -473,7 +473,7 @@ export async function reviseSale(id, op, b, u) {
             id: randomUUID(),
             description: x.description,
             method_type: x.method,
-            ...(x.method==='credit_card'?{installment_count:x.installment_count||1,payment_date:x.due}:{}),
+            ...(x.method==='credit_card'?{installment_count:x.installment_count??1,payment_date:x.due}:{}),
             amount: money(cents(x.amount) - cents(x.remaining)),
             installments: [
               {

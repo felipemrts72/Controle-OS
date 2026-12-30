@@ -7,6 +7,7 @@ import {commercialToday,paymentFields} from '../../../shared/commercialPayments.
 import {canIssueCommercialCharges,assertCommercialChargeAccess} from './commercialChargeAuthorization.js';
 import {commercialBankOptions,chooseCommercialBank,bindQuoteChargeBanks} from './commercialBankService.js';
 import {deliveryData} from './saleDelivery.js';
+import {customerDelivery} from '../../../shared/saleDelivery.js';
 import {carryCredit} from './saleRevisions.js';
 import { recoverPlanningUnits } from './quoteManufacturingUnitService.js';
 import { productionDate } from '../utils/productionDate.js';
@@ -589,7 +590,7 @@ async function createQuoteInTransaction(client, body, user, internalPdvRequestId
     );
     const quote = result.rows[0];
     if (internalPdvRequestId) await client.query('UPDATE commercial_quotes SET internal_pdv=true,pdv_request_id=$2 WHERE id=$1', [quote.id, internalPdvRequestId]);
-    await client.query('UPDATE commercial_quotes SET delivery=$2 WHERE id=$1',[quote.id,deliveryData(body.delivery)]);
+    await client.query('UPDATE commercial_quotes SET delivery=$2 WHERE id=$1',[quote.id,deliveryData(customerDelivery(body.delivery,customer.snapshot))]);
     await client.query('UPDATE commercial_quotes SET manufacturing_enabled=$1,promised_date=$3 WHERE id=$2', [body.manufacturing_enabled === true, quote.id,productionDate(body.promised_date)]);
     await insertItems(client, quote.id, calculation.items);
     await insertPaymentMethods(client, quote.id, paymentMethods);
@@ -805,7 +806,7 @@ export async function updateCommercialQuote(id, body, user) {
         calculation.totals.discount_amount, calculation.totals.freight_amount,
         calculation.totals.total, user.id, id],
     );
-    if(body.delivery!==undefined)await client.query('UPDATE commercial_quotes SET delivery=$2 WHERE id=$1',[id,deliveryData(body.delivery)]);
+    if(body.delivery!==undefined)await client.query('UPDATE commercial_quotes SET delivery=$2 WHERE id=$1',[id,deliveryData(customerDelivery(body.delivery,customer.snapshot))]);
     await client.query('UPDATE commercial_quotes SET manufacturing_enabled=$1,promised_date=$3 WHERE id=$2', [body.manufacturing_enabled === undefined ? current.manufacturing_enabled : body.manufacturing_enabled === true, id,productionDate(body.promised_date===undefined?current.promised_date:body.promised_date)]);
     await client.query('DELETE FROM commercial_quote_items WHERE commercial_quote_id=$1 AND NOT(id=ANY($2::uuid[]))',[id,retainedIds]);
     const offset=Math.max(0,...oldItems.map(item=>item.line_order))+calculation.items.length+1;
@@ -931,7 +932,7 @@ export async function changeCommercialQuoteStatus(id, newStatus, user, options =
     let sale = null;
     if (newStatus === 'approved') {
       if(options.deliveryReviewed!==true)throw httpError(400,'Confira a modalidade de entrega antes de converter.');
-      const delivery=deliveryData(options.delivery||current.delivery||undefined);
+      const delivery=deliveryData(customerDelivery(options.delivery||current.delivery||undefined,current.customer_snapshot));
       await client.query('UPDATE commercial_quotes SET delivery=$2 WHERE id=$1',[id,delivery]);
       updated.rows[0].delivery=delivery;
       if(options.promised_date!==undefined) await client.query('UPDATE commercial_quotes SET promised_date=$1 WHERE id=$2',[productionDate(options.promised_date),id]);

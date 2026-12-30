@@ -142,7 +142,7 @@ function Conditions({ lines, setLines, left, full }) {
                 ))}
               </select>
             </label>
-            {x.method==='credit_card'&&<><label>Parcelas<input type="number" min="1" max="12" required value={x.installment_count||1} onChange={e=>patch(i,{installment_count:e.target.value})}/></label><p role="status">Cartão de crédito — {creditCardSummary(x.amount,x.installment_count||1)}</p></>}
+            {x.method==='credit_card'&&<><label>Parcelas<input type="text" inputMode="numeric" pattern="[0-9]*" required value={x.installment_count??1} onChange={e=>patch(i,{installment_count:e.target.value})}/></label><p role="status">Cartão de crédito — {creditCardSummary(x.amount,x.installment_count||1)}</p></>}
             <label>
               Observação
               <input value={x.notes} onChange={(e) => patch(i, { notes: e.target.value })} />
@@ -216,7 +216,7 @@ export function SaleRevisionDialog({ h, path, action, receipt, close, saved }) {
             .map((x) => ({
               amount: x.remaining,
               description: x.description,
-              method: x.method || 'cash',installment_count:x.installment_count||1,
+              method: x.method || 'cash',installment_count:x.installment_count??1,
               due: x.due,
               notes: x.notes || '',
             })),

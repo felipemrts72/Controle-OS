@@ -45,3 +45,6 @@ tmp/finance-commercial-ui/
 
 # Evidências fictícias da seleção de peças e conclusão do PDV
 tmp/spare-ui/
+
+# Private isolated P0 database and backup
+tmp/p0-isolated/

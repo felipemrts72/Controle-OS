@@ -3,7 +3,7 @@ import { check, uuid } from './saleHub.js';
 import { deliveryModes } from '../../../shared/saleDelivery.js';
 export function deliveryData(value = { mode: 'a_definir' }) {
   check(value && Object.hasOwn(deliveryModes, value.mode), 'Confira a modalidade de entrega.');
-  const data = { mode: value.mode };
+  const data = { mode: value.mode, ...(typeof value.different_address==='boolean'?{different_address:value.different_address}:{}) };
   for (const field of [
     'customer',
     'recipient',

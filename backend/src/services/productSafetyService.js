@@ -11,7 +11,7 @@ export async function assertCommercialLinkChange(client,current,target){
 }
 export async function assertProductChangeSafety(client,previous,next){
  if(!previous)return;
- const physicalChange=previous.measurement_unit_code!==next.measurement_unit_code||previous.type!==next.type;
+ const physicalChange=Object.hasOwn(next,'measurement_unit_code')&&String(previous.measurement_unit_code||'').trim()!==String(next.measurement_unit_code||'').trim();
  const deactivating=previous.is_active&&next.is_active===false;
  if(!physicalChange&&!deactivating)return;
  const active=(await client.query(`SELECT 1 FROM internal_orders o JOIN sold_items s ON s.internal_order_id=o.id LEFT JOIN internal_tasks t ON t.sold_item_id=s.id WHERE o.status NOT IN ('shipped','deleted') AND (s.product_id=$1 OR t.component_product_id=$1) LIMIT 1`,[previous.id])).rowCount;

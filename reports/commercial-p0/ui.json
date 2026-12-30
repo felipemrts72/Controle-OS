@@ -1,0 +1,110 @@
+[
+  {
+    "engine": "edge",
+    "device": "desktop",
+    "theme": "light",
+    "bulk_spare_only": true,
+    "stale_blocked": true,
+    "quote": true,
+    "pdv": true
+  },
+  {
+    "engine": "edge",
+    "device": "desktop",
+    "theme": "dark",
+    "bulk_spare_only": true,
+    "stale_blocked": true,
+    "quote": true,
+    "pdv": true
+  },
+  {
+    "engine": "edge",
+    "device": "ipad",
+    "theme": "light",
+    "bulk_spare_only": true,
+    "stale_blocked": true,
+    "quote": true,
+    "pdv": true
+  },
+  {
+    "engine": "edge",
+    "device": "ipad",
+    "theme": "dark",
+    "bulk_spare_only": true,
+    "stale_blocked": true,
+    "quote": true,
+    "pdv": true
+  },
+  {
+    "engine": "edge",
+    "device": "iphone",
+    "theme": "light",
+    "bulk_spare_only": true,
+    "stale_blocked": true,
+    "quote": true,
+    "pdv": true
+  },
+  {
+    "engine": "edge",
+    "device": "iphone",
+    "theme": "dark",
+    "bulk_spare_only": true,
+    "stale_blocked": true,
+    "quote": true,
+    "pdv": true
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "light",
+    "bulk_spare_only": true,
+    "stale_blocked": true,
+    "quote": true,
+    "pdv": true
+  },
+  {
+    "engine": "webkit",
+    "device": "desktop",
+    "theme": "dark",
+    "bulk_spare_only": true,
+    "stale_blocked": true,
+    "quote": true,
+    "pdv": true
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "light",
+    "bulk_spare_only": true,
+    "stale_blocked": true,
+    "quote": true,
+    "pdv": true
+  },
+  {
+    "engine": "webkit",
+    "device": "ipad",
+    "theme": "dark",
+    "bulk_spare_only": true,
+    "stale_blocked": true,
+    "quote": true,
+    "pdv": true
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "light",
+    "bulk_spare_only": true,
+    "stale_blocked": true,
+    "quote": true,
+    "pdv": true
+  },
+  {
+    "engine": "webkit",
+    "device": "iphone",
+    "theme": "dark",
+    "bulk_spare_only": true,
+    "stale_blocked": true,
+    "quote": true,
+    "pdv": true
+  }
+]

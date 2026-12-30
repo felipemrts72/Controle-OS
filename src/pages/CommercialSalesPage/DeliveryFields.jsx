@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api, apiErrorMessage } from '../../services/api.js';
-import { deliveryModes, addressSuggestion } from '../../../shared/saleDelivery.js';
+import { deliveryModes, addressSuggestion, customerDelivery } from '../../../shared/saleDelivery.js';
 import './Delivery.css';
-export function DeliveryFields({ value, onChange, customer, identify = false, showLogistics = true }) {
-  const d = value || { mode: 'a_definir' },
+export function DeliveryFields({ value, onChange, customer, identify = false, showLogistics = true, simple = false }) {
+  const d = customerDelivery(value, customer),
     ship = ['transportadora', 'frota_propria'].includes(d.mode);
   const patch = (v) => onChange({ ...d, ...v });
   const suggested = addressSuggestion(customer);
+  const different = d.different_address === true;
   const field = (key, title) => (
     <label key={key}>
       {title}
@@ -32,17 +33,11 @@ export function DeliveryFields({ value, onChange, customer, identify = false, sh
       {identify && field('customer', 'Nome do cliente para a entrega')}
       {ship && (
         <>
-          {(suggested.address || suggested.city) && (
-            <button className="button" type="button" onClick={() => patch(suggested)}>
-              Usar endereço do cliente
-            </button>
-          )}
-          {field('address', 'Endereço de entrega')}
-          {field('city', 'Cidade')}
-          {field('state', 'UF')}
-          {field('zip', 'CEP')}
-          {d.mode === 'transportadora' && field('carrier', 'Transportadora')}
-          {field('contact', 'Contato do destinatário')}
+          <label><input type="checkbox" checked={different} onChange={e=>patch(e.target.checked?{different_address:true}:{...suggested,different_address:false})}/> Endereço de entrega diferente do endereço do cliente</label>
+          {!different && <p>{[suggested.address,suggested.city,suggested.state,suggested.zip].filter(Boolean).join(' · ') || 'Cliente sem endereço cadastrado. O orçamento pode ser emitido normalmente.'}</p>}
+          {different && <>{field('address', 'Endereço de entrega')}{field('city', 'Cidade')}{field('state', 'UF')}{field('zip', 'CEP')}</>}
+          {!simple && d.mode === 'transportadora' && field('carrier', 'Transportadora')}
+          {!simple && field('contact', 'Contato do destinatário')}
           {showLogistics&&<><label>Peso estimado informado (kg)<input type="text" inputMode="decimal" value={d.estimated_weight_kg??''} onChange={e=>patch({estimated_weight_kg:e.target.value})}/></label><label>Peso bruto (kg)<input type="text" inputMode="decimal" value={d.gross_weight_kg??''} onChange={e=>patch({gross_weight_kg:e.target.value})}/></label><label>Volumes estimados<input type="number" min="1" step="1" value={d.volume_quantity??''} onChange={e=>patch({volume_quantity:e.target.value})}/></label></>}
         </>
       )}

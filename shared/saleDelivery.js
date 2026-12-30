@@ -5,7 +5,7 @@ export const deliveryModes = Object.freeze({
   frota_propria: 'Entrega própria',
 });
 export function addressSuggestion(data = {}) {
-  const a = typeof data?.address === 'object' ? data.address : data || {};
+  const a = data?.address && typeof data.address === 'object' ? data.address : data || {};
   return {
     address: [
       a.street || (typeof a.address === 'string' ? a.address : ''),
@@ -19,4 +19,11 @@ export function addressSuggestion(data = {}) {
     zip: a.zip_code || a.cep || a.postal_code || '',
     contact: data?.phone || data?.whatsapp || '',
   };
+}
+
+export function customerDelivery(value,customer){
+ const d=value||{mode:'a_definir'};
+ const suggestion=addressSuggestion(customer);
+ const alternate=d.different_address ?? ['address','city','state','zip'].some(key=>d[key]&&d[key]!==suggestion[key]);
+ return alternate?{...d,different_address:true}:{...d,...suggestion,contact:d.contact||suggestion.contact,different_address:false};
 }

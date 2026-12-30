@@ -9,7 +9,7 @@ export function paymentSchedule(payment, amountCents, index=0) {
  if(payment.installments!=null&&!Array.isArray(payment.installments))fail('installments','informe parcelas válidas.');
  const entries=payment.installments||[];
  const raw=payment.installment_count;
- const inferred=raw==null||raw===''?(entries.length||1):raw;
+ const inferred=type==='credit_card'&&raw===''?'':raw==null||raw===''?(entries.length||1):raw;
  const count=Number(inferred);
  if(!/^\d+$/.test(String(inferred))||!Number.isInteger(count)||count<1||count>(type==='credit_card'?12:120))fail('installment_count',type==='credit_card'?'informe uma quantidade válida de parcelas (1 a 12).':'informe uma quantidade válida de parcelas (1 a 120).');
  if(!fields.installments&&count!==1)fail('installment_count','esta modalidade permite uma parcela por condição.');

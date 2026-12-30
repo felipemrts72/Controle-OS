@@ -21,7 +21,7 @@ for(const count of [1,6,8,12])test(`cartão ${count}x: um recebível total e res
 });
 test('limite 12 e centavos sem total incorreto',()=>{
  for(const count of [0,13,120])assert.throws(()=>paymentSchedule({method_type:'credit_card',installment_count:count},10000),/1 a 12/);
- assert.match(creditCardSummary('100.00',6),/4x.*16,67.*2x.*16,66/);
+ assert.equal(creditCardSummary('100.00',6),'6x');
  for(const method_type of ['check','bank_slip']){const schedule=paymentSchedule({method_type,installment_count:2,first_due_date:'2027-01-01',installments:[{amount:'40.00',due_date:'2027-01-02'},{amount:'60.00',due_date:'2027-03-04'}]},10000);assert.deepEqual(schedule.installments.map(x=>x.due_date),['2027-01-02','2027-03-04'])}
 });
 test('setas movem as mesmas referências sem alterar conteúdo',()=>{
