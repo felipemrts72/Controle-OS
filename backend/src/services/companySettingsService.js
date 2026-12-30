@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import {DEFAULT_SALE_DECLARATION,SALE_DECLARATION_LIMIT} from '../../../shared/saleReceipt.js';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,7 @@ const logoUploadRoot = path.resolve(process.env.COMPANY_LOGO_UPLOAD_DIR || path.
 const maxLogoBytes = Number(process.env.COMPANY_LOGO_MAX_BYTES || 5 * 1024 * 1024);
 const allowedLogoMimeTypes = new Set(['image/png', 'image/jpeg']);
 const editableFields = [
+  'sale_receipt_declaration',
   'nome_fantasia', 'razao_social', 'cnpj', 'telefone', 'email', 'endereco', 'numero', 'complemento',
   'bairro', 'cidade', 'estado', 'cep', 'nome_representante', 'cpf_representante', 'cargo_representante',
   'delivery_address', 'purchase_response_email', 'purchase_response_whatsapp', 'purchase_responsible_name',
@@ -54,6 +56,7 @@ function hasValidDocumentCheckDigits(value) {
 }
 
 function validateAndNormalize(body) {
+  if(body.sale_receipt_declaration!==undefined && (typeof body.sale_receipt_declaration!=='string'||!body.sale_receipt_declaration.trim()||body.sale_receipt_declaration.length>SALE_DECLARATION_LIMIT))throw httpError(400,'Informe um texto de declaração de até '+SALE_DECLARATION_LIMIT+' caracteres.',{field:'sale_receipt_declaration'});
   const payload = {};
   for (const field of editableFields) {
     if (!(field in body)) continue;
@@ -84,6 +87,7 @@ function publicSettings(row) {
   const settings = Object.fromEntries(editableFields.map((field) => [field, row?.[field] ?? null]));
   return {
     ...settings,
+    sale_receipt_declaration:row?.sale_receipt_declaration??DEFAULT_SALE_DECLARATION,
     logo_url: row?.logo_path ? '/company-settings/logo' : null,
     created_at: row?.created_at ?? null,
     updated_at: row?.updated_at ?? null,

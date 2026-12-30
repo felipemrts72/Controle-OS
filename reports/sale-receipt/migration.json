@@ -1,0 +1,44 @@
+{
+  "applied_at": "2026-12-30T15:34:13.963Z",
+  "migration": "20261230_sale_receipt_declaration.sql",
+  "checksum": "e4c54870214f6e2677c5e31f9f648c35088dacaad7aa34f7235b80a10fa0a7f1",
+  "backup": {
+    "bytes": 208348805,
+    "sha256": "c68284a7328b70d55ef06e3471e138cf960b0ae00481a4b683055174c5a02dd8",
+    "verified": true
+  },
+  "company_values_preserved": true,
+  "sale_881_preserved": true,
+  "sale_881": [
+    {
+      "id": "b4c4b8eb-a715-43b0-a599-73d9a6b7c24a",
+      "sale_number": "881",
+      "commercial_quote_id": "b010385c-939f-475b-bce5-640e25e14e5e",
+      "items_gross_total": "12720.00",
+      "items_discount_total": "0.00",
+      "subtotal": "12720.00",
+      "discount_amount": "720.00",
+      "freight_amount": "0.00",
+      "total": "12000.00",
+      "commercial_number": "414",
+      "quote_discount": "720.00",
+      "quote_total": "12000.00",
+      "items": [
+        {
+          "id": "616959ab-6c91-42ef-b0da-54566dc2d2a4",
+          "discount": 0,
+          "quantity": 1,
+          "subtotal": 12500,
+          "unit_price": 12500
+        },
+        {
+          "id": "cfd65c15-5b71-4d4f-abc3-3f8bf668edec",
+          "discount": 0,
+          "quantity": 1,
+          "subtotal": 220,
+          "unit_price": 220
+        }
+      ]
+    }
+  ]
+}

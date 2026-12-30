@@ -48,3 +48,6 @@ tmp/spare-ui/
 
 # Private isolated P0 database and backup
 tmp/p0-isolated/
+
+# Isolated receipt PDFs and visual checks
+tmp/receipt-tests/

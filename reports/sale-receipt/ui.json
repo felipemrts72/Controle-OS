@@ -1,0 +1,47 @@
+{
+  "results": [
+    {
+      "device": "desktop",
+      "theme": "light",
+      "quick_view_download_print": true,
+      "documents_preserved": true,
+      "settings_save_preview_restore": true
+    },
+    {
+      "device": "desktop",
+      "theme": "dark",
+      "quick_view_download_print": true,
+      "documents_preserved": true,
+      "settings_save_preview_restore": true
+    },
+    {
+      "device": "ipad",
+      "theme": "light",
+      "quick_view_download_print": true,
+      "documents_preserved": true,
+      "settings_save_preview_restore": true
+    },
+    {
+      "device": "ipad",
+      "theme": "dark",
+      "quick_view_download_print": true,
+      "documents_preserved": true,
+      "settings_save_preview_restore": true
+    },
+    {
+      "device": "iphone",
+      "theme": "light",
+      "quick_view_download_print": true,
+      "documents_preserved": true,
+      "settings_save_preview_restore": true
+    },
+    {
+      "device": "iphone",
+      "theme": "dark",
+      "quick_view_download_print": true,
+      "documents_preserved": true,
+      "settings_save_preview_restore": true
+    }
+  ],
+  "unauthorized_update": 403
+}

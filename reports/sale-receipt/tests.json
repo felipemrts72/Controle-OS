@@ -1,0 +1,48 @@
+{
+  "checked_at": "2026-12-30T15:33:54.381Z",
+  "isolated": true,
+  "results": [
+    {
+      "name": "sem-desconto",
+      "pages": 1,
+      "total": 200
+    },
+    {
+      "name": "individual",
+      "pages": 1,
+      "total": 180
+    },
+    {
+      "name": "geral",
+      "pages": 1,
+      "total": 170
+    },
+    {
+      "name": "ambos",
+      "pages": 1,
+      "total": 160
+    },
+    {
+      "name": "valores-881-ficticios",
+      "pages": 1,
+      "gross": 12720,
+      "discount": 720,
+      "total": 12000
+    },
+    {
+      "name": "PAR-KIT-CONJ-inteiros",
+      "pages": 1
+    },
+    {
+      "name": "pdv-com-ambos-descontos",
+      "total": 85
+    },
+    {
+      "name": "texto-personalizado-historico-preservado"
+    },
+    {
+      "name": "observacoes-e-declaracao-extensas",
+      "pages": 5
+    }
+  ]
+}

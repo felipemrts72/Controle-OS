@@ -288,6 +288,13 @@ export function Finance({ h, data, path, refresh, opened, setOpen,start }) {
     </>
   );
 }
+export function SaleReceiptActions({path,saleNumber,quick=false}) {
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function act(fn){setBusy(true);setError('');try{await fn()}catch(e){setError(apiErrorMessage(e))}finally{setBusy(false)}}
+ const buttons=<><button type="button" disabled={busy} onClick={()=>act(()=>viewAuthenticatedPdf(path+'/commercial-pdf'))}>Visualizar comprovante</button><button type="button" disabled={busy} onClick={()=>act(()=>download(path+'/commercial-pdf','Venda-'+saleNumber+'.pdf'))}>Baixar PDF</button><button type="button" disabled={busy} onClick={()=>act(()=>printAuthenticatedPdf(path+'/commercial-pdf'))}>Imprimir comprovante</button>{busy&&<span role="status">Preparando comprovante…</span>}{error&&<p role="alert">{error}</p>}</>;
+ return quick?<details className="sh-action-menu sh-receipt-menu"><summary className="button">Comprovante da venda</summary><div>{buttons}</div></details>:<div className="sh-line"><strong>Comprovante comercial não fiscal · Venda #{saleNumber}</strong>{buttons}</div>;
+}
+
 export function Documents({ path, h, data, refresh }) {
   const [error, fail] = useState(''),
     [busy, wait] = useState(false),
@@ -305,7 +312,7 @@ export function Documents({ path, h, data, refresh }) {
   }
   return (
     <>
-      <div className="sh-line"><strong>Comprovante comercial não fiscal · Venda #{h.sale_number}</strong><button disabled={busy} onClick={()=>act(()=>download(path+'/commercial-pdf','Venda-'+h.sale_number+'.pdf'))}>{busy?'Preparando...':'Baixar PDF da venda'}</button><button disabled={busy} onClick={()=>act(()=>viewAuthenticatedPdf(path+'/commercial-pdf'))}>Visualizar</button><button disabled={busy} onClick={()=>act(()=>printAuthenticatedPdf(path+'/commercial-pdf'))}>Imprimir</button></div>
+      <SaleReceiptActions path={path} saleNumber={h.sale_number}/>
       {h.origin!=='pdv'&&allowed('commercial.quotes.view') && allowed('finance') && (h.status==='confirmed'||h.archived_document) && (
         <div className="sh-line">
           <strong>Orçamento #{h.commercial_number}</strong>

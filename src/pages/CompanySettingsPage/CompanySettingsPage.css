@@ -74,3 +74,6 @@
   min-width: 0;
   font-size: 16px;
 }
+
+.company-settings-page__declaration-preview { white-space: pre-wrap; overflow-wrap: anywhere; padding: 16px; border: 1px solid var(--color-border); border-radius: 8px; }
+.company-settings-page__commercial-documents { display: grid; gap: 12px; min-width: 0; }

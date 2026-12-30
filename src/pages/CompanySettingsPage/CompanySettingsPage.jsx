@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import {DEFAULT_SALE_DECLARATION,SALE_DECLARATION_LIMIT} from '../../../shared/saleReceipt.js';
 import { Save, Trash2, Upload } from 'lucide-react';
 import { api, getStoredUser } from '../../services/api.js';
 import { useToast } from '../../components/ToastProvider/ToastProvider.jsx';
@@ -6,6 +7,7 @@ import { canAccessPermission } from '../../utils/permissions.js';
 import './CompanySettingsPage.css';
 
 const fields = [
+  'sale_receipt_declaration',
   'nome_fantasia', 'razao_social', 'cnpj', 'telefone', 'email', 'endereco', 'numero', 'complemento',
   'bairro', 'cidade', 'estado', 'cep', 'nome_representante', 'cpf_representante', 'cargo_representante',
   'delivery_address', 'purchase_response_email', 'purchase_response_whatsapp', 'purchase_responsible_name',
@@ -39,7 +41,7 @@ function maskPhone(value) {
 
 function hydratedForm(data) {
   return Object.fromEntries(fields.map((field) => {
-    const value = data?.[field] || '';
+    const value = data?.[field] ?? (field==='sale_receipt_declaration'?DEFAULT_SALE_DECLARATION:'');
     if (field === 'cnpj') return [field, maskCnpj(value)];
     if (field === 'cpf_representante') return [field, maskCpf(value)];
     if (field === 'cep') return [field, maskCep(value)];
@@ -414,6 +416,7 @@ export function CompanySettingsPage() {
           </div>
         </div>
 
+        <section className="panel company-settings-page__commercial-documents"><h2>Documentos comerciais</h2><h3>Comprovante comercial de venda</h3><p>Texto padrão de declaração e aceite. Aplicado às novas gerações; documentos já armazenados são preservados. As observações da venda, os valores financeiros e a assinatura permanecem separados.</p><label className="field"><span className="field__label">Declaração e aceite</span><textarea aria-label="Declaração e aceite" className="field__input" name="sale_receipt_declaration" value={form.sale_receipt_declaration} onChange={changeField} rows={7} maxLength={SALE_DECLARATION_LIMIT} required disabled={!canEdit}/></label><h4>Visualização prévia</h4><div className="company-settings-page__declaration-preview">{form.sale_receipt_declaration}</div>{canEdit&&<button type="button" className="button" disabled={saving} onClick={()=>{if(window.confirm('Restaurar o texto padrão do comprovante comercial?'))setForm(current=>({...current,sale_receipt_declaration:DEFAULT_SALE_DECLARATION}))}}>Restaurar texto padrão</button>}</section>
         {canEdit && <div className="page__actions"><button className="button button_primary" type="submit" disabled={saving}><Save size={17} /> {saving ? 'Salvando...' : 'Salvar configurações'}</button></div>}
       </form>
       {canManageSecurity && <MasterPasswordSettings />}
